@@ -7,6 +7,7 @@ cd "$root"
 crates=(
     common
     filesystem
+    communication
     bezot_project_assembler
     bezot_project_editorial_ai
     bezot_project_studio_core
