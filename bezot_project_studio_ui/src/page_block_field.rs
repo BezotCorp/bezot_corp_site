@@ -21,6 +21,7 @@ pub(crate) enum PageBlockField {
     ShowDescription,
     ShowAuthor,
     ShowDate,
+    HidePagination,
 }
 
 pub(crate) fn text_field_mut(block: &mut PageBlock, field: PageBlockField) -> Option<&mut String> {
@@ -74,6 +75,9 @@ pub(crate) fn flag_mut(block: &mut PageBlock, field: PageBlockField) -> Option<&
         ) => Some(show_description),
         (PageBlock::PostList { show_author, .. }, PageBlockField::ShowAuthor) => Some(show_author),
         (PageBlock::PostList { show_date, .. }, PageBlockField::ShowDate) => Some(show_date),
+        (PageBlock::PostList { hide_pagination, .. }, PageBlockField::HidePagination) => {
+            Some(hide_pagination)
+        }
         (PageBlock::ToolChangelog { versions_only, .. }, PageBlockField::VersionsOnly) => {
             Some(versions_only)
         }

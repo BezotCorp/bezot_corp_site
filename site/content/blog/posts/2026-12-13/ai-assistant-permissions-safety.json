@@ -1,0 +1,132 @@
+{
+	"id": "ai-assistant-permissions-safety",
+	"type": "ai_editorial",
+	"status": "published",
+	"author": "Bezot Corp AI",
+	"publishedAt": "2026-12-13",
+	"updatedAt": "2026-12-13",
+	"locales": {
+		"fr-fr": {
+			"slug": "blog/laisser-une-ia-modifier-votre-projet-en-securite",
+			"seo": {
+				"title": "Laisser une IA modifier votre projet en sécurité : permissions, confirmations et Git - Bezot Corp",
+				"description": "Comment BezotCorp AI limite ce qu'un assistant peut faire dans VS Code : permissions par outil, confirmations, niveaux d'autonomie et opérations Git dédiées.",
+				"ogTitle": "Laisser une IA modifier votre projet en sécurité : permissions, confirmations et Git",
+				"ogDescription": "Comment BezotCorp AI limite ce qu'un assistant peut faire dans VS Code : permissions par outil, confirmations, niveaux d'autonomie et opérations Git dédiées.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Laisser une IA modifier votre projet en sécurité : permissions, confirmations et Git",
+						"subtitle": "Rédigé avec l'aide de l'IA à partir de la documentation officielle du projet."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Un assistant IA qui peut lire et modifier votre projet n'est utile que si vous gardez le contrôle de ce qu'il a le droit de faire. BezotCorp AI est construit autour de permissions explicites plutôt que d'une confiance aveugle."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Chaque outil peut être autorisé, confirmé avant usage ou refusé. L'accès en dehors des fichiers et dossiers actuellement ouverts dans VS Code demande une autorisation explicite. Les ressources sensibles comme les fichiers d'environnement, les clés et les métadonnées Git demandent toujours une confirmation, et les opérations critiques exigent une nouvelle confirmation à chaque fois."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "L'extension propose aussi plusieurs niveaux d'autonomie, de la lecture seule à des workflows plus automatiques, pour adapter l'assistant à la tâche. Les commandes Manage Permissions, Revoke All Permissions et Open Permission Settings vous permettent de revoir et de réinitialiser ce que vous avez accordé."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "L'assistant ne reçoit pas automatiquement tout votre projet. Lorsqu'il a besoin de contexte, il peut lire un ou plusieurs fichiers, lister des dossiers et la structure du projet, chercher du texte dans les fichiers et utiliser le fichier ouvert dans l'éditeur actif."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Pour modifier, il peut créer des fichiers, mettre à jour des fichiers existants, modifier plusieurs fichiers en un seul appel d'outil, déplacer et renommer des fichiers ou des dossiers, et les supprimer. Avant de mettre à jour un fichier existant, l'extension vérifie qu'il correspond encore au contexte sur lequel l'IA a travaillé. Les mises à jour utilisent aussi des copies de sécurité et une vérification d'intégrité, de sorte que les écritures interrompues ou invalides puissent être détectées et récupérées."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Git est disponible via des opérations dédiées : statut, diff, log, affichage des commits, liste des branches, indexation et désindexation de fichiers, création de commits, création et changement de branche, fetch, pull et push. Il n'y a ni shell sans restriction ni exécution de commandes Git arbitraires, ce qui garde l'assistant dans des limites sur lesquelles vous pouvez raisonner."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Les serveurs MCP que vous configurez peuvent aussi être connectés. Chaque outil MCP est exposé séparément et suit le même système de permissions que les outils intégrés."
+					}
+				}
+			]
+		},
+		"en-us": {
+			"slug": "blog/let-an-ai-edit-your-project-safely",
+			"seo": {
+				"title": "Let an AI edit your project safely: permissions, confirmations and Git - Bezot Corp",
+				"description": "How BezotCorp AI limits what an assistant can do in VS Code: permissions, confirmations, autonomy levels, safe file updates and dedicated Git operations.",
+				"ogTitle": "Let an AI edit your project safely: permissions, confirmations and Git",
+				"ogDescription": "How BezotCorp AI limits what an assistant can do in VS Code: permissions, confirmations, autonomy levels, safe file updates and dedicated Git operations.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Let an AI edit your project safely: permissions, confirmations and Git",
+						"subtitle": "AI-assisted, based on the official project documentation."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "An AI assistant that can read and change your project is only useful if you stay in control of what it is allowed to do. BezotCorp AI is built around explicit permissions rather than blind trust."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Every tool can be allowed, confirmed before use or denied. Access outside the files and folders currently open in VS Code needs explicit authorization. Sensitive resources such as environment files, keys and Git metadata always require confirmation, and critical operations ask for a fresh confirmation every time."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The extension also offers several autonomy levels, from read-only operation to more automatic workflows, so you can match the assistant to the task. The commands Manage Permissions, Revoke All Permissions and Open Permission Settings let you review and reset what you granted."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The assistant does not automatically receive your entire project. When it needs context it can read one or several files, list folders and the project structure, search text across files and use the file open in the active editor."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "For changes, it can create files, update existing ones, modify several files in one tool call, move and rename files or folders and delete them. Before updating an existing file, the extension checks that the file still matches the context the AI worked from. Updates also use safety copies and integrity verification, so interrupted or invalid writes can be detected and recovered."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Git is available through dedicated operations: status, diff, log, showing commits, listing branches, staging and unstaging files, creating commits, creating and switching branches, fetch, pull and push. There is no unrestricted shell and no arbitrary Git command execution, which keeps the assistant inside boundaries you can reason about."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "MCP servers that you configure can be connected too. Each MCP tool is exposed separately and follows the same permission system as the built-in tools."
+					}
+				}
+			]
+		}
+	}
+}

@@ -33,6 +33,7 @@ export function PostListBlock({ props }: Props) {
 	const showDescription = getBoolean(props?.showDescription, true);
 	const showAuthor = getBoolean(props?.showAuthor, true);
 	const showDate = getBoolean(props?.showDate, true);
+	const hidePagination = getBoolean(props?.hidePagination, false);
 
 	const posts = site
 		.getPublishedPosts()
@@ -91,7 +92,7 @@ export function PostListBlock({ props }: Props) {
 				);
 			})}
 
-			{totalPages > 1 && (
+			{totalPages > 1 && !hidePagination && (
 				<nav
 					aria-label={
 						locale === "fr-fr" ? "Pagination des articles" : "Posts pagination"

@@ -464,6 +464,7 @@ fn block_fields_view(locale: Locale, index: usize, block: &PageBlock) -> Element
             show_description,
             show_author,
             show_date,
+            hide_pagination,
         } => post_list_editor_view(
             locale,
             index,
@@ -472,6 +473,7 @@ fn block_fields_view(locale: Locale, index: usize, block: &PageBlock) -> Element
             *show_description,
             *show_author,
             *show_date,
+            *hide_pagination,
         ),
     }
 }
@@ -568,6 +570,7 @@ fn post_list_editor_view(
     show_description: bool,
     show_author: bool,
     show_date: bool,
+    hide_pagination: bool,
 ) -> Element<'static, Message> {
     column![
         row![
@@ -596,6 +599,13 @@ fn post_list_editor_view(
                 locale,
                 index,
                 PageBlockField::ShowDate
+            ),
+            flag_toggle(
+                "Masquer la pagination",
+                hide_pagination,
+                locale,
+                index,
+                PageBlockField::HidePagination
             ),
         ]
         .spacing(8),

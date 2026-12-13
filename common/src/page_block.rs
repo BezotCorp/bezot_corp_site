@@ -50,6 +50,8 @@ pub enum PageBlock {
         show_author: bool,
         #[serde(default, rename = "showDate", skip_serializing_if = "is_false")]
         show_date: bool,
+        #[serde(default, rename = "hidePagination", skip_serializing_if = "is_false")]
+        hide_pagination: bool,
     },
     ToolRelease {
         title: String,
@@ -162,6 +164,7 @@ impl PageBlockKind {
                 show_description: false,
                 show_author: false,
                 show_date: false,
+                hide_pagination: false,
             },
             Self::ToolRelease => PageBlock::ToolRelease {
                 title: String::new(),

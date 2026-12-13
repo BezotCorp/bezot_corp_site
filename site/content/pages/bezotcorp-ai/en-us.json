@@ -1,18 +1,41 @@
 {
 	"slug": "projects/bezotcorp-ai",
 	"seo": {
-		"title": "Bezot Corp AI - Bezot Corp",
-		"description": "Latest version, installation and changelog of the Bezot Corp AI VS Code extension.",
+		"title": "BezotCorp AI - Bezot Corp",
+		"description": "BezotCorp AI is a local-first AI coding assistant for VS Code with Ollama, Git tools, MCP and permissions. Latest version, installation and changelog.",
 		"robots": "index, follow",
-		"ogTitle": "Bezot Corp AI - Bezot Corp",
-		"ogDescription": "Latest version, installation and changelog of the Bezot Corp AI VS Code extension."
+		"ogTitle": "BezotCorp AI - Bezot Corp",
+		"ogDescription": "BezotCorp AI is a local-first AI coding assistant for VS Code with Ollama, Git tools, MCP and permissions. Latest version, installation and changelog."
 	},
 	"blocks": [
 		{
 			"type": "hero",
 			"props": {
-				"title": "Bezot Corp AI",
-				"subtitle": "A local development assistant designed to understand, analyze, and modify code."
+				"title": "BezotCorp AI",
+				"subtitle": "A local-first AI coding assistant for VS Code."
+			}
+		},
+		{
+			"type": "card_grid",
+			"props": {
+				"items": [
+					{
+						"title": "What it does",
+						"text": "BezotCorp AI brings an AI chat into VS Code while keeping you in control of the models, tools and infrastructure you use. Use a local Ollama model or connect your own backend, and let the assistant read your project, modify files, work with Git and use the MCP tools you configure, with several conversations kept inside VS Code."
+					},
+					{
+						"title": "Local-first, no mandatory cloud",
+						"text": "The extension does not require a cloud service. With Ollama, your model and prompts can stay entirely on your machine, and you can also connect your own remote or self-hosted backend. The interface is available in English and French."
+					},
+					{
+						"title": "You decide what the AI can do",
+						"text": "Each tool can be allowed, confirmed before use or denied. Access outside the files and folders open in VS Code requires explicit authorization, sensitive resources such as environment files, keys and Git metadata always require confirmation, and critical operations ask for a fresh confirmation every time. There is no unrestricted shell and no arbitrary Git command execution."
+					},
+					{
+						"title": "Project context, files and Git",
+						"text": "The assistant reads files, lists folders and searches text when it needs more context, and it does not automatically receive your entire project. It can create, update, move and delete files, checking that a file still matches the context it worked from before applying a change. Dedicated Git operations cover status, diff, log, commits, branches, fetch, pull and push."
+					}
+				]
 			}
 		},
 		{

@@ -142,6 +142,7 @@
                     "showDescription": (value_type: Boolean, required: false),
                     "showAuthor": (value_type: Boolean, required: false),
                     "showDate": (value_type: Boolean, required: false),
+                    "hidePagination": (value_type: Boolean, required: false),
                 },
                 output: Element(tag: "section", children: []),
             ),

@@ -28,6 +28,7 @@ fn maps_post_list_number_and_flag_fields() {
         show_description: false,
         show_author: true,
         show_date: false,
+        hide_pagination: false,
     };
 
     assert_eq!(
