@@ -7,6 +7,7 @@ cd "$root"
 
 for crate in \
     common \
+    filesystem \
     bezot_project_assembler \
     bezot_project_editorial_ai \
     bezot_project_studio_core \
