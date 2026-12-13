@@ -1,0 +1,62 @@
+{
+	"slug": "projets/bezotcorp-ai",
+	"seo": {
+		"title": "BezotCorp AI - Bezot Corp",
+		"description": "BezotCorp AI est un assistant de code IA local-first pour VS Code, avec Ollama, outils Git, MCP et permissions. Dernière version, installation et versions.",
+		"robots": "index, follow",
+		"ogTitle": "BezotCorp AI - Bezot Corp",
+		"ogDescription": "BezotCorp AI est un assistant de code IA local-first pour VS Code, avec Ollama, outils Git, MCP et permissions. Dernière version, installation et versions."
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "BezotCorp AI",
+				"subtitle": "Un assistant de code IA local-first pour VS Code."
+			}
+		},
+		{
+			"type": "card_grid",
+			"props": {
+				"items": [
+					{
+						"title": "Ce qu'il fait",
+						"text": "BezotCorp AI apporte un chat IA dans VS Code tout en vous laissant le contrôle des modèles, des outils et de l'infrastructure que vous utilisez. Utilisez un modèle Ollama local ou connectez votre propre backend, et laissez l'assistant lire votre projet, modifier des fichiers, travailler avec Git et utiliser les outils MCP que vous configurez, avec plusieurs conversations conservées dans VS Code."
+					},
+					{
+						"title": "Local d'abord, sans cloud obligatoire",
+						"text": "L'extension n'exige aucun service cloud. Avec Ollama, votre modèle et vos prompts peuvent rester entièrement sur votre machine, et vous pouvez aussi connecter votre propre backend distant ou auto-hébergé. L'interface est disponible en français et en anglais."
+					},
+					{
+						"title": "Vous décidez de ce que l'IA peut faire",
+						"text": "Chaque outil peut être autorisé, confirmé avant usage ou refusé. L'accès en dehors des fichiers et dossiers ouverts dans VS Code demande une autorisation explicite, les ressources sensibles comme les fichiers d'environnement, les clés et les métadonnées Git demandent toujours une confirmation, et les opérations critiques exigent une nouvelle confirmation à chaque fois. Il n'y a ni shell sans restriction ni exécution de commandes Git arbitraires."
+					},
+					{
+						"title": "Contexte du projet, fichiers et Git",
+						"text": "L'assistant lit des fichiers, liste des dossiers et cherche du texte lorsqu'il a besoin de plus de contexte, et il ne reçoit pas automatiquement tout votre projet. Il peut créer, modifier, déplacer et supprimer des fichiers, en vérifiant qu'un fichier correspond encore au contexte sur lequel il a travaillé avant d'appliquer un changement. Des opérations Git dédiées couvrent le statut, le diff, le log, les commits, les branches, fetch, pull et push."
+					}
+				]
+			}
+		},
+		{
+			"type": "tool_release",
+			"props": {
+				"title": "Dernière version",
+				"tool": "bezotcorp-ai",
+				"install": "ext install bezotcorp.bezotcorp-ai",
+				"linkUrl": "https://marketplace.visualstudio.com/items?itemName=bezotcorp.bezotcorp-ai",
+				"linkLabel": "Voir sur le VS Code Marketplace",
+				"docLabel": "Documentation (en anglais)"
+			}
+		},
+		{
+			"type": "tool_changelog",
+			"props": {
+				"title": "Versions",
+				"tool": "bezotcorp-ai",
+				"versionsOnly": true,
+				"fullLabel": "Changelog complet (en anglais)"
+			}
+		}
+	]
+}

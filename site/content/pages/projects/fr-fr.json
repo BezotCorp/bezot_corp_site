@@ -22,11 +22,15 @@
 				"items": [
 					{
 						"title": "Agent IA local",
-						"text": "Un assistant de développement local conçu pour comprendre, analyser et modifier du code."
+						"text": "Un assistant de développement local conçu pour comprendre, analyser et modifier du code.",
+						"tool": "bezotcorp-ai",
+						"href": "/fr-fr/projets/bezotcorp-ai/"
 					},
 					{
 						"title": "Outils développeur",
-						"text": "Des outils pour structurer, vérifier et automatiser les projets logiciels."
+						"text": "Des outils pour structurer, vérifier et automatiser les projets logiciels.",
+						"tool": "standardizer",
+						"href": "/fr-fr/projets/standardizer/"
 					}
 				]
 			}

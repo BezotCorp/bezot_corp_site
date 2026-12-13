@@ -4,6 +4,8 @@ use common::CardItem;
 pub(crate) enum CardItemField {
     Title,
     Text,
+    Tool,
+    Href,
 }
 
 impl CardItemField {
@@ -11,6 +13,8 @@ impl CardItemField {
         match field {
             CardItemField::Title => &mut item.title,
             CardItemField::Text => &mut item.text,
+            CardItemField::Tool => &mut item.tool,
+            CardItemField::Href => &mut item.href,
         }
     }
 }

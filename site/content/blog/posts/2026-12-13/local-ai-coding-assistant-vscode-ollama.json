@@ -1,0 +1,132 @@
+{
+	"id": "local-ai-coding-assistant-vscode-ollama",
+	"type": "ai_editorial",
+	"status": "published",
+	"author": "Bezot Corp AI",
+	"publishedAt": "2026-12-13",
+	"updatedAt": "2026-12-13",
+	"locales": {
+		"fr-fr": {
+			"slug": "blog/assistant-ia-local-vscode-ollama",
+			"seo": {
+				"title": "Un assistant de code IA local dans VS Code avec Ollama - Bezot Corp",
+				"description": "Comment configurer BezotCorp AI dans VS Code avec un modèle Ollama local pour que vos prompts et vos données de projet restent sur votre machine.",
+				"ogTitle": "Un assistant de code IA local dans VS Code avec Ollama",
+				"ogDescription": "Comment configurer BezotCorp AI dans VS Code avec un modèle Ollama local pour que vos prompts et vos données de projet restent sur votre machine.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Un assistant de code IA local dans VS Code avec Ollama",
+						"subtitle": "Rédigé avec l'aide de l'IA à partir de la documentation officielle du projet."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "BezotCorp AI est un assistant de code IA local-first pour VS Code. Il n'exige aucun service cloud : avec Ollama, le modèle tourne sur votre machine, vos prompts restent locaux et les données de votre projet aussi."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Installez l'extension depuis le Visual Studio Marketplace ou depuis l'Open VSX Registry, puis ouvrez la vue BezotCorp AI depuis la barre d'activité de VS Code."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Pour utiliser un modèle local, choisissez Ollama comme fournisseur dans les paramètres de VS Code. La documentation donne cet exemple : bezotcorpAi.provider défini sur ollama, bezotcorpAi.providerUrl défini sur http://127.0.0.1:11434 et bezotcorpAi.model défini sur qwen2.5-coder:7b. Remplacez le modèle par n'importe quel modèle que vous avez téléchargé dans Ollama."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Si vous préférez votre propre backend, définissez bezotcorpAi.provider sur customBackend et faites pointer bezotcorpAi.providerUrl vers lui, par exemple http://127.0.0.1:4188, avec le nom de modèle attendu par votre backend. Dans ce cas, le traitement de vos données dépend de l'infrastructure que vous connectez."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Le chat affiche les réponses en continu et gère plusieurs conversations à la fois. Elles sont conservées, peuvent être renommées, archivées et restaurées, mises à la corbeille et supprimées définitivement, et vous pouvez vider la conversation en cours ou arrêter une génération à tout moment. Les appels d'outils et leurs résultats sont conservés avec la conversation."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "L'extension ajoute quelques commandes à la palette : BezotCorp AI: Open Chat, Open Settings, Manage Permissions, Revoke All Permissions et Open Permission Settings. L'interface est disponible en français et en anglais et suit la langue d'affichage de VS Code."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "La confidentialité dépend du fournisseur que vous choisissez. Avec un modèle Ollama local, rien n'a besoin de quitter votre machine. Avec un backend personnalisé, c'est vous qui décidez où vont les données."
+					}
+				}
+			]
+		},
+		"en-us": {
+			"slug": "blog/local-ai-coding-assistant-vscode-ollama",
+			"seo": {
+				"title": "Run a local AI coding assistant in VS Code with Ollama - Bezot Corp",
+				"description": "How to set up BezotCorp AI in VS Code with a local Ollama model so your prompts and project data stay on your machine.",
+				"ogTitle": "Run a local AI coding assistant in VS Code with Ollama",
+				"ogDescription": "How to set up BezotCorp AI in VS Code with a local Ollama model so your prompts and project data stay on your machine.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Run a local AI coding assistant in VS Code with Ollama",
+						"subtitle": "AI-assisted, based on the official project documentation."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "BezotCorp AI is a local-first AI coding assistant for VS Code. It does not require a cloud service: with Ollama, the model runs on your machine, your prompts stay local and your project data stays local."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Install the extension from the Visual Studio Marketplace or from the Open VSX Registry, then open the BezotCorp AI view from the VS Code activity bar."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "To use a local model, set the provider to Ollama in your VS Code settings. The documentation gives this example: bezotcorpAi.provider set to ollama, bezotcorpAi.providerUrl set to http://127.0.0.1:11434, and bezotcorpAi.model set to qwen2.5-coder:7b. Replace the model with any model you have pulled in Ollama."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "If you prefer your own backend, set bezotcorpAi.provider to customBackend and point bezotcorpAi.providerUrl at it, for example http://127.0.0.1:4188, with the model name your backend expects. In that case, how your data is handled depends on the infrastructure you connect."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The chat streams its responses and keeps several conversations at once. Conversations persist, can be renamed, archived and restored, moved to the trash and permanently deleted, and you can clear the current conversation or stop a generation at any time. Tool calls and their results are kept with the conversation."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The extension adds a few commands to the command palette: BezotCorp AI: Open Chat, Open Settings, Manage Permissions, Revoke All Permissions and Open Permission Settings. The interface is available in English and French and follows the VS Code display language."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Privacy depends on the provider you choose. With a local Ollama model, nothing has to leave your machine. With a custom backend, you decide where the data goes."
+					}
+				}
+			]
+		}
+	}
+}

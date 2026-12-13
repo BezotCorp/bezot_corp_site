@@ -141,6 +141,35 @@ function buildArticleJsonLd(entry, locale, content, routePath, seo) {
   };
 }
 
+function buildSoftwareJsonLd(content, locale, routePath, seo) {
+  const release = (content.blocks ?? []).find((block) => block.type === 'tool_release');
+  const tool = source.versions?.tools?.[release?.props?.tool];
+
+  if (!release || !tool) {
+    return null;
+  }
+
+  const hero = content.blocks.find((block) => block.type === 'hero');
+  const latest = tool.changelog?.[0];
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    '@id': `${absoluteUrl(routePath)}#software`,
+    name: hero?.props?.title ?? release.props.tool,
+    description: seo.description,
+    applicationCategory: 'DeveloperApplication',
+    softwareVersion: tool.version,
+    ...(latest && latest.version === tool.version ? { datePublished: latest.date } : {}),
+    url: absoluteUrl(routePath),
+    ...(release.props.linkUrl ? { downloadUrl: release.props.linkUrl } : {}),
+    sameAs: [`https://github.com/${tool.repository}`],
+    author: { '@id': `${siteUrl}/#organization` },
+    publisher: { '@id': `${siteUrl}/#organization` },
+    inLanguage: toHrefLang(locale),
+  };
+}
+
 function buildBreadcrumbJsonLd(entry, locale, content, routePath, seo) {
   if (routePath === '/') {
     return null;
@@ -190,6 +219,14 @@ function buildJsonLdTags(routePath, seo) {
 
     if (breadcrumb) {
       jsonLd.push(breadcrumb);
+    }
+
+    const software = isPost(matched.entry)
+      ? null
+      : buildSoftwareJsonLd(matched.content, matched.locale, routePath, seo);
+
+    if (software) {
+      jsonLd.push(software);
     }
 
     if (isPost(matched.entry)) {

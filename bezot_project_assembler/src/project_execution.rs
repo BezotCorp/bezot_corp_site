@@ -12,6 +12,21 @@ pub fn execute(mode: CommandMode, project_root: PathBuf, port: Option<u16>) -> i
     }
 }
 
+/// Refreshes `content/versions.json` from the public registries before the
+/// content is assembled. It never fails the build: when Node or the network is
+/// unavailable, the committed `versions.json` is used as is.
+pub fn refresh_versions(project_root: &Path) {
+    let script = project_root.join("scripts/fetch-versions.mjs");
+
+    if !script.is_file() {
+        return;
+    }
+
+    if let Err(error) = run_node(project_root, &["scripts/fetch-versions.mjs"]) {
+        eprintln!("warning: versions refresh skipped ({error}); using the committed versions.json");
+    }
+}
+
 fn prepare_final_site(project_root: &Path) -> io::Result<()> {
     let prebuild_root = project_root.join("prebuild");
     run_pnpm(&prebuild_root, &["install", "--frozen-lockfile"])?;

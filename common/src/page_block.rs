@@ -4,6 +4,12 @@ use serde::{Deserialize, Serialize};
 pub struct CardItem {
     pub title: String,
     pub text: String,
+    /// Optional id of a tool in `versions.json`; shows its latest version.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tool: String,
+    /// Optional link; turns the card title into a link.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub href: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -44,6 +50,34 @@ pub enum PageBlock {
         show_author: bool,
         #[serde(default, rename = "showDate", skip_serializing_if = "is_false")]
         show_date: bool,
+        #[serde(default, rename = "hidePagination", skip_serializing_if = "is_false")]
+        hide_pagination: bool,
+    },
+    ToolRelease {
+        title: String,
+        tool: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        install: String,
+        #[serde(default, rename = "linkUrl", skip_serializing_if = "String::is_empty")]
+        link_url: String,
+        #[serde(default, rename = "linkLabel", skip_serializing_if = "String::is_empty")]
+        link_label: String,
+        /// Label of an optional link to the repository README.
+        #[serde(default, rename = "docLabel", skip_serializing_if = "String::is_empty")]
+        doc_label: String,
+    },
+    ToolChangelog {
+        title: String,
+        tool: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<u32>,
+        /// Lists versions and dates only (no release notes), for pages whose
+        /// language differs from the English changelog.
+        #[serde(default, rename = "versionsOnly", skip_serializing_if = "is_false")]
+        versions_only: bool,
+        /// Label of an optional link to the full CHANGELOG.md.
+        #[serde(default, rename = "fullLabel", skip_serializing_if = "String::is_empty")]
+        full_label: String,
     },
 }
 
@@ -60,6 +94,8 @@ impl PageBlock {
             Self::CardGrid { .. } => PageBlockKind::CardGrid,
             Self::AffiliateCallout { .. } => PageBlockKind::AffiliateCallout,
             Self::PostList { .. } => PageBlockKind::PostList,
+            Self::ToolRelease { .. } => PageBlockKind::ToolRelease,
+            Self::ToolChangelog { .. } => PageBlockKind::ToolChangelog,
         }
     }
 }
@@ -72,16 +108,20 @@ pub enum PageBlockKind {
     CardGrid,
     AffiliateCallout,
     PostList,
+    ToolRelease,
+    ToolChangelog,
 }
 
 impl PageBlockKind {
-    pub const ALL: [PageBlockKind; 6] = [
+    pub const ALL: [PageBlockKind; 8] = [
         Self::Hero,
         Self::Paragraph,
         Self::MailLink,
         Self::CardGrid,
         Self::AffiliateCallout,
         Self::PostList,
+        Self::ToolRelease,
+        Self::ToolChangelog,
     ];
 
     pub fn label(self) -> &'static str {
@@ -92,6 +132,8 @@ impl PageBlockKind {
             Self::CardGrid => "Grille de cartes",
             Self::AffiliateCallout => "Encart affilié",
             Self::PostList => "Liste d’articles",
+            Self::ToolRelease => "Version d’un outil",
+            Self::ToolChangelog => "Changelog d’un outil",
         }
     }
 
@@ -122,6 +164,22 @@ impl PageBlockKind {
                 show_description: false,
                 show_author: false,
                 show_date: false,
+                hide_pagination: false,
+            },
+            Self::ToolRelease => PageBlock::ToolRelease {
+                title: String::new(),
+                tool: String::new(),
+                install: String::new(),
+                link_url: String::new(),
+                link_label: String::new(),
+                doc_label: String::new(),
+            },
+            Self::ToolChangelog => PageBlock::ToolChangelog {
+                title: String::new(),
+                tool: String::new(),
+                limit: None,
+                versions_only: false,
+                full_label: String::new(),
             },
         }
     }

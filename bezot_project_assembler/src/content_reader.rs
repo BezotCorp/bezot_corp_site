@@ -23,6 +23,9 @@ pub struct ContentModel {
     pub site: Value,
     pub redirects: Value,
     pub gone: Value,
+    /// Latest versions and changelogs of the published tools, refreshed by
+    /// `site/scripts/fetch-versions.mjs`. Absent file means "no tools".
+    pub versions: Value,
     pub pages: Vec<Value>,
     pub posts: Vec<Value>,
 }
@@ -46,9 +49,20 @@ impl ContentModel {
             site: read_json(&content_dir.join("website-metadata.json"))?,
             redirects: read_json(&content_dir.join("redirects.json"))?,
             gone: read_json(&content_dir.join("gone-routes.json"))?,
+            versions: read_optional_versions(&content_dir)?,
             pages,
             posts,
         })
+    }
+}
+
+fn read_optional_versions(content_dir: &Path) -> io::Result<Value> {
+    let path = content_dir.join("versions.json");
+
+    if path.is_file() {
+        read_json(&path)
+    } else {
+        Ok(serde_json::json!({ "tools": {} }))
     }
 }
 

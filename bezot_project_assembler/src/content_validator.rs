@@ -68,6 +68,107 @@ pub fn validate_content_model(
 
     validate_redirects(&content.redirects)?;
     validate_gone_routes(&content.gone)?;
+    let tool_ids = validate_versions(&content.versions)?;
+    validate_tool_references(content, &tool_ids)?;
+
+    Ok(())
+}
+
+fn validate_versions(value: &Value) -> io::Result<BTreeSet<String>> {
+    let tools = value
+        .get("tools")
+        .and_then(Value::as_object)
+        .ok_or_else(|| invalid_data_message("versions.tools must be an object"))?;
+
+    for (tool_id, tool) in tools {
+        let label = format!("versions tool \"{tool_id}\"");
+        let tool = required_object(tool, &label)?;
+        required_string(tool, "repository", &label)?;
+        required_string(tool, "version", &label)?;
+
+        let releases = tool
+            .get("changelog")
+            .and_then(Value::as_array)
+            .ok_or_else(|| invalid_data_message(format!("{label}.changelog must be an array")))?;
+
+        for (index, release) in releases.iter().enumerate() {
+            let release_label = format!("{label} changelog {index}");
+            let release = required_object(release, &release_label)?;
+            required_string(release, "version", &release_label)?;
+            required_string(release, "date", &release_label)?;
+
+            let sections = release
+                .get("sections")
+                .and_then(Value::as_array)
+                .ok_or_else(|| {
+                    invalid_data_message(format!("{release_label}.sections must be an array"))
+                })?;
+
+            for section in sections {
+                let section = required_object(section, &release_label)?;
+                required_string(section, "title", &release_label)?;
+                let items = section
+                    .get("items")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| {
+                        invalid_data_message(format!("{release_label} items must be an array"))
+                    })?;
+
+                for item in items {
+                    required_string(required_object(item, &release_label)?, "text", &release_label)?;
+                }
+            }
+        }
+    }
+
+    Ok(tools.keys().cloned().collect())
+}
+
+fn validate_tool_references(
+    content: &ContentModel,
+    tool_ids: &BTreeSet<String>,
+) -> io::Result<()> {
+    for entry in &content.pages {
+        let entry_id = entry.get("id").and_then(Value::as_str).unwrap_or("?");
+        let Some(locales) = entry.get("locales").and_then(Value::as_object) else {
+            continue;
+        };
+
+        for (locale, localized) in locales {
+            let Some(blocks) = localized.get("blocks").and_then(Value::as_array) else {
+                continue;
+            };
+
+            for block in blocks {
+                let props = block.get("props");
+                let block_type = block.get("type").and_then(Value::as_str).unwrap_or("");
+
+                let referenced: Vec<&str> = match block_type {
+                    "tool_release" | "tool_changelog" => props
+                        .and_then(|props| props.get("tool"))
+                        .and_then(Value::as_str)
+                        .into_iter()
+                        .collect(),
+                    "card_grid" => props
+                        .and_then(|props| props.get("items"))
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|item| item.get("tool").and_then(Value::as_str))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+
+                for tool in referenced {
+                    if !tool_ids.contains(tool) {
+                        return Err(invalid_data_message(format!(
+                            "page \"{entry_id}\" locale \"{locale}\" references unknown tool \"{tool}\""
+                        )));
+                    }
+                }
+            }
+        }
+    }
 
     Ok(())
 }
@@ -247,7 +348,12 @@ fn validate_field_value(
                             item.get(*field)
                                 .and_then(Value::as_str)
                                 .is_some_and(|value| !value.is_empty())
-                        }) && item.keys().all(|field| field == "title" || field == "text")
+                        }) && item.keys().all(|field| {
+                            matches!(field.as_str(), "title" | "text" | "tool" | "href")
+                        }) && ["tool", "href"].iter().all(|field| {
+                            item.get(*field)
+                                .is_none_or(|value| value.as_str().is_some_and(|value| !value.is_empty()))
+                        })
                     })
                 })
         }),

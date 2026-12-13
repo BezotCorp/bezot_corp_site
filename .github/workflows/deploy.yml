@@ -3,6 +3,9 @@ name: Deploy website to OVH
 on:
   push:
     branches: [main]
+  # Triggered by check-releases.yml when a published tool has a new release
+  # (versions are fetched at build time, no commit needed), or by hand.
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -40,3 +43,16 @@ jobs:
           port: 21
           local-dir: ./site/prebuild/dist/
           server-dir: ./www/
+
+      - name: Fingerprint deployed versions
+        id: fingerprint
+        run: |
+          mkdir -p .versions-deployed
+          echo "value=$(sha256sum site/content/versions.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          sha256sum site/content/versions.json > .versions-deployed/fingerprint
+
+      - name: Remember which versions are deployed
+        uses: actions/cache/save@v4
+        with:
+          path: .versions-deployed
+          key: versions-deployed-${{ steps.fingerprint.outputs.value }}

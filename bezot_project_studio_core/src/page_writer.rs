@@ -146,6 +146,26 @@ fn validate_block(locale_label: &str, index: usize, block: &PageBlock) -> io::Re
             )
         }
         PageBlock::PostList { .. } => Ok(()),
+        PageBlock::ToolRelease { title, tool, .. } => {
+            validate_required(
+                &format!("Le titre du bloc version {index} ({locale_label})"),
+                title,
+            )?;
+            validate_required(
+                &format!("L’outil du bloc version {index} ({locale_label})"),
+                tool,
+            )
+        }
+        PageBlock::ToolChangelog { title, tool, .. } => {
+            validate_required(
+                &format!("Le titre du bloc changelog {index} ({locale_label})"),
+                title,
+            )?;
+            validate_required(
+                &format!("L’outil du bloc changelog {index} ({locale_label})"),
+                tool,
+            )
+        }
     }
 }
 

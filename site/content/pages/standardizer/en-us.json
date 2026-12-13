@@ -1,0 +1,61 @@
+{
+	"slug": "projects/standardizer",
+	"seo": {
+		"title": "Standardizer - Bezot Corp",
+		"description": "Standardizer checks or fixes the formatting of the files in your Git repository with rustfmt and Biome. Latest version, installation and changelog.",
+		"robots": "index, follow",
+		"ogTitle": "Standardizer - Bezot Corp",
+		"ogDescription": "Standardizer checks or fixes the formatting of the files in your Git repository with rustfmt and Biome. Latest version, installation and changelog."
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "Standardizer",
+				"subtitle": "Check or fix the conformance of the files in your Git repository with one command."
+			}
+		},
+		{
+			"type": "card_grid",
+			"props": {
+				"items": [
+					{
+						"title": "What it does",
+						"text": "Standardizer checks or fixes the conformance of the files in a Git repository by dispatching each one to the right formatter. Rust files go through rustfmt, while JavaScript, TypeScript, JSON, JSONC, CSS, GraphQL, Markdown and YAML files go through Biome. Run standardizer check to see what does not conform, or standardizer fix to apply the corrections."
+					},
+					{
+						"title": "Safe to run in a real repository",
+						"text": "Formatting a whole repository can sweep unrelated changes into a commit. Standardizer only processes tracked files whose working tree content matches the Git index, and it preserves untracked files, files with unstaged modifications and partially staged files. It verifies file and index consistency before formatting and again before staging corrections."
+					},
+					{
+						"title": "Made for hooks and automation",
+						"text": "The check command reports non-conforming files without modifying files or the Git index. The fix command applies supported corrections and stages the result, which fits a pre-commit hook. Confirmation prompts for destructive tool operations can be answered explicitly with --yes in non-interactive use."
+					},
+					{
+						"title": "Manages its own tools",
+						"text": "Standardizer can install and manage the formatters it needs, from the command line or from a graphical tool manager: standardizer tools status, standardizer tools ui or standardizer tools install biome. Biome is resolved from the project, from a Standardizer-managed installation or from the system PATH, and rustfmt is managed through Rustup."
+					}
+				]
+			}
+		},
+		{
+			"type": "tool_release",
+			"props": {
+				"title": "Latest version",
+				"tool": "standardizer",
+				"install": "cargo install standardizer --locked",
+				"linkUrl": "https://crates.io/crates/standardizer",
+				"linkLabel": "View on crates.io",
+				"docLabel": "Documentation"
+			}
+		},
+		{
+			"type": "tool_changelog",
+			"props": {
+				"title": "Changelog",
+				"tool": "standardizer",
+				"fullLabel": "Full changelog"
+			}
+		}
+	]
+}

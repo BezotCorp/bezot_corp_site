@@ -1,0 +1,62 @@
+{
+	"slug": "projets/standardizer",
+	"seo": {
+		"title": "Standardizer - Bezot Corp",
+		"description": "Standardizer vérifie ou corrige le formatage des fichiers d'un dépôt Git avec rustfmt et Biome. Dernière version, installation et liste des versions.",
+		"robots": "index, follow",
+		"ogTitle": "Standardizer - Bezot Corp",
+		"ogDescription": "Standardizer vérifie ou corrige le formatage des fichiers d'un dépôt Git avec rustfmt et Biome. Dernière version, installation et liste des versions."
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "Standardizer",
+				"subtitle": "Vérifiez ou corrigez la conformité des fichiers de votre dépôt Git avec une seule commande."
+			}
+		},
+		{
+			"type": "card_grid",
+			"props": {
+				"items": [
+					{
+						"title": "Ce qu'il fait",
+						"text": "Standardizer vérifie ou corrige la conformité des fichiers d'un dépôt Git en envoyant chacun vers le bon outil de formatage. Les fichiers Rust passent par rustfmt, tandis que les fichiers JavaScript, TypeScript, JSON, JSONC, CSS, GraphQL, Markdown et YAML passent par Biome. Lancez standardizer check pour voir ce qui n'est pas conforme, ou standardizer fix pour appliquer les corrections."
+					},
+					{
+						"title": "Sûr à lancer dans un vrai dépôt",
+						"text": "Formater tout un dépôt peut glisser des changements sans rapport dans un commit. Standardizer ne traite que les fichiers suivis dont le contenu de l'arbre de travail correspond à l'index Git, et il préserve les fichiers non suivis, les fichiers avec des modifications non indexées et les fichiers partiellement indexés. Il vérifie la cohérence entre les fichiers et l'index avant le formatage, puis de nouveau avant d'indexer les corrections."
+					},
+					{
+						"title": "Pensé pour les hooks et l'automatisation",
+						"text": "La commande check signale les fichiers non conformes sans modifier ni les fichiers ni l'index Git. La commande fix applique les corrections prises en charge et indexe le résultat, ce qui convient à un hook pre-commit. Les confirmations des opérations destructrices sur les outils peuvent être données explicitement avec --yes en usage non interactif."
+					},
+					{
+						"title": "Gère ses propres outils",
+						"text": "Standardizer peut installer et gérer les outils de formatage dont il a besoin, en ligne de commande ou via un gestionnaire graphique : standardizer tools status, standardizer tools ui ou standardizer tools install biome. Biome est résolu depuis le projet, depuis une installation gérée par Standardizer ou depuis le PATH du système, et rustfmt est géré via Rustup."
+					}
+				]
+			}
+		},
+		{
+			"type": "tool_release",
+			"props": {
+				"title": "Dernière version",
+				"tool": "standardizer",
+				"install": "cargo install standardizer --locked",
+				"linkUrl": "https://crates.io/crates/standardizer",
+				"linkLabel": "Voir sur crates.io",
+				"docLabel": "Documentation (en anglais)"
+			}
+		},
+		{
+			"type": "tool_changelog",
+			"props": {
+				"title": "Versions",
+				"tool": "standardizer",
+				"versionsOnly": true,
+				"fullLabel": "Changelog complet (en anglais)"
+			}
+		}
+	]
+}
