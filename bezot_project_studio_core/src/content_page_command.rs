@@ -1,7 +1,7 @@
 use std::io::{self, Read};
 use std::path::Path;
 
-use common::{PageEditorState, invalid_data, invalid_input};
+use common::{invalid_data, invalid_input, PageEditorState};
 
 use crate::page_deleter::delete_page;
 use crate::page_reader::load_page_editor;

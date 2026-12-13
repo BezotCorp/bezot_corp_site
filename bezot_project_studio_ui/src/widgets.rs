@@ -1,6 +1,6 @@
 use iced::{
-    Color, Element, Fill, Length,
     widget::{button, column, container, row, text, text_input},
+    Color, Element, Fill, Length,
 };
 
 use crate::message::Message;

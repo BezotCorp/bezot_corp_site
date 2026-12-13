@@ -1,6 +1,6 @@
 use std::fs;
 
-use common::{PageEditorState, read_json};
+use common::{read_json, PageEditorState};
 use serde_json::Value;
 
 use crate::page_writer::save_page;

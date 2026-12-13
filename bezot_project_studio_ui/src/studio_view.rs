@@ -1,6 +1,6 @@
 use iced::{
-    Element, Fill, Length,
     widget::{button, column, container, row, scrollable, text, text_input},
+    Element, Fill, Length,
 };
 
 use common::{PostEditorState, PostLocaleEditor, PostQualityReport};
@@ -442,32 +442,30 @@ fn post_workspace_view(state: &StudioState) -> Element<'_, Message> {
     );
 
     container(
-        column![
-            row![
-                column![
-                    section_title("Article"),
-                    current_article_banner(state, save_label),
-                    quick_actions_view(),
-                    publication_workflow_view(editor),
-                    base_metadata_view(editor),
-                    locale_editor_view("Version française", &editor.fr, Locale::French),
-                    locale_editor_view("Version anglaise", &editor.en, Locale::English),
-                ]
-                .spacing(14)
-                .width(Length::FillPortion(2)),
-                column![
-                    section_title("Pilotage"),
-                    editorial_score_view(&report),
-                    reading_preview_view(editor),
-                    real_preview_panel(state),
-                    publication_preview_view(editor, &report),
-                    recommendations_view(&report),
-                ]
-                .spacing(14)
-                .width(Length::FillPortion(1)),
+        column![row![
+            column![
+                section_title("Article"),
+                current_article_banner(state, save_label),
+                quick_actions_view(),
+                publication_workflow_view(editor),
+                base_metadata_view(editor),
+                locale_editor_view("Version française", &editor.fr, Locale::French),
+                locale_editor_view("Version anglaise", &editor.en, Locale::English),
             ]
-            .spacing(18),
+            .spacing(14)
+            .width(Length::FillPortion(2)),
+            column![
+                section_title("Pilotage"),
+                editorial_score_view(&report),
+                reading_preview_view(editor),
+                real_preview_panel(state),
+                publication_preview_view(editor, &report),
+                recommendations_view(&report),
+            ]
+            .spacing(14)
+            .width(Length::FillPortion(1)),
         ]
+        .spacing(18),]
         .spacing(14),
     )
     .padding(18)

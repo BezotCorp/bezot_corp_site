@@ -1,7 +1,7 @@
 use common::invalid_data;
 use std::{io, path::Path};
 
-use common::{PostEditorState, new_uuid, today_yyyy_mm_dd};
+use common::{new_uuid, today_yyyy_mm_dd, PostEditorState};
 use serde::Deserialize;
 use serde_json::Value;
 

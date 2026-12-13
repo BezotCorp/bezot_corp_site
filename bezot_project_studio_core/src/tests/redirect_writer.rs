@@ -55,11 +55,9 @@ fn collapses_a_second_slug_change_instead_of_chaining() {
     // Both historical slugs must redirect straight to the current one; no
     // entry should still point at the intermediate slug-b.
     assert_eq!(entries.len(), 2);
-    assert!(
-        entries
-            .iter()
-            .all(|entry| entry.get("to").and_then(Value::as_str) == Some("/fr-fr/blog/slug-c"))
-    );
+    assert!(entries
+        .iter()
+        .all(|entry| entry.get("to").and_then(Value::as_str) == Some("/fr-fr/blog/slug-c")));
     let froms = entries
         .iter()
         .filter_map(|entry| entry.get("from").and_then(Value::as_str))

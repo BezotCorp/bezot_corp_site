@@ -4,7 +4,7 @@ use std::io;
 use std::path::Path;
 
 use crate::assembler_state::AssemblerState;
-use crate::site_generator::{GENERATED_SOURCE_PREFIX, GeneratedFile};
+use crate::site_generator::{GeneratedFile, GENERATED_SOURCE_PREFIX};
 
 #[derive(Debug)]
 pub struct PrebuildMaterialization {

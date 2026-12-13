@@ -1,7 +1,7 @@
 use std::io::{self, Read};
 use std::path::Path;
 
-use common::{PostEditorState, PostQualityReport, invalid_data, invalid_input};
+use common::{invalid_data, invalid_input, PostEditorState, PostQualityReport};
 
 use crate::post_deleter::delete_post;
 use crate::post_reader::load_post_editor;
