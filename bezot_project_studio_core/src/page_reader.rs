@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 
 use common::{
-    PageBlock, PageEditorState, PageLocaleEditor, invalid_data, invalid_input, read_json,
+    invalid_data, invalid_input, read_json, PageBlock, PageEditorState, PageLocaleEditor,
 };
 use serde_json::Value;
 

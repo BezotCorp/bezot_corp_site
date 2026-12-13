@@ -7,7 +7,7 @@ use crate::input_file::InputFile;
 use crate::input_role::InputRole;
 use crate::output_file::OutputFile;
 use crate::project_snapshot::ProjectSnapshot;
-use crate::site_generator::{GENERATED_SOURCE_PREFIX, GeneratedFile};
+use crate::site_generator::{GeneratedFile, GENERATED_SOURCE_PREFIX};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AssemblerState {

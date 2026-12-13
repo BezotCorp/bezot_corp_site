@@ -9,11 +9,19 @@ pub(crate) enum PageBlockField {
     Label,
     Url,
     Disclosure,
+    Tool,
+    Install,
+    LinkUrl,
+    LinkLabel,
+    DocLabel,
+    FullLabel,
+    VersionsOnly,
     Limit,
     Page,
     ShowDescription,
     ShowAuthor,
     ShowDate,
+    HidePagination,
 }
 
 pub(crate) fn text_field_mut(block: &mut PageBlock, field: PageBlockField) -> Option<&mut String> {
@@ -30,6 +38,17 @@ pub(crate) fn text_field_mut(block: &mut PageBlock, field: PageBlockField) -> Op
         (PageBlock::AffiliateCallout { disclosure, .. }, PageBlockField::Disclosure) => {
             Some(disclosure)
         }
+        (PageBlock::ToolRelease { title, .. }, PageBlockField::Title) => Some(title),
+        (PageBlock::ToolRelease { tool, .. }, PageBlockField::Tool) => Some(tool),
+        (PageBlock::ToolRelease { install, .. }, PageBlockField::Install) => Some(install),
+        (PageBlock::ToolRelease { link_url, .. }, PageBlockField::LinkUrl) => Some(link_url),
+        (PageBlock::ToolRelease { link_label, .. }, PageBlockField::LinkLabel) => Some(link_label),
+        (PageBlock::ToolRelease { doc_label, .. }, PageBlockField::DocLabel) => Some(doc_label),
+        (PageBlock::ToolChangelog { full_label, .. }, PageBlockField::FullLabel) => {
+            Some(full_label)
+        }
+        (PageBlock::ToolChangelog { title, .. }, PageBlockField::Title) => Some(title),
+        (PageBlock::ToolChangelog { tool, .. }, PageBlockField::Tool) => Some(tool),
         _ => None,
     }
 }
@@ -41,6 +60,7 @@ pub(crate) fn number_field_mut(
     match (block, field) {
         (PageBlock::PostList { limit, .. }, PageBlockField::Limit) => Some(limit),
         (PageBlock::PostList { page, .. }, PageBlockField::Page) => Some(page),
+        (PageBlock::ToolChangelog { limit, .. }, PageBlockField::Limit) => Some(limit),
         _ => None,
     }
 }
@@ -55,6 +75,12 @@ pub(crate) fn flag_mut(block: &mut PageBlock, field: PageBlockField) -> Option<&
         ) => Some(show_description),
         (PageBlock::PostList { show_author, .. }, PageBlockField::ShowAuthor) => Some(show_author),
         (PageBlock::PostList { show_date, .. }, PageBlockField::ShowDate) => Some(show_date),
+        (PageBlock::PostList { hide_pagination, .. }, PageBlockField::HidePagination) => {
+            Some(hide_pagination)
+        }
+        (PageBlock::ToolChangelog { versions_only, .. }, PageBlockField::VersionsOnly) => {
+            Some(versions_only)
+        }
         _ => None,
     }
 }

@@ -1,26 +1,60 @@
 {
-  "slug": "",
-  "seo": {
-    "title": "Bezot Corp",
-    "description": "Bezot Corp conçoit des outils logiciels orientés IA locale, automatisation et productivité développeur.",
-    "robots": "index, follow",
-    "ogTitle": "Bezot Corp",
-    "ogDescription": "IA locale, automatisation et outils développeur.",
-    "ogImage": "/og/bezot-corp-default.png"
-  },
-  "blocks": [
-    {
-      "type": "hero",
-      "props": {
-        "title": "Bezot Corp",
-        "subtitle": "IA locale, automatisation et outils développeur."
-      }
-    },
-    {
-      "type": "paragraph",
-      "props": {
-        "text": "Bezot Corp construit des outils logiciels propres, utiles et orientés productivité."
-      }
-    }
-  ]
+	"slug": "",
+	"seo": {
+		"title": "Bezot Corp",
+		"description": "Bezot Corp conçoit des outils logiciels orientés IA locale, automatisation et productivité développeur.",
+		"robots": "index, follow",
+		"ogTitle": "Bezot Corp",
+		"ogDescription": "IA locale, automatisation et outils développeur.",
+		"ogImage": "/og/bezot-corp-default.png"
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "Bezot Corp",
+				"subtitle": "IA locale, automatisation et outils développeur."
+			}
+		},
+		{
+			"type": "paragraph",
+			"props": {
+				"text": "Bezot Corp construit des outils logiciels propres, utiles et orientés productivité."
+			}
+		},
+		{
+			"type": "card_grid",
+			"props": {
+				"items": [
+					{
+						"title": "BezotCorp AI",
+						"text": "Un assistant de code IA local-first pour VS Code, avec Ollama, outils Git, MCP et permissions sous votre contrôle.",
+						"tool": "bezotcorp-ai",
+						"href": "/fr-fr/projets/bezotcorp-ai/"
+					},
+					{
+						"title": "Standardizer",
+						"text": "Vérifie ou corrige le formatage des fichiers de votre dépôt Git avec rustfmt et Biome.",
+						"tool": "standardizer",
+						"href": "/fr-fr/projets/standardizer/"
+					}
+				]
+			}
+		},
+		{
+			"type": "paragraph",
+			"props": {
+				"text": "Les derniers articles du blog Bezot Corp."
+			}
+		},
+		{
+			"type": "post_list",
+			"props": {
+				"limit": 3,
+				"showDescription": true,
+				"showDate": true,
+				"hidePagination": true
+			}
+		}
+	]
 }

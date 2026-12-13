@@ -1,6 +1,6 @@
 use iced::{
-    Element,
     widget::{button, column, row, text},
+    Element,
 };
 
 use crate::ai_task::AiTask;
@@ -184,14 +184,12 @@ fn reviews_panel(reviews: &[PostReview]) -> Element<'_, Message> {
             "à jour"
         };
 
-        let mut entry = column![
-            row![
-                status_chip(review.locale.clone()),
-                status_chip(format!("score {} / 100", review.seo_score)),
-                status_chip(update_marker.to_string()),
-            ]
-            .spacing(8),
+        let mut entry = column![row![
+            status_chip(review.locale.clone()),
+            status_chip(format!("score {} / 100", review.seo_score)),
+            status_chip(update_marker.to_string()),
         ]
+        .spacing(8),]
         .spacing(6);
 
         for suggestion in &review.suggestions {

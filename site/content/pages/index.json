@@ -1,10 +1,12 @@
 {
-  "pageIds": [
-    "home",
-    "projects",
-    "blog",
-    "contact",
-    "privacy",
-    "legal-notice"
-  ]
+	"pageIds": [
+		"home",
+		"projects",
+		"blog",
+		"contact",
+		"privacy",
+		"legal-notice",
+		"standardizer",
+		"bezotcorp-ai"
+	]
 }

@@ -1,6 +1,6 @@
 use std::fs;
 
-use common::{PageEditorState, read_json};
+use common::{read_json, PageEditorState};
 use serde_json::Value;
 
 use crate::page_deleter::delete_page;
@@ -46,13 +46,11 @@ fn deletes_a_draft_page() {
 
     assert!(!page_dir.exists());
     let index = read_json(&project_root.join("content/pages/index.json")).unwrap();
-    assert!(
-        index
-            .get("pageIds")
-            .and_then(Value::as_array)
-            .unwrap()
-            .is_empty()
-    );
+    assert!(index
+        .get("pageIds")
+        .and_then(Value::as_array)
+        .unwrap()
+        .is_empty());
 
     fs::remove_dir_all(project_root).unwrap();
 }

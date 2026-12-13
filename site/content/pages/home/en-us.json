@@ -1,26 +1,60 @@
 {
-  "slug": "",
-  "seo": {
-    "title": "Bezot Corp",
-    "description": "Bezot Corp builds software focused on local AI, automation, and developer productivity.",
-    "robots": "index, follow",
-    "ogTitle": "Bezot Corp",
-    "ogDescription": "Local AI, automation, and developer tools.",
-    "ogImage": "/og/bezot-corp-default.png"
-  },
-  "blocks": [
-    {
-      "type": "hero",
-      "props": {
-        "title": "Bezot Corp",
-        "subtitle": "Local AI, automation, and developer tools."
-      }
-    },
-    {
-      "type": "paragraph",
-      "props": {
-        "text": "Bezot Corp builds clean, useful software tools focused on productivity."
-      }
-    }
-  ]
+	"slug": "",
+	"seo": {
+		"title": "Bezot Corp",
+		"description": "Bezot Corp builds software focused on local AI, automation, and developer productivity.",
+		"robots": "index, follow",
+		"ogTitle": "Bezot Corp",
+		"ogDescription": "Local AI, automation, and developer tools.",
+		"ogImage": "/og/bezot-corp-default.png"
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "Bezot Corp",
+				"subtitle": "Local AI, automation, and developer tools."
+			}
+		},
+		{
+			"type": "paragraph",
+			"props": {
+				"text": "Bezot Corp builds clean, useful software tools focused on productivity."
+			}
+		},
+		{
+			"type": "card_grid",
+			"props": {
+				"items": [
+					{
+						"title": "BezotCorp AI",
+						"text": "A local-first AI coding assistant for VS Code, with Ollama, Git tools, MCP and permissions you control.",
+						"tool": "bezotcorp-ai",
+						"href": "/en-us/projects/bezotcorp-ai/"
+					},
+					{
+						"title": "Standardizer",
+						"text": "Checks or fixes the formatting of the files in your Git repository with rustfmt and Biome.",
+						"tool": "standardizer",
+						"href": "/en-us/projects/standardizer/"
+					}
+				]
+			}
+		},
+		{
+			"type": "paragraph",
+			"props": {
+				"text": "The latest posts from the Bezot Corp blog."
+			}
+		},
+		{
+			"type": "post_list",
+			"props": {
+				"limit": 3,
+				"showDescription": true,
+				"showDate": true,
+				"hidePagination": true
+			}
+		}
+	]
 }

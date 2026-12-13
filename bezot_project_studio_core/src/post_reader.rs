@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use common::{PostEditorState, PostLocaleEditor, invalid_data, invalid_input, read_json};
+use common::{invalid_data, invalid_input, read_json, PostEditorState, PostLocaleEditor};
 use serde_json::Value;
 
 pub fn load_post_editor(project_root: &Path, post_id: &str) -> io::Result<PostEditorState> {

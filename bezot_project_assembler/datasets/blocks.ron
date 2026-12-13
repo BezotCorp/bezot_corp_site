@@ -142,6 +142,7 @@
                     "showDescription": (value_type: Boolean, required: false),
                     "showAuthor": (value_type: Boolean, required: false),
                     "showDate": (value_type: Boolean, required: false),
+                    "hidePagination": (value_type: Boolean, required: false),
                 },
                 output: Element(tag: "section", children: []),
             ),
@@ -150,6 +151,77 @@
                 usage: "Utiliser ce bloc sur la page d’entrée du blog.",
                 good_examples: [{"limit": "10", "showDescription": "true"}],
                 bad_uses: ["Insérer plusieurs listes identiques sur une page.", "Utiliser une limite nulle."],
+            ),
+        ),
+        "tool_release": (
+            source: Content,
+            component: (module: "blocks/ToolReleaseBlock", export: "ToolReleaseBlock"),
+            rules: (
+                placement: Anywhere,
+                cardinality: AtMostOne,
+                fields: {
+                    "title": (value_type: String, required: true),
+                    "tool": (value_type: String, required: true),
+                    "install": (value_type: String, required: false),
+                    "linkUrl": (value_type: String, required: false),
+                    "linkLabel": (value_type: String, required: false),
+                    "docLabel": (value_type: String, required: false),
+                },
+                output: Element(
+                    tag: "section",
+                    children: [
+                        Element(tag: "h2", children: [Field(name: "title")]),
+                        Conditional(
+                            field: "install",
+                            output: Element(tag: "pre", children: [Field(name: "install")]),
+                        ),
+                        Conditional(
+                            field: "linkLabel",
+                            output: Element(tag: "a", children: [Field(name: "linkLabel")]),
+                        ),
+                    ],
+                ),
+            ),
+            knowledge: (
+                purpose: "Afficher la dernière version publiée d’un outil, sa commande d’installation et un lien vers son registre.",
+                usage: "Utiliser tool avec l’identifiant d’un outil présent dans versions.json. La version est lue au build, jamais saisie à la main.",
+                good_examples: [{
+                    "title": "Dernière version",
+                    "tool": "standardizer",
+                    "install": "cargo install standardizer --locked",
+                }],
+                bad_uses: [
+                    "Référencer un outil absent de versions.json.",
+                    "Écrire un numéro de version à la main dans un paragraphe.",
+                ],
+            ),
+        ),
+        "tool_changelog": (
+            source: Content,
+            component: (module: "blocks/ToolChangelogBlock", export: "ToolChangelogBlock"),
+            rules: (
+                placement: Anywhere,
+                cardinality: AtMostOne,
+                fields: {
+                    "title": (value_type: String, required: true),
+                    "tool": (value_type: String, required: true),
+                    "limit": (value_type: PositiveInteger, required: false),
+                    "versionsOnly": (value_type: Boolean, required: false),
+                    "fullLabel": (value_type: String, required: false),
+                },
+                output: Element(
+                    tag: "section",
+                    children: [Element(tag: "h2", children: [Field(name: "title")])],
+                ),
+            ),
+            knowledge: (
+                purpose: "Afficher l’historique des versions d’un outil, issu de son CHANGELOG.md.",
+                usage: "Le changelog source est en anglais et n’est pas traduit. Sur une page non anglaise, activer versionsOnly pour n’afficher que les versions et les dates, et fullLabel pour lier le changelog complet.",
+                good_examples: [{"title": "Changelog", "tool": "standardizer", "limit": "10"}],
+                bad_uses: [
+                    "Afficher les notes anglaises sur une page non anglaise.",
+                    "Référencer un outil absent de versions.json.",
+                ],
             ),
         ),
         "post_meta": (

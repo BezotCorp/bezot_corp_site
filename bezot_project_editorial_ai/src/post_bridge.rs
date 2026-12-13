@@ -4,7 +4,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-use common::{PostEditorState, invalid_data};
+use common::{invalid_data, PostEditorState};
 
 use crate::project_paths::studio_core_manifest_path;
 

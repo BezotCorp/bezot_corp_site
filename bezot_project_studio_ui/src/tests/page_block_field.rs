@@ -1,6 +1,6 @@
 use common::PageBlock;
 
-use crate::page_block_field::{PageBlockField, flag_mut, number_field_mut, text_field_mut};
+use crate::page_block_field::{flag_mut, number_field_mut, text_field_mut, PageBlockField};
 
 #[test]
 fn maps_hero_text_fields() {
@@ -28,6 +28,7 @@ fn maps_post_list_number_and_flag_fields() {
         show_description: false,
         show_author: true,
         show_date: false,
+        hide_pagination: false,
     };
 
     assert_eq!(

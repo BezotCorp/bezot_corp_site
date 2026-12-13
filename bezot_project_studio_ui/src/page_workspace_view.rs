@@ -11,15 +11,20 @@ use crate::page_field::PageField;
 use crate::preview_view::real_preview_panel;
 use crate::studio_state::StudioState;
 use crate::styles::accent_panel_style;
-use crate::widgets::{delete_button, labeled_input, panel, section_title, status_chip};
+use crate::widgets::{
+    delete_button, labeled_input, panel, save_button_label, section_title, status_chip,
+};
 
 pub(crate) fn page_workspace_view(state: &StudioState) -> Element<'_, Message> {
     let editor = &state.page_editor;
-    let save_label = if state.edited_page_exists() {
-        "Mettre à jour la page existante"
-    } else {
-        "Enregistrer cette nouvelle page"
-    };
+    let will_publish = editor.fr.status == "published" || editor.en.status == "published";
+    let save_label = save_button_label(
+        state.saving,
+        will_publish,
+        state.edited_page_exists(),
+        "Mettre à jour la page existante",
+        "Enregistrer cette nouvelle page",
+    );
 
     container(
         column![
@@ -38,7 +43,7 @@ pub(crate) fn page_workspace_view(state: &StudioState) -> Element<'_, Message> {
     .into()
 }
 
-fn current_page_banner<'a>(state: &'a StudioState, save_label: &'a str) -> Element<'a, Message> {
+fn current_page_banner<'a>(state: &'a StudioState, save_label: String) -> Element<'a, Message> {
     let selected = state
         .selected_entry_id
         .as_deref()
@@ -63,7 +68,8 @@ fn current_page_banner<'a>(state: &'a StudioState, save_label: &'a str) -> Eleme
             .spacing(10),
             row![
                 button("Nouvelle page").on_press(Message::NewPage),
-                button(save_label).on_press(Message::SavePage),
+                button(text(save_label))
+                    .on_press_maybe((!state.saving).then_some(Message::SavePage)),
                 delete_button(
                     state.edited_page_exists(),
                     state.confirm_delete,
@@ -248,6 +254,12 @@ fn block_reading_preview(block: &PageBlock) -> Element<'_, Message> {
         .style(accent_panel_style)
         .into(),
         PageBlock::PostList { .. } => text("[Liste d’articles publiés]").size(12).into(),
+        PageBlock::ToolRelease { title, tool, .. } => {
+            text(format!("{title} — version de « {tool} »")).size(13).into()
+        }
+        PageBlock::ToolChangelog { title, tool, .. } => {
+            text(format!("{title} — changelog de « {tool} »")).size(13).into()
+        }
     }
 }
 
@@ -366,12 +378,93 @@ fn block_fields_view(locale: Locale, index: usize, block: &PageBlock) -> Element
         .spacing(8)
         .into(),
         PageBlock::CardGrid { items } => card_grid_editor_view(locale, index, items),
+        PageBlock::ToolRelease {
+            title,
+            tool,
+            install,
+            link_url,
+            link_label,
+            doc_label,
+        } => column![
+            row![
+                block_text_input("Titre", title, locale, index, PageBlockField::Title),
+                block_text_input("Outil (id)", tool, locale, index, PageBlockField::Tool),
+            ]
+            .spacing(10),
+            block_text_input(
+                "Commande d’installation",
+                install,
+                locale,
+                index,
+                PageBlockField::Install
+            ),
+            row![
+                block_text_input(
+                    "URL du registre",
+                    link_url,
+                    locale,
+                    index,
+                    PageBlockField::LinkUrl
+                ),
+                block_text_input(
+                    "Libellé du lien",
+                    link_label,
+                    locale,
+                    index,
+                    PageBlockField::LinkLabel
+                ),
+            ]
+            .spacing(10),
+            block_text_input(
+                "Libellé du lien vers la documentation",
+                doc_label,
+                locale,
+                index,
+                PageBlockField::DocLabel
+            ),
+        ]
+        .spacing(10)
+        .into(),
+        PageBlock::ToolChangelog {
+            title,
+            tool,
+            limit,
+            versions_only,
+            full_label,
+        } => column![
+            row![
+                block_text_input("Titre", title, locale, index, PageBlockField::Title),
+                block_text_input("Outil (id)", tool, locale, index, PageBlockField::Tool),
+                number_input("Limite", *limit, locale, index, PageBlockField::Limit),
+            ]
+            .spacing(10),
+            row![
+                flag_toggle(
+                    "Versions et dates seulement",
+                    *versions_only,
+                    locale,
+                    index,
+                    PageBlockField::VersionsOnly
+                ),
+                block_text_input(
+                    "Libellé du lien vers le changelog complet",
+                    full_label,
+                    locale,
+                    index,
+                    PageBlockField::FullLabel
+                ),
+            ]
+            .spacing(10),
+        ]
+        .spacing(10)
+        .into(),
         PageBlock::PostList {
             limit,
             page,
             show_description,
             show_author,
             show_date,
+            hide_pagination,
         } => post_list_editor_view(
             locale,
             index,
@@ -380,6 +473,7 @@ fn block_fields_view(locale: Locale, index: usize, block: &PageBlock) -> Element
             *show_description,
             *show_author,
             *show_date,
+            *hide_pagination,
         ),
     }
 }
@@ -422,6 +516,22 @@ fn card_grid_editor_view(
                     item_index,
                     CardItemField::Text
                 ),
+                card_item_input(
+                    "Outil (id)",
+                    &item.tool,
+                    locale,
+                    block_index,
+                    item_index,
+                    CardItemField::Tool
+                ),
+                card_item_input(
+                    "Lien",
+                    &item.href,
+                    locale,
+                    block_index,
+                    item_index,
+                    CardItemField::Href
+                ),
                 button("Retirer").on_press(Message::RemoveCardItem(
                     locale,
                     block_index,
@@ -460,6 +570,7 @@ fn post_list_editor_view(
     show_description: bool,
     show_author: bool,
     show_date: bool,
+    hide_pagination: bool,
 ) -> Element<'static, Message> {
     column![
         row![
@@ -488,6 +599,13 @@ fn post_list_editor_view(
                 locale,
                 index,
                 PageBlockField::ShowDate
+            ),
+            flag_toggle(
+                "Masquer la pagination",
+                hide_pagination,
+                locale,
+                index,
+                PageBlockField::HidePagination
             ),
         ]
         .spacing(8),

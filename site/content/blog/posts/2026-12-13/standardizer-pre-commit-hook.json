@@ -1,0 +1,144 @@
+{
+	"id": "standardizer-pre-commit-hook",
+	"type": "ai_editorial",
+	"status": "published",
+	"author": "Bezot Corp AI",
+	"publishedAt": "2026-12-13",
+	"updatedAt": "2026-12-13",
+	"locales": {
+		"fr-fr": {
+			"slug": "blog/standardizer-dans-un-hook-pre-commit",
+			"seo": {
+				"title": "Lancer Standardizer dans un hook Git pre-commit - Bezot Corp",
+				"description": "Comment installer Standardizer, le brancher dans un hook pre-commit et utiliser check en CI pour formater avec rustfmt et Biome avant l'historique.",
+				"ogTitle": "Lancer Standardizer dans un hook Git pre-commit",
+				"ogDescription": "Comment installer Standardizer, le brancher dans un hook pre-commit et utiliser check en CI pour formater avec rustfmt et Biome avant l'historique.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Lancer Standardizer dans un hook Git pre-commit",
+						"subtitle": "Rédigé avec l'aide de l'IA à partir de la documentation officielle du projet."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer vérifie ou corrige la conformité des fichiers d'un dépôt Git en les envoyant vers rustfmt ou Biome. Un hook pre-commit est un endroit naturel pour le lancer, car les fichiers non conformes sont corrigés avant même d'atteindre votre historique."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Installez-le avec cargo install standardizer --locked. Il nécessite Git et les outils de formatage dont les fichiers traités ont besoin : rustfmt pour les fichiers Rust, et Biome pour les fichiers JavaScript, TypeScript, JSON, JSONC, CSS, GraphQL, Markdown et YAML."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Les deux commandes à connaître sont standardizer check et standardizer fix. La commande check signale les fichiers non conformes sans modifier ni les fichiers ni l'index Git. La commande fix applique les corrections prises en charge et indexe le résultat, si bien que les corrections font partie du commit que vous êtes en train de faire."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Pour utiliser fix comme hook, créez un fichier exécutable nommé pre-commit dans un dossier comme .githooks, faites-lui lancer standardizer fix depuis la racine du dépôt, puis activez le dossier avec git config core.hooksPath .githooks. Git l'exécute alors avant chaque commit."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Vos choix sont respectés. Standardizer ne traite que les fichiers suivis dont le contenu de l'arbre de travail correspond à l'index Git : un fichier que vous avez indexé partiellement avec git add -p, ou un fichier avec des modifications non indexées, reste exactement comme vous l'avez préparé."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Utilisez check là où rien ne doit être modifié, par exemple dans un hook pre-push ou un job de CI. Il signale les fichiers non conformes, sans toucher à votre arbre de travail ni à votre index."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer peut aussi installer les outils dont il a besoin. standardizer tools status affiche les versions requises et actives, et standardizer tools install biome ou standardizer tools install rustfmt les installe. Dans les scripts non interactifs, les opérations de réinstallation et de désinstallation exigent un --yes explicite, qui ne supprime pas les avertissements."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Deux fichiers JSON facultatifs à la racine du dépôt ajustent son comportement : .standardizer/team.json pour les réglages partagés par l'équipe et .standardizer/dev.json pour les réglages personnels. Quand vous lancez fix, le fichier personnel est ajouté aux exclusions Git locales pour ne pas être commité par erreur."
+					}
+				}
+			]
+		},
+		"en-us": {
+			"slug": "blog/run-standardizer-in-a-pre-commit-hook",
+			"seo": {
+				"title": "Run Standardizer in a Git pre-commit hook - Bezot Corp",
+				"description": "How to install Standardizer, wire it into a pre-commit hook and use check in CI so files are formatted with rustfmt and Biome before they reach your history.",
+				"ogTitle": "Run Standardizer in a Git pre-commit hook",
+				"ogDescription": "How to install Standardizer, wire it into a pre-commit hook and use check in CI so files are formatted with rustfmt and Biome before they reach your history.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Run Standardizer in a Git pre-commit hook",
+						"subtitle": "AI-assisted, based on the official project documentation."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer checks or fixes the conformance of the files in a Git repository by dispatching them to rustfmt or Biome. A pre-commit hook is a natural place to run it, because non-conforming files are corrected before they ever reach your history."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Install it with cargo install standardizer --locked. It requires Git and the formatting tools needed by the files being processed: rustfmt for Rust files, and Biome for JavaScript, TypeScript, JSON, JSONC, CSS, GraphQL, Markdown and YAML files."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The two commands to know are standardizer check and standardizer fix. The check command reports non-conforming files without modifying files or the Git index. The fix command applies supported corrections and stages the result, so the corrections become part of the commit you are making."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "To use fix as a hook, create an executable file named pre-commit in a directory such as .githooks, make it run standardizer fix from the repository root, and enable the directory with git config core.hooksPath .githooks. Git then runs it before every commit."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Your selections are respected. Standardizer only processes tracked files whose working tree content matches the Git index, so a file you staged partially with git add -p, or a file with unstaged modifications, is left exactly as you prepared it."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Use check where nothing should be modified, such as a pre-push hook or a CI job. It reports the files that do not conform, without touching your working tree or your index."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer can also install the tools it needs. standardizer tools status shows the required and active versions, and standardizer tools install biome or standardizer tools install rustfmt installs them. In non-interactive scripts, reinstall and uninstall operations need an explicit --yes, which does not suppress the warnings."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Two optional JSON files at the repository root tune its behavior: .standardizer/team.json for settings shared by the team and .standardizer/dev.json for personal settings. When you run fix, the personal file is added to the local Git exclusions so it is not committed by accident."
+					}
+				}
+			]
+		}
+	}
+}

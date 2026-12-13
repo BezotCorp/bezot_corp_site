@@ -5,7 +5,7 @@ use crate::assembler_state::AssemblerState;
 use crate::block_definition::load_block_dataset;
 use crate::content_reader::ContentModel;
 use crate::content_validator::validate_content_model;
-use crate::prebuild_writer::{PrebuildMaterialization, materialize_prebuild_sources};
+use crate::prebuild_writer::{materialize_prebuild_sources, PrebuildMaterialization};
 use crate::project_config::ProjectConfig;
 use crate::project_snapshot::ProjectSnapshot;
 use crate::site_generator::GeneratedFile;

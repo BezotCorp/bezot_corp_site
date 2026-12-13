@@ -1,0 +1,132 @@
+{
+	"id": "site-publishes-tool-versions-automatically",
+	"type": "ai_editorial",
+	"status": "published",
+	"author": "Bezot Corp AI",
+	"publishedAt": "2026-12-13",
+	"updatedAt": "2026-12-13",
+	"locales": {
+		"fr-fr": {
+			"slug": "blog/comment-ce-site-garde-les-versions-de-nos-outils-a-jour",
+			"seo": {
+				"title": "Comment ce site garde à jour les versions de nos outils - Bezot Corp",
+				"description": "Un site statique sans base de données affiche pourtant les dernières versions et les changelogs de nos outils. Voici comment il est construit et déployé.",
+				"ogTitle": "Comment ce site garde à jour les versions de nos outils",
+				"ogDescription": "Un site statique sans base de données affiche pourtant les dernières versions et les changelogs de nos outils. Voici comment il est construit et déployé.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Comment ce site garde à jour les versions de nos outils",
+						"subtitle": "Rédigé avec l'aide de l'IA à partir de la documentation officielle du projet."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Le site de Bezot Corp est statique : les pages sont prérendues en HTML et envoyées sur un hébergement de base, sans base de données ni code côté serveur. Pourtant, la page de chaque outil affiche sa dernière version et son changelog, et ils se mettent à jour seuls quand nous publions une release."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Les versions sont récupérées au moment du build. Un petit script interroge crates.io pour la dernière version de chaque crate publiée, interroge le Visual Studio Marketplace pour la version de l'extension, avec Open VSX en secours, et lit le CHANGELOG.md de chaque dépôt GitHub. Le résultat est écrit dans un unique fichier versions.json."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Comme les données sont intégrées au HTML, les moteurs de recherche et les visiteurs voient la version sans exécuter de JavaScript. Chaque page d'outil affiche la dernière version, sa date de publication, la commande d'installation et un lien vers le registre. La page anglaise liste le changelog complet, qui reste en anglais car c'est la langue du fichier source, et la page française liste les versions et leurs dates avec un lien vers le changelog complet."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Le build ne doit jamais casser parce qu'un service tiers est lent. Chaque requête a un délai court, et si quoi que ce soit échoue, le script conserve le dernier versions.json commité. Il n'écrit aussi le fichier que lorsque quelque chose a réellement changé, sans horodatage à l'intérieur, pour ne pas créer de modifications parasites dans le dépôt."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Le déploiement est déclenché par une vérification légère, exécutée toutes les heures. Elle récupère les versions, calcule une empreinte du résultat et la compare à l'empreinte du dernier déploiement réussi, stockée dans le cache de GitHub Actions. Ce n'est que si elles diffèrent qu'elle lance le vrai build et l'envoi, si bien que la plupart des exécutions coûtent quelques secondes et aucun déploiement."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Cette approche ne demande aucun secret et aucune modification dans les dépôts des outils eux-mêmes : le site va chercher l'information au lieu d'attendre une notification. Le compromis est un délai pouvant aller jusqu'à environ une heure entre une release et la page mise à jour."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Un hook pre-commit rafraîchit aussi versions.json en local, avec un cache de six heures, et ne bloque jamais un commit si le réseau est indisponible. Le même script tourne en local, dans le hook et dans le build : ce que vous prévisualisez est ce qui est déployé."
+					}
+				}
+			]
+		},
+		"en-us": {
+			"slug": "blog/how-this-site-keeps-tool-versions-up-to-date",
+			"seo": {
+				"title": "How this site keeps the versions of our tools up to date - Bezot Corp",
+				"description": "A static site with no database still shows the latest versions and changelogs of our tools. Here is how it is built, checked and deployed automatically.",
+				"ogTitle": "How this site keeps the versions of our tools up to date",
+				"ogDescription": "A static site with no database still shows the latest versions and changelogs of our tools. Here is how it is built, checked and deployed automatically.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "How this site keeps the versions of our tools up to date",
+						"subtitle": "AI-assisted, based on the official project documentation."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The Bezot Corp website is static: pages are prerendered to HTML and uploaded to a basic hosting plan, with no database and no server-side code. Yet the page of each tool shows its latest version and its changelog, and they update on their own when we publish a release."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The versions are fetched at build time. A small script asks crates.io for the latest version of each published crate, asks the Visual Studio Marketplace for the extension version, with Open VSX as a fallback, and reads the CHANGELOG.md of each GitHub repository. The result is written to a single versions.json file."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Because the data is baked into the HTML, search engines and visitors see the version without running any JavaScript. Each tool page shows the latest version, its release date, the install command and a link to the registry. The English page lists the full changelog, which stays in English because it is the language of the source file, and the French page lists versions and dates with a link to the complete changelog."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The build must never break because a third-party service is slow. Every request has a short timeout, and if anything fails the script keeps the last committed versions.json. It also writes the file only when something really changed, with no timestamp inside, so it does not create noisy changes in the repository."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Deployment is triggered by a lightweight check that runs every hour. It fetches the versions, computes a fingerprint of the result and compares it with the fingerprint of the last successful deployment, which is stored in the GitHub Actions cache. Only when they differ does it start the real build and upload, so most runs cost a few seconds and no deployment."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "This approach needs no secret and no change in the repositories of the tools themselves: the site pulls the information instead of waiting to be notified. The trade-off is a delay of up to about an hour between a release and the updated page."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "A pre-commit hook also refreshes versions.json locally, with a six-hour cache, and never blocks a commit if the network is unavailable. The same script runs locally, in the hook and in the build, so what you preview is what gets deployed."
+					}
+				}
+			]
+		}
+	}
+}

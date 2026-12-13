@@ -1,6 +1,6 @@
 use std::fs;
 
-use common::{PostEditorState, read_json};
+use common::{read_json, PostEditorState};
 use serde_json::Value;
 
 use crate::post_deleter::delete_post;
@@ -33,13 +33,11 @@ fn deletes_a_draft_post_without_recording_a_gone_route() {
 
     assert!(!post_path.exists());
     let index = read_json(&blog_dir.join("index.json")).unwrap();
-    assert!(
-        index
-            .get("postPaths")
-            .and_then(Value::as_array)
-            .unwrap()
-            .is_empty()
-    );
+    assert!(index
+        .get("postPaths")
+        .and_then(Value::as_array)
+        .unwrap()
+        .is_empty());
     let gone = read_json(&project_root.join("content/gone-routes.json")).unwrap();
     assert!(gone.as_array().unwrap().is_empty());
 
@@ -67,16 +65,12 @@ fn deleting_a_published_post_records_gone_routes() {
 
     let gone = read_json(&project_root.join("content/gone-routes.json")).unwrap();
     let routes = gone.as_array().unwrap();
-    assert!(
-        routes
-            .iter()
-            .any(|value| value.as_str() == Some(format!("/fr-fr/{}", editor.fr.slug).as_str()))
-    );
-    assert!(
-        routes
-            .iter()
-            .any(|value| value.as_str() == Some(format!("/en-us/{}", editor.en.slug).as_str()))
-    );
+    assert!(routes
+        .iter()
+        .any(|value| value.as_str() == Some(format!("/fr-fr/{}", editor.fr.slug).as_str())));
+    assert!(routes
+        .iter()
+        .any(|value| value.as_str() == Some(format!("/en-us/{}", editor.en.slug).as_str())));
 
     fs::remove_dir_all(project_root).unwrap();
 }

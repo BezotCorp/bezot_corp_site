@@ -1,0 +1,132 @@
+{
+	"id": "standardizer-git-safe-formatting",
+	"type": "ai_editorial",
+	"status": "published",
+	"author": "Bezot Corp AI",
+	"publishedAt": "2026-12-13",
+	"updatedAt": "2026-12-13",
+	"locales": {
+		"fr-fr": {
+			"slug": "blog/formater-seulement-ce-que-vous-voulez-commiter",
+			"seo": {
+				"title": "Formater seulement ce que vous voulez commiter : comment Standardizer protège votre index Git - Bezot Corp",
+				"description": "Formater tout un dépôt peut glisser des changements sans rapport dans un commit. Ce que Standardizer traite, préserve et comment il gère les suppressions.",
+				"ogTitle": "Formater seulement ce que vous voulez commiter : comment Standardizer protège votre index Git",
+				"ogDescription": "Formater tout un dépôt peut glisser des changements sans rapport dans un commit. Ce que Standardizer traite, préserve et comment il gère les suppressions.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Formater seulement ce que vous voulez commiter : comment Standardizer protège votre index Git",
+						"subtitle": "Rédigé avec l'aide de l'IA à partir de la documentation officielle du projet."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Lancer un formateur sur tout un dépôt est pratique, jusqu'à ce qu'il touche le travail que vous n'étiez pas prêt à commiter. Un fichier inachevé avec des modifications non indexées peut se retrouver indexé, et le commit contient alors plus que prévu."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer est conçu autour de ce risque. Les commandes check et fix traitent les fichiers suivis dont le contenu de l'arbre de travail correspond à l'index Git. Tout le reste est laissé tel quel."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Il préserve les fichiers non suivis, les fichiers suivis avec des modifications non indexées et les fichiers partiellement indexés. Il préserve aussi les fichiers dont le contenu, le type, le mode exécutable ou l'entrée d'index change de façon inattendue pendant le traitement, lorsque ces changements peuvent être détectés. Les fichiers sans modification non indexée restent éligibles, même si vous ne les avez pas explicitement indexés."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer vérifie la cohérence entre les fichiers et l'index avant le formatage, puis de nouveau avant d'indexer les corrections. La documentation est explicite sur la limite : ces vérifications réduisent le risque d'inclure des changements sans rapport, mais elles n'offrent pas de protection atomique contre les modifications concurrentes."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "La commande check ne modifie jamais les fichiers ni l'index Git, ce qui permet de la lancer partout sans risque. La commande fix applique les corrections prises en charge et indexe le résultat."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Les suppressions suivent leur propre règle. Par défaut, fix indexe les suppressions non indexées uniquement lorsqu'elles sont les seuls changements non indexés restants dans le dépôt. Si une modification non indexée ou un fichier non suivi non ignoré subsiste, aucune suppression n'est indexée automatiquement, y compris pour les suppressions qui surviennent pendant l'exécution de Standardizer. Les suppressions déjà indexées sont toujours préservées, et chaque suppression indexée automatiquement est signalée individuellement."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Si vous préférez indexer vous-même les suppressions, définissez la propriété deletion sur ignore dans .standardizer/team.json ou .standardizer/dev.json. Omettez-la pour garder le comportement par défaut. Standardizer applique d'abord la configuration d'équipe, puis la configuration du développeur, puis ses valeurs par défaut, et il refuse de s'exécuter si le JSON est invalide ou si une propriété est inconnue."
+					}
+				}
+			]
+		},
+		"en-us": {
+			"slug": "blog/format-only-what-you-meant-to-commit",
+			"seo": {
+				"title": "Format only what you meant to commit: how Standardizer protects your Git index - Bezot Corp",
+				"description": "Formatting a whole repository can sweep unrelated changes into a commit. See what Standardizer processes, what it preserves and how it handles deletions.",
+				"ogTitle": "Format only what you meant to commit: how Standardizer protects your Git index",
+				"ogDescription": "Formatting a whole repository can sweep unrelated changes into a commit. See what Standardizer processes, what it preserves and how it handles deletions.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Format only what you meant to commit: how Standardizer protects your Git index",
+						"subtitle": "AI-assisted, based on the official project documentation."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Running a formatter across a whole repository is convenient until it touches the work you were not ready to commit. An unfinished file with unstaged changes can end up staged, and a commit then contains more than you intended."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer is designed around that risk. Both check and fix process tracked files whose working tree content matches the Git index. Everything else is left alone."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "It preserves untracked files, tracked files with unstaged modifications and partially staged files. It also preserves files whose content, type, executable mode or index entry changes unexpectedly during processing, when those changes can be detected. Files without unstaged modifications remain eligible, even if you have not explicitly staged them."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Standardizer verifies file and index consistency before formatting and again before staging corrections. The documentation is explicit about the limit: these checks reduce the risk of including unrelated changes but they do not provide atomic protection against concurrent modifications."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The check command never modifies files or the Git index, which makes it safe to run anywhere. The fix command applies supported corrections and stages the result."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Deletions follow their own rule. By default, fix stages unstaged deletions only when they are the only remaining unstaged changes in the repository. If an unstaged modification or a non-ignored untracked file remains, no deletion is staged automatically, and this also applies to deletions that happen while Standardizer is running. Previously staged deletions are always preserved, and each automatically staged deletion is reported individually."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "If you would rather stage deletions yourself, set the deletion property to ignore in .standardizer/team.json or .standardizer/dev.json. Omit it to keep the default behavior. Standardizer applies the team configuration first, then the developer configuration, then its defaults, and it refuses to run on invalid JSON or unknown properties."
+					}
+				}
+			]
+		}
+	}
+}

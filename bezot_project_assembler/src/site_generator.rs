@@ -29,6 +29,11 @@ impl GeneratedFile {
                 &content.redirects,
             )?,
             Self::value_module("assembled/content/gone.ts", "gone", &content.gone)?,
+            Self::value_module(
+                "assembled/content/versions.ts",
+                "versions",
+                &content.versions,
+            )?,
         ];
 
         let mut page_imports = Vec::new();
@@ -92,7 +97,8 @@ fn content_index_source(
 import type { SiteContent } from '../../src/application/site-contract';\n\
 import metadata from './metadata';\n\
 import redirects from './redirects';\n\
-import gone from './gone';\n",
+import gone from './gone';\n\
+import versions from './versions';\n",
     );
 
     for (identifier, module) in page_imports.iter().chain(post_imports) {
@@ -100,7 +106,7 @@ import gone from './gone';\n",
     }
 
     source.push_str("\nexport const content = {\n");
-    source.push_str("  site: metadata,\n  redirects,\n  gone,\n");
+    source.push_str("  site: metadata,\n  redirects,\n  gone,\n  versions,\n");
     source.push_str(&format!(
         "  pages: [{}],\n",
         page_imports
