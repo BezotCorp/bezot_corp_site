@@ -1,6 +1,6 @@
 use iced::{
-    Element,
     widget::{button, column, row, text},
+    Element,
 };
 
 use crate::message::Message;

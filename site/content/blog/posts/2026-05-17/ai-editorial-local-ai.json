@@ -1,108 +1,108 @@
 {
-  "id": "ai-editorial-local-ai",
-  "type": "ai_editorial",
-  "status": "published",
-  "author": "Bezot Corp AI",
-  "publishedAt": "2026-05-17",
-  "updatedAt": "2026-05-17",
-  "locales": {
-    "fr-fr": {
-      "slug": "blog/edito-ia-ia-locale",
-      "seo": {
-        "title": "Édito IA : pourquoi l’IA locale compte - Bezot Corp",
-        "description": "Un édito IA supervisé sur l’intérêt de l’IA locale pour les outils développeur.",
-        "ogTitle": "Édito IA : pourquoi l’IA locale compte",
-        "ogDescription": "Un texte généré par IA, relu et publié par Bezot Corp.",
-        "ogImage": "/og/bezot-corp-default.png"
-      },
-      "blocks": [
-        {
-          "type": "hero",
-          "props": {
-            "title": "Édito IA : pourquoi l’IA locale compte",
-            "subtitle": "Texte généré par IA, relu et publié par Bezot Corp."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "L’IA locale permet d’imaginer des outils plus confidentiels, plus contrôlables et plus proches des besoins réels des développeurs. Quand un assistant tourne au plus près du poste de travail, le cycle idée-test-correction devient plus court et plus concret."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "Le premier avantage est la maîtrise des données. Les extraits de code, les configurations internes et les journaux techniques ne quittent pas nécessairement l’environnement de travail. Pour des équipes qui manipulent des dépôts privés ou des informations sensibles, c’est un changement de niveau de confiance."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "Le deuxième avantage est la personnalisation. Un modèle local peut être cadré avec des conventions de projet, des règles de typage strictes et des workflows maison. L’objectif n’est pas de produire plus de texte, mais de produire de meilleures décisions techniques, cohérentes avec le code existant."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "Le troisième avantage est la résilience. En cas de latence réseau, de quota externe ou de changement d’API, l’outillage continue d’aider. Cette robustesse est essentielle pour des usages quotidiens : refactorings, revues ciblées, documentation vivante et génération de structures répétitives."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "L’IA locale ne remplace pas le jugement d’un développeur, elle l’augmente. Chez Bezot Corp, notre ligne est simple : garder l’humain décisionnaire, rendre l’automatisation explicable, et privilégier des assistants utiles avant d’être impressionnants."
-          }
-        }
-      ]
-    },
-    "en-us": {
-      "slug": "blog/ai-editorial-local-ai",
-      "seo": {
-        "title": "AI Editorial: Why Local AI Matters - Bezot Corp",
-        "description": "A supervised AI editorial about local AI for developer tooling.",
-        "ogTitle": "AI Editorial: Why Local AI Matters",
-        "ogDescription": "An AI-generated text reviewed and published by Bezot Corp.",
-        "ogImage": "/og/bezot-corp-default.png"
-      },
-      "blocks": [
-        {
-          "type": "hero",
-          "props": {
-            "title": "AI Editorial: Why Local AI Matters",
-            "subtitle": "AI-generated, reviewed, and published by Bezot Corp."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "Local AI makes it possible to design tools that are more private, more controllable, and closer to real developer needs. When an assistant runs close to the workstation, the idea-test-fix loop becomes shorter and far more practical."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "The first benefit is data control. Code snippets, internal configuration, and technical logs do not have to leave the working environment. For teams handling private repositories or sensitive information, this directly improves trust and compliance posture."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "The second benefit is customization. A local model can be aligned with project conventions, strict typing rules, and internal workflows. The goal is not to generate more text, but to support better technical decisions consistent with the existing codebase."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "The third benefit is resilience. If network latency spikes, external quotas are hit, or APIs change, local tooling can still assist. That robustness matters for everyday tasks: refactors, focused reviews, living documentation, and repetitive scaffolding."
-          }
-        },
-        {
-          "type": "paragraph",
-          "props": {
-            "text": "Local AI does not replace developer judgment; it amplifies it. At Bezot Corp, our principle is simple: keep humans accountable for decisions, make automation explainable, and prioritize useful assistants over flashy demos."
-          }
-        }
-      ]
-    }
-  }
+	"id": "ai-editorial-local-ai",
+	"type": "ai_editorial",
+	"status": "published",
+	"author": "Bezot Corp AI",
+	"publishedAt": "2026-05-17",
+	"updatedAt": "2026-05-17",
+	"locales": {
+		"fr-fr": {
+			"slug": "blog/edito-ia-ia-locale",
+			"seo": {
+				"title": "Édito IA : pourquoi l’IA locale compte - Bezot Corp",
+				"description": "Un édito IA supervisé sur l’intérêt de l’IA locale pour les outils développeur.",
+				"ogTitle": "Édito IA : pourquoi l’IA locale compte",
+				"ogDescription": "Un texte généré par IA, relu et publié par Bezot Corp.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "Édito IA : pourquoi l’IA locale compte",
+						"subtitle": "Texte généré par IA, relu et publié par Bezot Corp."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "L’IA locale permet d’imaginer des outils plus confidentiels, plus contrôlables et plus proches des besoins réels des développeurs. Quand un assistant tourne au plus près du poste de travail, le cycle idée-test-correction devient plus court et plus concret."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Le premier avantage est la maîtrise des données. Les extraits de code, les configurations internes et les journaux techniques ne quittent pas nécessairement l’environnement de travail. Pour des équipes qui manipulent des dépôts privés ou des informations sensibles, c’est un changement de niveau de confiance."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Le deuxième avantage est la personnalisation. Un modèle local peut être cadré avec des conventions de projet, des règles de typage strictes et des workflows maison. L’objectif n’est pas de produire plus de texte, mais de produire de meilleures décisions techniques, cohérentes avec le code existant."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Le troisième avantage est la résilience. En cas de latence réseau, de quota externe ou de changement d’API, l’outillage continue d’aider. Cette robustesse est essentielle pour des usages quotidiens : refactorings, revues ciblées, documentation vivante et génération de structures répétitives."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "L’IA locale ne remplace pas le jugement d’un développeur, elle l’augmente. Chez Bezot Corp, notre ligne est simple : garder l’humain décisionnaire, rendre l’automatisation explicable, et privilégier des assistants utiles avant d’être impressionnants."
+					}
+				}
+			]
+		},
+		"en-us": {
+			"slug": "blog/ai-editorial-local-ai",
+			"seo": {
+				"title": "AI Editorial: Why Local AI Matters - Bezot Corp",
+				"description": "A supervised AI editorial about local AI for developer tooling.",
+				"ogTitle": "AI Editorial: Why Local AI Matters",
+				"ogDescription": "An AI-generated text reviewed and published by Bezot Corp.",
+				"ogImage": "/og/bezot-corp-default.png"
+			},
+			"blocks": [
+				{
+					"type": "hero",
+					"props": {
+						"title": "AI Editorial: Why Local AI Matters",
+						"subtitle": "AI-generated, reviewed, and published by Bezot Corp."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Local AI makes it possible to design tools that are more private, more controllable, and closer to real developer needs. When an assistant runs close to the workstation, the idea-test-fix loop becomes shorter and far more practical."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The first benefit is data control. Code snippets, internal configuration, and technical logs do not have to leave the working environment. For teams handling private repositories or sensitive information, this directly improves trust and compliance posture."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The second benefit is customization. A local model can be aligned with project conventions, strict typing rules, and internal workflows. The goal is not to generate more text, but to support better technical decisions consistent with the existing codebase."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "The third benefit is resilience. If network latency spikes, external quotas are hit, or APIs change, local tooling can still assist. That robustness matters for everyday tasks: refactors, focused reviews, living documentation, and repetitive scaffolding."
+					}
+				},
+				{
+					"type": "paragraph",
+					"props": {
+						"text": "Local AI does not replace developer judgment; it amplifies it. At Bezot Corp, our principle is simple: keep humans accountable for decisions, make automation explainable, and prioritize useful assistants over flashy demos."
+					}
+				}
+			]
+		}
+	}
 }

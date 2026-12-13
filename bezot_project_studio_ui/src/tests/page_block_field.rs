@@ -1,6 +1,6 @@
 use common::PageBlock;
 
-use crate::page_block_field::{PageBlockField, flag_mut, number_field_mut, text_field_mut};
+use crate::page_block_field::{flag_mut, number_field_mut, text_field_mut, PageBlockField};
 
 #[test]
 fn maps_hero_text_fields() {

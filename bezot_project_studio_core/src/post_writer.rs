@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use common::{PostEditorState, invalid_data, invalid_input, read_json};
+use common::{invalid_data, invalid_input, read_json, PostEditorState};
 use serde_json::Value;
 
 use crate::post_document::PostDocument;

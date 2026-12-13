@@ -1,6 +1,6 @@
 use iced::{
-    Element, Fill, Length,
     widget::{button, column, container, row, scrollable, text, text_input},
+    Element, Fill, Length,
 };
 
 use common::{PostEditorState, PostLocaleEditor, PostQualityReport};
@@ -22,7 +22,8 @@ use crate::styles::{
     shell_style, success_color, warning_color,
 };
 use crate::widgets::{
-    card, checklist_line, delete_button, labeled_input, panel, section_title, stat_bar, status_chip,
+    card, checklist_line, delete_button, labeled_input, panel, save_button_label, section_title,
+    stat_bar, status_chip,
 };
 
 pub(crate) fn view(state: &StudioState) -> Element<'_, Message> {
@@ -432,39 +433,39 @@ fn library_filter_card(
 fn post_workspace_view(state: &StudioState) -> Element<'_, Message> {
     let editor = &state.post_editor;
     let report = PostQualityReport::analyze(editor);
-    let save_label = if state.edited_post_exists() {
-        "Mettre à jour l’article existant"
-    } else {
-        "Enregistrer ce nouveau brouillon"
-    };
+    let save_label = save_button_label(
+        state.saving,
+        editor.status == "published",
+        state.edited_post_exists(),
+        "Mettre à jour l’article existant",
+        "Enregistrer ce nouveau brouillon",
+    );
 
     container(
-        column![
-            row![
-                column![
-                    section_title("Article"),
-                    current_article_banner(state, save_label),
-                    quick_actions_view(),
-                    publication_workflow_view(editor),
-                    base_metadata_view(editor),
-                    locale_editor_view("Version française", &editor.fr, Locale::French),
-                    locale_editor_view("Version anglaise", &editor.en, Locale::English),
-                ]
-                .spacing(14)
-                .width(Length::FillPortion(2)),
-                column![
-                    section_title("Pilotage"),
-                    editorial_score_view(&report),
-                    reading_preview_view(editor),
-                    real_preview_panel(state),
-                    publication_preview_view(editor, &report),
-                    recommendations_view(&report),
-                ]
-                .spacing(14)
-                .width(Length::FillPortion(1)),
+        column![row![
+            column![
+                section_title("Article"),
+                current_article_banner(state, save_label),
+                quick_actions_view(),
+                publication_workflow_view(editor),
+                base_metadata_view(editor),
+                locale_editor_view("Version française", &editor.fr, Locale::French),
+                locale_editor_view("Version anglaise", &editor.en, Locale::English),
             ]
-            .spacing(18),
+            .spacing(14)
+            .width(Length::FillPortion(2)),
+            column![
+                section_title("Pilotage"),
+                editorial_score_view(&report),
+                reading_preview_view(editor),
+                real_preview_panel(state),
+                publication_preview_view(editor, &report),
+                recommendations_view(&report),
+            ]
+            .spacing(14)
+            .width(Length::FillPortion(1)),
         ]
+        .spacing(18),]
         .spacing(14),
     )
     .padding(18)
@@ -474,7 +475,7 @@ fn post_workspace_view(state: &StudioState) -> Element<'_, Message> {
     .into()
 }
 
-fn current_article_banner<'a>(state: &'a StudioState, save_label: &'a str) -> Element<'a, Message> {
+fn current_article_banner<'a>(state: &'a StudioState, save_label: String) -> Element<'a, Message> {
     let selected = state
         .selected_entry_id
         .as_deref()
@@ -492,7 +493,8 @@ fn current_article_banner<'a>(state: &'a StudioState, save_label: &'a str) -> El
             text(format!("Sélection bibliothèque : {selected}")).size(13),
             row![
                 button("Nouveau brouillon").on_press(Message::NewPost),
-                button(save_label).on_press(Message::SavePost),
+                button(text(save_label))
+                    .on_press_maybe((!state.saving).then_some(Message::SavePost)),
                 delete_button(
                     state.edited_post_exists(),
                     state.confirm_delete,

@@ -1,6 +1,6 @@
 use std::fs;
 
-use common::{PostEditorState, read_json};
+use common::{read_json, PostEditorState};
 use serde_json::Value;
 
 use crate::post_writer::save_post;

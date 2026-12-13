@@ -1,5 +1,5 @@
-use iced::Element;
 use iced::widget::{button, column, row, text};
+use iced::Element;
 
 use crate::media_task::MediaTask;
 use crate::message::Message;
