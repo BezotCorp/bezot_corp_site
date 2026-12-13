@@ -52,10 +52,37 @@ export type SitePost = {
 	readonly locales: Readonly<Record<string, SiteEntryContent>>;
 };
 
+export type ToolChangelogItem = {
+	readonly text: string;
+	readonly hash?: string;
+};
+
+export type ToolChangelogSection = {
+	readonly title: string;
+	readonly items: readonly ToolChangelogItem[];
+};
+
+export type ToolRelease = {
+	readonly version: string;
+	readonly date: string;
+	readonly sections: readonly ToolChangelogSection[];
+};
+
+export type SiteTool = {
+	readonly repository: string;
+	readonly version: string;
+	readonly changelog: readonly ToolRelease[];
+};
+
+export type SiteVersions = {
+	readonly tools: Readonly<Record<string, SiteTool>>;
+};
+
 export type SiteContent = {
 	readonly site: SiteMetadata;
 	readonly redirects: unknown;
 	readonly gone: unknown;
+	readonly versions: SiteVersions;
 	readonly pages: readonly SitePage[];
 	readonly posts: readonly SitePost[];
 };

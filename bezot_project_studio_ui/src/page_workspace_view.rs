@@ -254,6 +254,12 @@ fn block_reading_preview(block: &PageBlock) -> Element<'_, Message> {
         .style(accent_panel_style)
         .into(),
         PageBlock::PostList { .. } => text("[Liste d’articles publiés]").size(12).into(),
+        PageBlock::ToolRelease { title, tool, .. } => {
+            text(format!("{title} — version de « {tool} »")).size(13).into()
+        }
+        PageBlock::ToolChangelog { title, tool, .. } => {
+            text(format!("{title} — changelog de « {tool} »")).size(13).into()
+        }
     }
 }
 
@@ -372,6 +378,86 @@ fn block_fields_view(locale: Locale, index: usize, block: &PageBlock) -> Element
         .spacing(8)
         .into(),
         PageBlock::CardGrid { items } => card_grid_editor_view(locale, index, items),
+        PageBlock::ToolRelease {
+            title,
+            tool,
+            install,
+            link_url,
+            link_label,
+            doc_label,
+        } => column![
+            row![
+                block_text_input("Titre", title, locale, index, PageBlockField::Title),
+                block_text_input("Outil (id)", tool, locale, index, PageBlockField::Tool),
+            ]
+            .spacing(10),
+            block_text_input(
+                "Commande d’installation",
+                install,
+                locale,
+                index,
+                PageBlockField::Install
+            ),
+            row![
+                block_text_input(
+                    "URL du registre",
+                    link_url,
+                    locale,
+                    index,
+                    PageBlockField::LinkUrl
+                ),
+                block_text_input(
+                    "Libellé du lien",
+                    link_label,
+                    locale,
+                    index,
+                    PageBlockField::LinkLabel
+                ),
+            ]
+            .spacing(10),
+            block_text_input(
+                "Libellé du lien vers la documentation",
+                doc_label,
+                locale,
+                index,
+                PageBlockField::DocLabel
+            ),
+        ]
+        .spacing(10)
+        .into(),
+        PageBlock::ToolChangelog {
+            title,
+            tool,
+            limit,
+            versions_only,
+            full_label,
+        } => column![
+            row![
+                block_text_input("Titre", title, locale, index, PageBlockField::Title),
+                block_text_input("Outil (id)", tool, locale, index, PageBlockField::Tool),
+                number_input("Limite", *limit, locale, index, PageBlockField::Limit),
+            ]
+            .spacing(10),
+            row![
+                flag_toggle(
+                    "Versions et dates seulement",
+                    *versions_only,
+                    locale,
+                    index,
+                    PageBlockField::VersionsOnly
+                ),
+                block_text_input(
+                    "Libellé du lien vers le changelog complet",
+                    full_label,
+                    locale,
+                    index,
+                    PageBlockField::FullLabel
+                ),
+            ]
+            .spacing(10),
+        ]
+        .spacing(10)
+        .into(),
         PageBlock::PostList {
             limit,
             page,
@@ -427,6 +513,22 @@ fn card_grid_editor_view(
                     block_index,
                     item_index,
                     CardItemField::Text
+                ),
+                card_item_input(
+                    "Outil (id)",
+                    &item.tool,
+                    locale,
+                    block_index,
+                    item_index,
+                    CardItemField::Tool
+                ),
+                card_item_input(
+                    "Lien",
+                    &item.href,
+                    locale,
+                    block_index,
+                    item_index,
+                    CardItemField::Href
                 ),
                 button("Retirer").on_press(Message::RemoveCardItem(
                     locale,

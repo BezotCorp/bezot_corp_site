@@ -44,6 +44,10 @@ fn main() {
         Err(error) => exit_with_error(error),
     };
 
+    if mode == CommandMode::Production {
+        project_execution::refresh_versions(&project_root);
+    }
+
     let report = match assembly::AssemblyReport::assemble_project(&project_root) {
         Ok(report) => report,
         Err(error) => exit_with_error(error),

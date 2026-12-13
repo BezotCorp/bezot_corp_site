@@ -1,0 +1,38 @@
+{
+	"slug": "projects/standardizer",
+	"seo": {
+		"title": "standardizer - Bezot Corp",
+		"description": "Latest version, installation and changelog of standardizer by Bezot Corp.",
+		"robots": "index, follow",
+		"ogTitle": "standardizer - Bezot Corp",
+		"ogDescription": "Latest version, installation and changelog of standardizer by Bezot Corp."
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "standardizer",
+				"subtitle": "Tools to structure, verify, and automate software projects."
+			}
+		},
+		{
+			"type": "tool_release",
+			"props": {
+				"title": "Latest version",
+				"tool": "standardizer",
+				"install": "cargo install standardizer --locked",
+				"linkUrl": "https://crates.io/crates/standardizer",
+				"linkLabel": "View on crates.io",
+				"docLabel": "Documentation"
+			}
+		},
+		{
+			"type": "tool_changelog",
+			"props": {
+				"title": "Changelog",
+				"tool": "standardizer",
+				"fullLabel": "Full changelog"
+			}
+		}
+	]
+}

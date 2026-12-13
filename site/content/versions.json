@@ -1,0 +1,508 @@
+{
+	"tools": {
+		"bezotcorp-ai": {
+			"repository": "BezotCorp/vscode-extension-ai",
+			"version": "2.0.0",
+			"changelog": [
+				{
+					"version": "2.0.0",
+					"date": "2026-11-20",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add assistant response copying",
+									"hash": "7ba8c8a"
+								},
+								{
+									"text": "expand tools and add resource permissions, chat management and FR/EN localization",
+									"hash": "3064ef6"
+								},
+								{
+									"text": "integrate AI tools, MCP and permission management",
+									"hash": "76ca3c9"
+								},
+								{
+									"text": "overhaul AI tool architecture and execution safety",
+									"hash": "ef9c346"
+								},
+								{
+									"text": "persist file observations with tool calls",
+									"hash": "701ca67"
+								},
+								{
+									"text": "redesign file tools and access safety",
+									"hash": "077314b"
+								}
+							]
+						},
+						{
+							"title": "BREAKING CHANGES",
+							"items": [
+								{
+									"text": "remove workspace-scoped tool permissions, the contextMode setting, context selection controls, and the selectedText and workspaceTree tools. Existing workspace-scoped permission decisions are discarded when upgrading."
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.8.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Bug Fixes",
+							"items": [
+								{
+									"text": "handle missing active chat session",
+									"hash": "efbbe4d"
+								}
+							]
+						},
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add model management",
+									"hash": "60c6468"
+								},
+								{
+									"text": "add model management",
+									"hash": "bd3216d"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.7.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add chat store and session management",
+									"hash": "4265cf1"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.6.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add patch diff rendering",
+									"hash": "99fee74"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.5.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add diff preview for patches",
+									"hash": "d67e0f8"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.4.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "apply patch previews",
+									"hash": "03b9d8e"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.3.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "improve bridge server resilience",
+									"hash": "de51ab1"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.2.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add patch preview UI",
+									"hash": "5b9d07a"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.1.0",
+					"date": "2026-06-08",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add active file context controls",
+									"hash": "c8b61c4"
+								},
+								{
+									"text": "add agent tool foundations",
+									"hash": "7612925"
+								},
+								{
+									"text": "add assistant workflow foundation",
+									"hash": "9115f73"
+								},
+								{
+									"text": "add backend connection status",
+									"hash": "76ea580"
+								},
+								{
+									"text": "add chat welcome screen and settings command",
+									"hash": "16fec4d"
+								},
+								{
+									"text": "add configurable backend support",
+									"hash": "3d4fa2e"
+								},
+								{
+									"text": "add context preview",
+									"hash": "54e207e"
+								},
+								{
+									"text": "add open files context controls",
+									"hash": "881656b"
+								},
+								{
+									"text": "add provider and context modes",
+									"hash": "6e122d1"
+								},
+								{
+									"text": "add streaming chat responses",
+									"hash": "3a1f003"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.0.0",
+					"date": "2026-06-06",
+					"sections": [
+						{
+							"title": "chore",
+							"items": [
+								{
+									"text": "require VS Code 1.120",
+									"hash": "a943e3b"
+								}
+							]
+						},
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "create extension to vscode",
+									"hash": "6ee6943"
+								}
+							]
+						},
+						{
+							"title": "BREAKING CHANGES",
+							"items": [
+								{
+									"text": "VS Code 1.120 or newer is now required."
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		"standardizer": {
+			"repository": "BezotCorp/standardizer",
+			"version": "1.2.0",
+			"changelog": [
+				{
+					"version": "1.2.0",
+					"date": "2026-11-29",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add Rustfmt management and improve formatter management interface",
+									"hash": "f7d3ca6"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.1.0",
+					"date": "2026-11-28",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add new commands and refactor",
+									"hash": "94fa25b"
+								},
+								{
+									"text": "introduce repository configuration and extend Git safeguards",
+									"hash": "1987b87"
+								},
+								{
+									"text": "manage Biome installation and tools UI",
+									"hash": "2b21817"
+								},
+								{
+									"text": "manage Biome versions and improve tool UI",
+									"hash": "efbce64"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.0.1",
+					"date": "2026-11-20",
+					"sections": [
+						{
+							"title": "Bug Fixes",
+							"items": [
+								{
+									"text": "Continue formatting when optional tools are unavailable."
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.0.0",
+					"date": "2026-11-20",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "Add conformance checking."
+								},
+								{
+									"text": "Publish Standardizer to crates.io with embedded routing data."
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		"standardizer-common": {
+			"repository": "BezotCorp/standardizer-common",
+			"version": "2.3.0",
+			"changelog": [
+				{
+					"version": "2.3.0",
+					"date": "2026-11-27",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "centralize data serialization and validation",
+									"hash": "66b133a"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "2.2.0",
+					"date": "2026-11-25",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add introspection system",
+									"hash": "24c262f"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "2.1.0",
+					"date": "2026-11-23",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "centralize routing in common",
+									"hash": "eb3359a"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "2.0.0",
+					"date": "2026-11-23",
+					"sections": [
+						{
+							"title": "⚠ BREAKING CHANGES",
+							"items": [
+								{
+									"text": "shared route and tool types are now exposed through the routes and tools modules"
+								}
+							]
+						},
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add shared tool configuration",
+									"hash": "467b03b"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.1.0",
+					"date": "2026-11-22",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "add route validation",
+									"hash": "4d271e2"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.0.0",
+					"date": "2026-11-20",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "Add shared Route and Tool types."
+								},
+								{
+									"text": "Add optional source deserialization."
+								},
+								{
+									"text": "Add optional bincode encoding and decoding."
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		"standardizer-generate-data": {
+			"repository": "BezotCorp/standardizer-generate-data",
+			"version": "1.2.0",
+			"changelog": [
+				{
+					"version": "1.2.0",
+					"date": "2026-11-27",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "delegate data processing to standardizer-common",
+									"hash": "86f47aa"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.1.0",
+					"date": "2026-11-26",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "expose generation metadata",
+									"hash": "f7b263b"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.0.1",
+					"date": "2026-11-23",
+					"sections": [
+						{
+							"title": "Bug Fixes",
+							"items": [
+								{
+									"text": "repair the paths name",
+									"hash": "cca5eba"
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": "1.0.0",
+					"date": "2026-11-23",
+					"sections": [
+						{
+							"title": "Features",
+							"items": [
+								{
+									"text": "new generator system",
+									"hash": "860ee45"
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	}
+}

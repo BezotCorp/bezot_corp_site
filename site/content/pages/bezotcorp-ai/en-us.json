@@ -1,0 +1,38 @@
+{
+	"slug": "projects/bezotcorp-ai",
+	"seo": {
+		"title": "Bezot Corp AI - Bezot Corp",
+		"description": "Latest version, installation and changelog of the Bezot Corp AI VS Code extension.",
+		"robots": "index, follow",
+		"ogTitle": "Bezot Corp AI - Bezot Corp",
+		"ogDescription": "Latest version, installation and changelog of the Bezot Corp AI VS Code extension."
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "Bezot Corp AI",
+				"subtitle": "A local development assistant designed to understand, analyze, and modify code."
+			}
+		},
+		{
+			"type": "tool_release",
+			"props": {
+				"title": "Latest version",
+				"tool": "bezotcorp-ai",
+				"install": "ext install bezotcorp.bezotcorp-ai",
+				"linkUrl": "https://marketplace.visualstudio.com/items?itemName=bezotcorp.bezotcorp-ai",
+				"linkLabel": "View on the VS Code Marketplace",
+				"docLabel": "Documentation"
+			}
+		},
+		{
+			"type": "tool_changelog",
+			"props": {
+				"title": "Changelog",
+				"tool": "bezotcorp-ai",
+				"fullLabel": "Full changelog"
+			}
+		}
+	]
+}

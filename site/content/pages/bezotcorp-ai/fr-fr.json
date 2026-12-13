@@ -1,0 +1,38 @@
+{
+	"slug": "projets/bezotcorp-ai",
+	"seo": {
+		"title": "Bezot Corp AI - Bezot Corp",
+		"description": "Dernière version et installation de l'extension VS Code Bezot Corp AI.",
+		"robots": "index, follow",
+		"ogTitle": "Bezot Corp AI - Bezot Corp",
+		"ogDescription": "Dernière version et installation de l'extension VS Code Bezot Corp AI."
+	},
+	"blocks": [
+		{
+			"type": "hero",
+			"props": {
+				"title": "Bezot Corp AI"
+			}
+		},
+		{
+			"type": "tool_release",
+			"props": {
+				"title": "Dernière version",
+				"tool": "bezotcorp-ai",
+				"install": "ext install bezotcorp.bezotcorp-ai",
+				"linkUrl": "https://marketplace.visualstudio.com/items?itemName=bezotcorp.bezotcorp-ai",
+				"linkLabel": "Voir sur le VS Code Marketplace",
+				"docLabel": "Documentation (en anglais)"
+			}
+		},
+		{
+			"type": "tool_changelog",
+			"props": {
+				"title": "Versions",
+				"tool": "bezotcorp-ai",
+				"versionsOnly": true,
+				"fullLabel": "Changelog complet (en anglais)"
+			}
+		}
+	]
+}

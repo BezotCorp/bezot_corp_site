@@ -8,17 +8,24 @@ root=$(git rev-parse --show-toplevel) || {
 
 cd "$root"
 
-if command -v standardizer >/dev/null 2>&1; then
-  if ! cargo install standardizer --locked; then
-    printf 'Attention : mise à jour impossible, utilisation de la version installée.\n' >&2
+# Refreshes site/content/versions.json (latest versions + changelogs of the
+# published tools). Best effort: it never blocks a commit, it is cached for six
+# hours, and the file is staged only when a version really changed.
+versions_file="site/content/versions.json"
+stamp="$(git rev-parse --git-path versions-refresh.stamp)"
+max_age_seconds=21600
+
+if command -v node >/dev/null 2>&1 && [ -f site/scripts/fetch-versions.mjs ]; then
+  now=$(date +%s)
+  last=$(cat "$stamp" 2>/dev/null || printf '0')
+
+  if [ $((now - last)) -ge "$max_age_seconds" ]; then
+    node site/scripts/fetch-versions.mjs >/dev/null 2>&1 || true
+    printf '%s\n' "$now" >"$stamp"
+
+    if ! git diff --quiet -- "$versions_file" 2>/dev/null; then
+      git add -- "$versions_file"
+      printf 'versions.json mis à jour et ajouté au commit.\n'
+    fi
   fi
-else
-  cargo install standardizer --locked
 fi
-
-if ! command -v standardizer >/dev/null 2>&1; then
-  printf 'Erreur : standardizer est introuvable dans PATH.\n' >&2
-  exit 1
-fi
-
-standardizer fix
