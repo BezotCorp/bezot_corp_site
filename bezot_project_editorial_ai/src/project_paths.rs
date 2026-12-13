@@ -1,33 +1,25 @@
-use std::env;
-use std::io;
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 
-pub fn resolve_project_root(input: &str) -> io::Result<PathBuf> {
+use common::locate_executable;
+
+const STUDIO_CORE_ENV: &str = "BEZOT_PROJECT_STUDIO_CORE";
+const STUDIO_CORE_BINARY: &str = "bezot_project_studio_core";
+
+/// Resolves `input` against the current directory: the executable does not
+/// know where it was built or installed from, only where it is run.
+pub(crate) fn resolve_project_root(input: &str) -> io::Result<PathBuf> {
     let given = PathBuf::from(input);
+
     if given.exists() {
-        return Ok(given);
+        Ok(given)
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("could not find project root '{input}' relative to the current directory"),
+        ))
     }
-
-    let candidate = repository_root().join(&given);
-    if candidate.exists() {
-        return Ok(candidate);
-    }
-
-    Err(io::Error::new(
-        io::ErrorKind::NotFound,
-        format!(
-            "could not find project root '{input}' relative to the current directory or repository root"
-        ),
-    ))
 }
 
-pub fn studio_core_manifest_path() -> PathBuf {
-    repository_root().join("bezot_project_studio_core/Cargo.toml")
-}
-
-fn repository_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("editorial AI crate must live directly under repository root")
-        .to_path_buf()
+pub(crate) fn studio_core_executable() -> PathBuf {
+    locate_executable(STUDIO_CORE_ENV, STUDIO_CORE_BINARY)
 }

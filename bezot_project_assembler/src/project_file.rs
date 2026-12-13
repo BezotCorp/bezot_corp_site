@@ -6,10 +6,10 @@ use crate::file_hash::{fnv1a_64, hex_u64};
 use crate::project_config::ProjectConfig;
 
 #[derive(Debug)]
-pub struct ProjectFile {
-    pub relative_path: String,
-    pub size: u64,
-    pub hash: String,
+pub(crate) struct ProjectFile {
+    pub(crate) relative_path: String,
+    pub(crate) size: u64,
+    pub(crate) hash: String,
 }
 
 impl ProjectFile {
@@ -42,16 +42,20 @@ impl ProjectFile {
                 continue;
             }
 
-            let bytes = fs::read(&path)?;
-
-            files.push(Self {
-                relative_path,
-                size: metadata.len(),
-                hash: hex_u64(fnv1a_64(&bytes)),
-            });
+            files.push(Self::read_file(project_root, &path)?);
         }
 
         Ok(())
+    }
+
+    pub(crate) fn read_file(project_root: &Path, path: &Path) -> io::Result<Self> {
+        let bytes = fs::read(path)?;
+
+        Ok(Self {
+            relative_path: relative_path(project_root, path)?,
+            size: bytes.len() as u64,
+            hash: hex_u64(fnv1a_64(&bytes)),
+        })
     }
 }
 

@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::gone_route_writer::record_gone_route;
 use crate::post_reader::load_post_editor;
 
-pub fn delete_post(project_root: &Path, post_id: &str) -> io::Result<()> {
+pub(crate) fn delete_post(project_root: &Path, post_id: &str) -> io::Result<()> {
     let editor = load_post_editor(project_root, post_id)?;
 
     let content_dir = project_root.join("content");
@@ -19,8 +19,8 @@ pub fn delete_post(project_root: &Path, post_id: &str) -> io::Result<()> {
     remove_from_blog_index(&content_dir.join("blog/index.json"), &post_relative_path)?;
 
     if editor.status == "published" {
-        record_gone_route(&content_dir, "fr-fr", &editor.fr.slug)?;
-        record_gone_route(&content_dir, "en-us", &editor.en.slug)?;
+        record_gone_route(&content_dir, common::FRENCH_LOCALE, &editor.fr.slug)?;
+        record_gone_route(&content_dir, common::ENGLISH_LOCALE, &editor.en.slug)?;
     }
 
     Ok(())

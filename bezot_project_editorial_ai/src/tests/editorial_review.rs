@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use crate::editorial_review::parse_review;
+use super::parse_review;
 
 #[test]
 fn parses_a_well_formed_review() {

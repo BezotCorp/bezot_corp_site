@@ -2,16 +2,16 @@ use std::io;
 
 use common::{invalid_data, invalid_input};
 
-use crate::content_entry::ContentEntry;
+use common::ContentEntry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OutputFormat {
+pub(crate) enum OutputFormat {
     Text,
     Json,
 }
 
 impl OutputFormat {
-    pub fn parse(value: Option<&str>) -> Result<Self, String> {
+    fn parse(value: Option<&str>) -> Result<Self, String> {
         match value {
             None => Ok(Self::Text),
             Some("text") => Ok(Self::Text),
@@ -63,3 +63,7 @@ impl OutputFormat {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/output_format.rs"]
+mod tests;

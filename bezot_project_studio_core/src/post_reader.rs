@@ -4,7 +4,7 @@ use std::path::Path;
 use common::{invalid_data, invalid_input, read_json, PostEditorState, PostLocaleEditor};
 use serde_json::Value;
 
-pub fn load_post_editor(project_root: &Path, post_id: &str) -> io::Result<PostEditorState> {
+pub(crate) fn load_post_editor(project_root: &Path, post_id: &str) -> io::Result<PostEditorState> {
     let content_dir = project_root.join("content");
     let blog_dir = content_dir.join("blog");
     let blog_index = read_json(&blog_dir.join("index.json"))?;
@@ -33,11 +33,11 @@ fn editor_from_post(post: &Value) -> io::Result<PostEditorState> {
         .and_then(Value::as_object)
         .ok_or_else(|| invalid_data("post locales must be an object"))?;
     let fr = locales
-        .get("fr-fr")
-        .ok_or_else(|| invalid_data("post fr-fr locale is missing"))?;
+        .get(common::FRENCH_LOCALE)
+        .ok_or_else(|| invalid_data(format!("post {} locale is missing", common::FRENCH_LOCALE)))?;
     let en = locales
-        .get("en-us")
-        .ok_or_else(|| invalid_data("post en-us locale is missing"))?;
+        .get(common::ENGLISH_LOCALE)
+        .ok_or_else(|| invalid_data(format!("post {} locale is missing", common::ENGLISH_LOCALE)))?;
 
     Ok(PostEditorState {
         id: string_field(post, "id")?.to_string(),

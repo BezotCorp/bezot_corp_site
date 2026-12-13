@@ -2,7 +2,7 @@ use std::{io, path::Path};
 
 use crate::content_loader::load_content_entries;
 
-pub fn audit_editorial_content(project_root: &Path) -> io::Result<()> {
+pub(crate) fn audit_editorial_content(project_root: &Path) -> io::Result<()> {
     let entries = load_content_entries(project_root)?;
     let editorial_posts = entries
         .iter()

@@ -2,69 +2,47 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use common::PostEditorState;
+use common::{PageBlock, PostEditorState};
 
 #[derive(Debug, Serialize)]
-pub struct PostDocument {
-    pub id: String,
+pub(crate) struct PostDocument {
+    id: String,
     #[serde(rename = "type")]
-    pub kind: String,
-    pub status: String,
-    pub author: String,
+    kind: String,
+    status: String,
+    author: String,
     #[serde(rename = "publishedAt")]
-    pub published_at: String,
+    published_at: String,
     #[serde(rename = "updatedAt")]
-    pub updated_at: String,
-    pub locales: BTreeMap<String, PostLocaleDocument>,
+    updated_at: String,
+    pub(crate) locales: BTreeMap<String, PostLocaleDocument>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct PostLocaleDocument {
-    pub slug: String,
-    pub seo: PostSeoDocument,
-    pub blocks: Vec<PostBlockDocument>,
+pub(crate) struct PostLocaleDocument {
+    slug: String,
+    seo: PostSeoDocument,
+    /// The same block model the page editor and the dataset validation use.
+    pub(crate) blocks: Vec<PageBlock>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct PostSeoDocument {
-    pub title: String,
-    pub description: String,
+struct PostSeoDocument {
+    title: String,
+    description: String,
     #[serde(rename = "ogTitle")]
-    pub og_title: String,
+    og_title: String,
     #[serde(rename = "ogDescription")]
-    pub og_description: String,
+    og_description: String,
     #[serde(rename = "ogImage")]
-    pub og_image: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct PostBlockDocument {
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub props: PostBlockPropsDocument,
-}
-
-#[derive(Debug, Serialize)]
-pub struct PostBlockPropsDocument {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub subtitle: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub disclosure: Option<String>,
+    og_image: String,
 }
 
 impl From<&PostEditorState> for PostDocument {
     fn from(editor: &PostEditorState) -> Self {
         let mut locales = BTreeMap::new();
         locales.insert(
-            "fr-fr".to_string(),
+            common::FRENCH_LOCALE.to_string(),
             PostLocaleDocument::new(
                 editor.fr.slug.clone(),
                 editor.fr.title.clone(),
@@ -73,7 +51,7 @@ impl From<&PostEditorState> for PostDocument {
             ),
         );
         locales.insert(
-            "en-us".to_string(),
+            common::ENGLISH_LOCALE.to_string(),
             PostLocaleDocument::new(
                 editor.en.slug.clone(),
                 editor.en.title.clone(),
@@ -101,43 +79,27 @@ impl PostLocaleDocument {
         description: String,
         editor: &common::PostLocaleEditor,
     ) -> Self {
-        let mut blocks = vec![PostBlockDocument {
-            kind: "hero".to_string(),
-            props: PostBlockPropsDocument {
-                title: Some(title.clone()),
-                subtitle: Some(hero_subtitle(editor)),
-                text: None,
-                url: None,
-                label: None,
-                disclosure: None,
-            },
+        let mut blocks = vec![PageBlock::Hero {
+            title: title.clone(),
+            subtitle: hero_subtitle(editor),
         }];
 
-        for paragraph in &editor.paragraphs {
-            blocks.push(PostBlockDocument {
-                kind: "paragraph".to_string(),
-                props: PostBlockPropsDocument {
-                    title: None,
-                    subtitle: None,
-                    text: Some(paragraph.clone()),
-                    url: None,
-                    label: None,
-                    disclosure: None,
-                },
-            });
-        }
+        blocks.extend(
+            editor
+                .paragraphs
+                .iter()
+                .map(|paragraph| PageBlock::Paragraph {
+                    text: paragraph.clone(),
+                }),
+        );
 
         if !editor.affiliate_url.trim().is_empty() {
-            blocks.push(PostBlockDocument {
-                kind: "affiliate_callout".to_string(),
-                props: PostBlockPropsDocument {
-                    title: Some(editor.affiliate_title.clone()),
-                    subtitle: None,
-                    text: Some(editor.affiliate_text.clone()),
-                    url: Some(editor.affiliate_url.clone()),
-                    label: Some(editor.affiliate_label.clone()),
-                    disclosure: Some(editor.affiliate_disclosure.clone()),
-                },
+            blocks.push(PageBlock::AffiliateCallout {
+                title: editor.affiliate_title.clone(),
+                text: editor.affiliate_text.clone(),
+                url: editor.affiliate_url.clone(),
+                label: editor.affiliate_label.clone(),
+                disclosure: editor.affiliate_disclosure.clone(),
             });
         }
 

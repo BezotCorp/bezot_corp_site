@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use crate::draft_generator::{editor_from_value, unescape_html_entities};
+use super::{editor_from_value, unescape_html_entities};
 
 #[test]
 fn builds_an_editor_state_from_a_well_formed_model_reply() {

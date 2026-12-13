@@ -5,46 +5,46 @@ use serde::Serialize;
 use common::{PageBlock, PageEditorState, PageLocaleEditor};
 
 #[derive(Debug, Serialize)]
-pub struct PageIndexDocument {
-    pub locales: BTreeMap<String, PageLocaleIndexDocument>,
+pub(crate) struct PageIndexDocument {
+    locales: BTreeMap<String, PageLocaleIndexDocument>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct PageLocaleIndexDocument {
-    pub status: String,
+struct PageLocaleIndexDocument {
+    status: String,
     #[serde(rename = "updatedAt")]
-    pub updated_at: String,
+    updated_at: String,
 }
 
 #[derive(Debug, Serialize)]
-pub struct PageLocaleContentDocument {
-    pub slug: String,
-    pub seo: PageSeoDocument,
-    pub blocks: Vec<PageBlock>,
+pub(crate) struct PageLocaleContentDocument {
+    slug: String,
+    seo: PageSeoDocument,
+    blocks: Vec<PageBlock>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct PageSeoDocument {
-    pub title: String,
-    pub description: String,
-    pub robots: String,
+struct PageSeoDocument {
+    title: String,
+    description: String,
+    robots: String,
     #[serde(rename = "ogTitle")]
-    pub og_title: String,
+    og_title: String,
     #[serde(rename = "ogDescription")]
-    pub og_description: String,
+    og_description: String,
     #[serde(rename = "ogImage")]
-    pub og_image: String,
+    og_image: String,
 }
 
 impl From<&PageEditorState> for PageIndexDocument {
     fn from(editor: &PageEditorState) -> Self {
         let mut locales = BTreeMap::new();
         locales.insert(
-            "fr-fr".to_string(),
+            common::FRENCH_LOCALE.to_string(),
             PageLocaleIndexDocument::from(&editor.fr),
         );
         locales.insert(
-            "en-us".to_string(),
+            common::ENGLISH_LOCALE.to_string(),
             PageLocaleIndexDocument::from(&editor.en),
         );
 

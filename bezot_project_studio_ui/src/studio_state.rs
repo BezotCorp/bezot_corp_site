@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::ai_task::AiTask;
-use crate::content_entry::ContentEntry;
+use common::ContentEntry;
 use crate::content_kind_filter::ContentKindFilter;
 use crate::editor_target::EditorTarget;
 use crate::editorial_ai_client::{OllamaModel, PostReview};
@@ -14,36 +14,36 @@ use common::{PageEditorState, PostEditorState};
 const PAGE_SIZE: usize = 6;
 
 #[derive(Debug, Clone)]
-pub struct StudioState {
-    pub project_root: PathBuf,
-    pub entries: Vec<ContentEntry>,
-    pub search_query: String,
-    pub kind_filter: ContentKindFilter,
-    pub page_index: usize,
-    pub selected_entry_id: Option<String>,
-    pub post_editor: PostEditorState,
-    pub page_editor: PageEditorState,
-    pub editor_target: EditorTarget,
-    pub current_page: Page,
-    pub confirm_delete: bool,
-    pub ai_draft_model: String,
-    pub ai_review_model: String,
-    pub ai_vram_gb: String,
-    pub ai_topic: String,
-    pub ai_task: AiTask,
-    pub ai_models: Vec<OllamaModel>,
-    pub ai_reviews: Vec<PostReview>,
-    pub media_task: MediaTask,
-    pub media_assets: Vec<MediaAsset>,
-    pub preview_starting: bool,
-    pub preview: Option<PreviewSession>,
-    pub saving: bool,
-    pub notice: Option<String>,
-    pub error: Option<String>,
+pub(crate) struct StudioState {
+    pub(crate) project_root: PathBuf,
+    pub(crate) entries: Vec<ContentEntry>,
+    pub(crate) search_query: String,
+    pub(crate) kind_filter: ContentKindFilter,
+    pub(crate) page_index: usize,
+    pub(crate) selected_entry_id: Option<String>,
+    pub(crate) post_editor: PostEditorState,
+    pub(crate) page_editor: PageEditorState,
+    pub(crate) editor_target: EditorTarget,
+    pub(crate) current_page: Page,
+    pub(crate) confirm_delete: bool,
+    pub(crate) ai_draft_model: String,
+    pub(crate) ai_review_model: String,
+    pub(crate) ai_vram_gb: String,
+    pub(crate) ai_topic: String,
+    pub(crate) ai_task: AiTask,
+    pub(crate) ai_models: Vec<OllamaModel>,
+    pub(crate) ai_reviews: Vec<PostReview>,
+    pub(crate) media_task: MediaTask,
+    pub(crate) media_assets: Vec<MediaAsset>,
+    pub(crate) preview_starting: bool,
+    pub(crate) preview: Option<PreviewSession>,
+    pub(crate) saving: bool,
+    pub(crate) notice: Option<String>,
+    pub(crate) error: Option<String>,
 }
 
 impl StudioState {
-    pub(crate) fn filtered_entries(&self) -> Vec<&ContentEntry> {
+    fn filtered_entries(&self) -> Vec<&ContentEntry> {
         let query = self.search_query.trim().to_lowercase();
 
         self.entries

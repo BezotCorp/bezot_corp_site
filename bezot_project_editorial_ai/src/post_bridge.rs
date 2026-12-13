@@ -6,12 +6,12 @@ use std::{
 
 use common::{invalid_data, PostEditorState};
 
-use crate::project_paths::studio_core_manifest_path;
+use crate::project_paths::studio_core_executable;
 
 /// Loads a post's full editable content by shelling out to
 /// `bezot_project_studio_core`, the same path the studio UI uses. Editorial
 /// automation must never read post JSON files directly.
-pub fn load_post_via_core(project_root: &Path, post_id: &str) -> io::Result<PostEditorState> {
+pub(crate) fn load_post_via_core(project_root: &Path, post_id: &str) -> io::Result<PostEditorState> {
     let output = studio_core_command(project_root, ["content", "post", "get", post_id]).output()?;
 
     if !output.status.success() {
@@ -24,7 +24,7 @@ pub fn load_post_via_core(project_root: &Path, post_id: &str) -> io::Result<Post
 /// Persists a post by shelling out to `bezot_project_studio_core`, so a
 /// generated draft goes through the same validation and slug-redirect
 /// handling as one saved from the studio UI.
-pub fn save_post_via_core(project_root: &Path, editor: &PostEditorState) -> io::Result<()> {
+pub(crate) fn save_post_via_core(project_root: &Path, editor: &PostEditorState) -> io::Result<()> {
     let mut child = studio_core_command(project_root, ["content", "post", "save"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -48,14 +48,8 @@ pub fn save_post_via_core(project_root: &Path, editor: &PostEditorState) -> io::
 }
 
 fn studio_core_command<const N: usize>(project_root: &Path, args: [&str; N]) -> Command {
-    let mut command = Command::new("cargo");
-    command.args([
-        "run",
-        "--manifest-path",
-        &studio_core_manifest_path().to_string_lossy(),
-        "--",
-        &project_root.to_string_lossy(),
-    ]);
+    let mut command = Command::new(studio_core_executable());
+    command.arg(project_root);
     command.args(args);
     command
 }

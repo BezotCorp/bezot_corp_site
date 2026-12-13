@@ -2,14 +2,18 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use common::{invalid_data, invalid_input, read_json, PostEditorState};
+use common::{
+    PostEditorState,
+    block_definition::{BlockDataset, load_block_dataset},
+    invalid_data, invalid_input, read_json, validate_blocks,
+};
 use serde_json::Value;
 
 use crate::post_document::PostDocument;
 use crate::post_reader::load_post_editor;
 use crate::redirect_writer::record_slug_redirect;
 
-pub fn save_post(project_root: &Path, editor: &PostEditorState) -> io::Result<()> {
+pub(crate) fn save_post(project_root: &Path, editor: &PostEditorState) -> io::Result<()> {
     validate_editor(editor)?;
     record_slug_redirects_if_changed(project_root, editor)?;
 
@@ -28,8 +32,8 @@ fn record_slug_redirects_if_changed(
         return Ok(());
     };
 
-    record_slug_redirect(project_root, "fr-fr", &previous.fr.slug, &editor.fr.slug)?;
-    record_slug_redirect(project_root, "en-us", &previous.en.slug, &editor.en.slug)
+    record_slug_redirect(project_root, common::FRENCH_LOCALE, &previous.fr.slug, &editor.fr.slug)?;
+    record_slug_redirect(project_root, common::ENGLISH_LOCALE, &previous.en.slug, &editor.en.slug)
 }
 
 fn validate_editor(editor: &PostEditorState) -> io::Result<()> {
@@ -43,8 +47,29 @@ fn validate_editor(editor: &PostEditorState) -> io::Result<()> {
     validate_required("Le titre anglais", &editor.en.title)?;
     validate_required("Le slug anglais", &editor.en.slug)?;
     validate_paragraphs("anglais", &editor.en.paragraphs)?;
-    validate_affiliate_fields("français", &editor.fr)?;
-    validate_affiliate_fields("anglais", &editor.en)
+
+    // The blocks the post will be saved as obey the same dataset rules as the
+    // blocks of a page: required fields, non-blank text, https URLs.
+    let dataset = load_block_dataset()?;
+    let document = PostDocument::from(editor);
+
+    for (locale_label, locale) in [("français", common::FRENCH_LOCALE), ("anglais", common::ENGLISH_LOCALE)] {
+        validate_document_blocks(&document, locale, locale_label, &dataset)?;
+    }
+
+    Ok(())
+}
+
+fn validate_document_blocks(
+    document: &PostDocument,
+    locale: &str,
+    locale_label: &str,
+    dataset: &BlockDataset,
+) -> io::Result<()> {
+    let blocks = serde_json::to_value(&document.locales[locale].blocks).map_err(invalid_data)?;
+
+    validate_blocks(Some(&blocks), &format!("article ({locale_label})"), dataset)
+        .map_err(|error| invalid_input(error.to_string()))
 }
 
 fn validate_paragraphs(locale_label: &str, paragraphs: &[String]) -> io::Result<()> {
@@ -52,13 +77,6 @@ fn validate_paragraphs(locale_label: &str, paragraphs: &[String]) -> io::Result<
         return Err(invalid_input(format!(
             "L’article doit contenir au moins un paragraphe ({locale_label})"
         )));
-    }
-
-    for (index, paragraph) in paragraphs.iter().enumerate() {
-        validate_required(
-            &format!("Le paragraphe {index} ({locale_label})"),
-            paragraph,
-        )?;
     }
 
     Ok(())
@@ -82,42 +100,6 @@ fn validate_slug_part(label: &str, value: &str) -> io::Result<()> {
     } else {
         Err(invalid_input(format!(
             "{label} doit contenir uniquement des lettres minuscules, des chiffres et des tirets"
-        )))
-    }
-}
-
-fn validate_affiliate_fields(
-    locale_label: &str,
-    editor: &common::PostLocaleEditor,
-) -> io::Result<()> {
-    if editor.affiliate_url.trim().is_empty() {
-        return Ok(());
-    }
-
-    validate_https_url(
-        &format!("L’URL d’affiliation {locale_label}"),
-        &editor.affiliate_url,
-    )?;
-    validate_required(
-        &format!("Le titre d’affiliation {locale_label}"),
-        &editor.affiliate_title,
-    )?;
-    validate_required(
-        &format!("Le libellé d’affiliation {locale_label}"),
-        &editor.affiliate_label,
-    )?;
-    validate_required(
-        &format!("La mention d’affiliation {locale_label}"),
-        &editor.affiliate_disclosure,
-    )
-}
-
-fn validate_https_url(label: &str, value: &str) -> io::Result<()> {
-    if value.starts_with("https://") {
-        Ok(())
-    } else {
-        Err(invalid_input(format!(
-            "{label} doit commencer par https://"
         )))
     }
 }

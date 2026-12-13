@@ -8,7 +8,7 @@ use crate::post_reader::load_post_editor;
 use crate::post_writer::save_post;
 use crate::preview_runner::{build_preview_root, preview_route, run_preview};
 
-pub fn run_content_post_command(project_root: &Path, args: &[String]) -> io::Result<()> {
+pub(crate) fn run_content_post_command(project_root: &Path, args: &[String]) -> io::Result<()> {
     match args {
         [command, post_id] if command == "get" => print_post(project_root, post_id),
         [command, post_id] if command == "quality" => print_quality(project_root, post_id),
@@ -69,11 +69,11 @@ fn preview_post_from_stdin(project_root: &Path) -> io::Result<()> {
 
     println!(
         "PREVIEW_ROUTE_FR: {}",
-        preview_route("fr-fr", &editor.fr.slug)
+        preview_route(common::FRENCH_LOCALE, &editor.fr.slug)
     );
     println!(
         "PREVIEW_ROUTE_EN: {}",
-        preview_route("en-us", &editor.en.slug)
+        preview_route(common::ENGLISH_LOCALE, &editor.en.slug)
     );
 
     run_preview(&preview_root)

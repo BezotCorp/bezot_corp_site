@@ -19,15 +19,17 @@ use crate::{
 };
 
 #[derive(Debug, Clone)]
-pub struct ContentModel {
-    pub site: Value,
-    pub redirects: Value,
-    pub gone: Value,
+pub(crate) struct ContentModel {
+    pub(crate) site: Value,
+    pub(crate) redirects: Value,
+    pub(crate) gone: Value,
     /// Latest versions and changelogs of the published tools, refreshed by
-    /// `site/scripts/fetch-versions.mjs`. Absent file means "no tools".
-    pub versions: Value,
-    pub pages: Vec<Value>,
-    pub posts: Vec<Value>,
+    /// `bezot_project_assembler <project> versions`. Absent file means "no tools".
+    pub(crate) versions: Value,
+    /// Id of the page that lists the blog posts (`sections.blog.entryPageId`).
+    pub(crate) blog_entry_page_id: String,
+    pub(crate) pages: Vec<Value>,
+    pub(crate) posts: Vec<Value>,
 }
 
 impl ContentModel {
@@ -50,6 +52,7 @@ impl ContentModel {
             redirects: read_json(&content_dir.join("redirects.json"))?,
             gone: read_json(&content_dir.join("gone-routes.json"))?,
             versions: read_optional_versions(&content_dir)?,
+            blog_entry_page_id: string_field(blog_section, "entryPageId")?.to_string(),
             pages,
             posts,
         })

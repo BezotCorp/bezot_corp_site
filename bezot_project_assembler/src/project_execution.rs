@@ -1,40 +1,37 @@
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
 use common::CommandMode;
 
-pub fn execute(mode: CommandMode, project_root: PathBuf, port: Option<u16>) -> io::Result<()> {
+use crate::assembly::AssemblyReport;
+use crate::check_input::CheckInput;
+use crate::command_runner::run_pnpm;
+use crate::dist_snapshot::DistSnapshot;
+use crate::output_checks::OutputChecks;
+use crate::output_invariants::OutputInvariants;
+use crate::render_engine::RenderEngine;
+use crate::site_finalizer::SiteFinalizer;
+
+/// `content/versions.json`, relative to the project root.
+pub(crate) const VERSIONS_FILE: &str = "content/versions.json";
+
+pub(crate) fn execute(mode: CommandMode, report: &AssemblyReport, port: Option<u16>) -> io::Result<()> {
     match mode {
-        CommandMode::Dev => run_dev(&project_root, port),
-        CommandMode::Production => prepare_final_site(&project_root),
+        CommandMode::Dev => run_dev(report, port),
+        CommandMode::Production => prepare_final_site(report),
     }
 }
 
-/// Refreshes `content/versions.json` from the public registries before the
-/// content is assembled. It never fails the build: when Node or the network is
-/// unavailable, the committed `versions.json` is used as is.
-pub fn refresh_versions(project_root: &Path) {
-    let script = project_root.join("scripts/fetch-versions.mjs");
-
-    if !script.is_file() {
-        return;
-    }
-
-    if let Err(error) = run_node(project_root, &["scripts/fetch-versions.mjs"]) {
-        eprintln!("warning: versions refresh skipped ({error}); using the committed versions.json");
-    }
-}
-
-fn prepare_final_site(project_root: &Path) -> io::Result<()> {
+/// Builds the site from the prebuild, renders it, finalizes the production
+/// files and checks them. Everything reads the prebuild only.
+fn prepare_final_site(report: &AssemblyReport) -> io::Result<()> {
+    let project_root = report.project_root();
     let prebuild_root = project_root.join("prebuild");
+    let dist_dir = prebuild_root.join("dist");
+
     run_pnpm(&prebuild_root, &["install", "--frozen-lockfile"])?;
     run_pnpm(&prebuild_root, &["exec", "eslint", "."])?;
-    run_node(
-        &prebuild_root,
-        &["scripts/checks/source-boundary-checks.mjs"],
-    )?;
     run_pnpm(&prebuild_root, &["exec", "tsc", "-b"])?;
     run_pnpm(&prebuild_root, &["exec", "vite", "build"])?;
     run_pnpm(
@@ -51,40 +48,31 @@ fn prepare_final_site(project_root: &Path) -> io::Result<()> {
             "false",
         ],
     )?;
-    run_node(&prebuild_root, &["scripts/prerender.mjs"])?;
-    fs::remove_dir_all(prebuild_root.join("dist/server")).or_else(|error| {
-        if error.kind() == io::ErrorKind::NotFound {
-            Ok(())
-        } else {
-            Err(error)
-        }
-    })?;
-    run_node(
-        &prebuild_root,
-        &["scripts/checks/production-dist-checks.mjs"],
-    )?;
-    run_node(
-        &prebuild_root,
-        &["scripts/checks/production-seo-checks.mjs"],
-    )?;
-    run_node(
-        &prebuild_root,
-        &["scripts/checks/html/html-structure-checks.mjs"],
-    )?;
-    run_node(
-        &prebuild_root,
-        &["scripts/checks/html/html-accessibility-checks.mjs"],
-    )?;
-    run_node(
-        &prebuild_root,
-        &["scripts/checks/html/html-reference-checks.mjs"],
-    )
+
+    // The server bundle only exists to be rendered: it is removed whether the
+    // render succeeded or not, and a render failure is reported first.
+    let rendered = RenderEngine::render(&prebuild_root);
+    let cleanup = remove_directory_if_present(&dist_dir.join("server"));
+    let manifest = rendered?;
+    cleanup?;
+
+    let routes = SiteFinalizer::finalize(&dist_dir, &manifest, report.content())?;
+    println!("Prerender complete ({routes} routes)");
+
+    let invariants = OutputInvariants::read(project_root)?;
+    let dist = DistSnapshot::read(&dist_dir)?;
+
+    OutputChecks::run(&CheckInput {
+        dist: &dist,
+        invariants: &invariants,
+        content: report.content(),
+    })
 }
 
-fn run_dev(project_root: &Path, port: Option<u16>) -> io::Result<()> {
-    prepare_final_site(project_root)?;
+fn run_dev(report: &AssemblyReport, port: Option<u16>) -> io::Result<()> {
+    prepare_final_site(report)?;
 
-    let prebuild_root = project_root.join("prebuild");
+    let prebuild_root = report.project_root().join("prebuild");
     let port_argument = port.map(|port| port.to_string());
     let mut arguments = vec!["exec", "vite", "preview"];
     if let Some(port_argument) = &port_argument {
@@ -97,28 +85,12 @@ fn run_dev(project_root: &Path, port: Option<u16>) -> io::Result<()> {
     run_pnpm(&prebuild_root, &arguments)
 }
 
-fn run_pnpm(working_directory: &Path, arguments: &[&str]) -> io::Result<()> {
-    run_command(working_directory, "pnpm", arguments)
-}
-
-fn run_node(working_directory: &Path, arguments: &[&str]) -> io::Result<()> {
-    run_command(working_directory, "node", arguments)
-}
-
-fn run_command(working_directory: &Path, program: &str, arguments: &[&str]) -> io::Result<()> {
-    let status = Command::new(program)
-        .args(arguments)
-        .current_dir(working_directory)
-        .status()?;
-
-    if status.success() {
-        Ok(())
-    } else {
-        let command = format!("{program} {}", arguments.join(" "));
-        let message = match status.code() {
-            Some(status) => format!("{command} exited with status {status}"),
-            None => format!("{command} was terminated by a signal"),
-        };
-        Err(io::Error::other(message))
-    }
+fn remove_directory_if_present(path: &Path) -> io::Result<()> {
+    fs::remove_dir_all(path).or_else(|error| {
+        if error.kind() == io::ErrorKind::NotFound {
+            Ok(())
+        } else {
+            Err(error)
+        }
+    })
 }

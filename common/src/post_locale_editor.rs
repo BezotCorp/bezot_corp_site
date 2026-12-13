@@ -23,7 +23,7 @@ pub struct PostLocaleEditor {
 }
 
 impl PostLocaleEditor {
-    pub fn french_default() -> Self {
+    pub(crate) fn french_default() -> Self {
         Self {
             title: "Nouvel article Bezot Corp".to_string(),
             subtitle: String::new(),
@@ -39,7 +39,7 @@ impl PostLocaleEditor {
         }
     }
 
-    pub fn english_default() -> Self {
+    pub(crate) fn english_default() -> Self {
         Self {
             title: "New Bezot Corp article".to_string(),
             subtitle: String::new(),

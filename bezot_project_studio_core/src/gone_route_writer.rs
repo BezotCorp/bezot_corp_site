@@ -8,7 +8,7 @@ use serde_json::Value;
 /// Records a route as intentionally gone (HTTP 410) so a deleted piece of
 /// published content leaves a clean, deliberate signal instead of turning
 /// into an unexplained 404.
-pub fn record_gone_route(content_dir: &Path, locale: &str, slug: &str) -> io::Result<()> {
+pub(crate) fn record_gone_route(content_dir: &Path, locale: &str, slug: &str) -> io::Result<()> {
     if slug.trim().is_empty() {
         return Ok(());
     }

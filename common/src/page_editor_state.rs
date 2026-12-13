@@ -40,7 +40,7 @@ impl Default for PageEditorState {
 }
 
 impl PageLocaleEditor {
-    pub fn french_default() -> Self {
+    fn french_default() -> Self {
         let title = "Nouvelle page Bezot Corp".to_string();
 
         Self {
@@ -60,7 +60,7 @@ impl PageLocaleEditor {
         }
     }
 
-    pub fn english_default() -> Self {
+    fn english_default() -> Self {
         let title = "New Bezot Corp page".to_string();
 
         Self {

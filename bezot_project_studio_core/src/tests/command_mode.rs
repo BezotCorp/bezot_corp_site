@@ -10,9 +10,3 @@ fn parses_modes() {
     assert!(CommandMode::parse(Some("preview")).is_err());
     assert!(CommandMode::parse(None).is_err());
 }
-
-#[test]
-fn production_uses_release_assembler() {
-    assert!(!CommandMode::Dev.use_release_assembler());
-    assert!(CommandMode::Production.use_release_assembler());
-}

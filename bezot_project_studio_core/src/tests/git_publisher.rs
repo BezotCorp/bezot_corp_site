@@ -1,4 +1,4 @@
-use crate::git_publisher::sanitize_branch_slug;
+use super::sanitize_branch_slug;
 
 #[test]
 fn sanitizes_a_post_id_into_a_safe_branch_fragment() {

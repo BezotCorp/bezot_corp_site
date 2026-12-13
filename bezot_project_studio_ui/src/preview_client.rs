@@ -15,7 +15,7 @@ use crate::studio_core_runner::studio_core_process;
 /// Duplicated rather than shared: it only crosses the subprocess boundary
 /// as a number baked into the preview URL, the same way other wire shapes
 /// are duplicated per crate instead of centralized in `common`.
-pub(crate) const PREVIEW_PORT: u16 = 4174;
+const PREVIEW_PORT: u16 = 4174;
 
 #[derive(Debug, Clone)]
 pub(crate) struct PreviewSession {
@@ -57,11 +57,11 @@ pub(crate) fn start_post_preview(
         pid,
         url_fr: format!(
             "http://localhost:{PREVIEW_PORT}{}",
-            preview_route("fr-fr", &editor.fr.slug)
+            preview_route(common::FRENCH_LOCALE, &editor.fr.slug)
         ),
         url_en: format!(
             "http://localhost:{PREVIEW_PORT}{}",
-            preview_route("en-us", &editor.en.slug)
+            preview_route(common::ENGLISH_LOCALE, &editor.en.slug)
         ),
     })
 }
@@ -83,11 +83,11 @@ pub(crate) fn start_page_preview(
         pid,
         url_fr: format!(
             "http://localhost:{PREVIEW_PORT}{}",
-            preview_route("fr-fr", &editor.fr.slug)
+            preview_route(common::FRENCH_LOCALE, &editor.fr.slug)
         ),
         url_en: format!(
             "http://localhost:{PREVIEW_PORT}{}",
-            preview_route("en-us", &editor.en.slug)
+            preview_route(common::ENGLISH_LOCALE, &editor.en.slug)
         ),
     })
 }
@@ -128,7 +128,7 @@ fn spawn_preview(
 }
 
 /// The preview reruns the full production pipeline (install, eslint, tsc,
-/// two Vite builds, prerender, four check scripts) before Vite Preview binds
+/// two Vite builds, React render, Rust finalization and checks) before Vite Preview binds
 /// the port — measured at ~15-30s with a warm cache, but slower under CPU
 /// contention, so the ceiling here is generous rather than tight.
 const READY_TIMEOUT: Duration = Duration::from_secs(300);

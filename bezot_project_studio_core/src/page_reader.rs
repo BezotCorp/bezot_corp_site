@@ -6,7 +6,7 @@ use common::{
 };
 use serde_json::Value;
 
-pub fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result<PageEditorState> {
+pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result<PageEditorState> {
     let content_dir = project_root.join("content");
     let pages_index = read_json(&content_dir.join("pages/index.json"))?;
     let page_ids = pages_index
@@ -26,16 +26,16 @@ pub fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result<PageEd
         .and_then(Value::as_object)
         .ok_or_else(|| invalid_data("page locales must be an object"))?;
     let fr_index = locales
-        .get("fr-fr")
-        .ok_or_else(|| invalid_data("page fr-fr locale is missing"))?;
+        .get(common::FRENCH_LOCALE)
+        .ok_or_else(|| invalid_data(format!("page {} locale is missing", common::FRENCH_LOCALE)))?;
     let en_index = locales
-        .get("en-us")
-        .ok_or_else(|| invalid_data("page en-us locale is missing"))?;
+        .get(common::ENGLISH_LOCALE)
+        .ok_or_else(|| invalid_data(format!("page {} locale is missing", common::ENGLISH_LOCALE)))?;
 
     Ok(PageEditorState {
         id: page_id.to_string(),
-        fr: locale_editor_from_files(fr_index, &read_json(&page_dir.join("fr-fr.json"))?)?,
-        en: locale_editor_from_files(en_index, &read_json(&page_dir.join("en-us.json"))?)?,
+        fr: locale_editor_from_files(fr_index, &read_json(&page_dir.join(format!("{}.json", common::FRENCH_LOCALE)))?)?,
+        en: locale_editor_from_files(en_index, &read_json(&page_dir.join(format!("{}.json", common::ENGLISH_LOCALE)))?)?,
     })
 }
 

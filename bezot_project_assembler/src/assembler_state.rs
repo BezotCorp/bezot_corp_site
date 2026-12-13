@@ -10,15 +10,21 @@ use crate::project_snapshot::ProjectSnapshot;
 use crate::site_generator::{GeneratedFile, GENERATED_SOURCE_PREFIX};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct AssemblerState {
-    pub version: u32,
-    pub project_root: PathBuf,
-    pub inputs: Vec<InputFile>,
-    pub outputs: Vec<OutputFile>,
+pub(crate) struct AssemblerState {
+    version: u32,
+    pub(crate) project_root: PathBuf,
+    pub(crate) inputs: Vec<InputFile>,
+    pub(crate) outputs: Vec<OutputFile>,
 }
 
 impl AssemblerState {
-    pub fn from_snapshot(snapshot: &ProjectSnapshot, generated_files: &[GeneratedFile]) -> Self {
+    const VERSION: u32 = 2;
+
+    pub(crate) fn has_supported_version(&self) -> bool {
+        self.version == Self::VERSION
+    }
+
+    pub(crate) fn from_snapshot(snapshot: &ProjectSnapshot, generated_files: &[GeneratedFile]) -> Self {
         let inputs: Vec<InputFile> = snapshot
             .files
             .iter()
@@ -43,7 +49,7 @@ impl AssemblerState {
         outputs.sort_by(|left, right| left.path.cmp(&right.path));
 
         Self {
-            version: 2,
+            version: Self::VERSION,
             project_root: snapshot.project_root.clone(),
             inputs,
             outputs,

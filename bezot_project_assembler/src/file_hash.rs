@@ -1,4 +1,4 @@
-pub fn fnv1a_64(bytes: &[u8]) -> u64 {
+pub(crate) fn fnv1a_64(bytes: &[u8]) -> u64 {
     let mut hash = 0xcbf29ce484222325_u64;
 
     for byte in bytes {
@@ -9,6 +9,6 @@ pub fn fnv1a_64(bytes: &[u8]) -> u64 {
     hash
 }
 
-pub fn hex_u64(value: u64) -> String {
+pub(crate) fn hex_u64(value: u64) -> String {
     format!("{value:016x}")
 }

@@ -9,11 +9,12 @@ use crate::prebuild_writer::{materialize_prebuild_sources, PrebuildMaterializati
 use crate::project_config::ProjectConfig;
 use crate::project_snapshot::ProjectSnapshot;
 use crate::site_generator::GeneratedFile;
+use crate::source_boundary::SourceBoundary;
 use crate::state_diff::StateDiff;
 use crate::state_store::{load_state, store_state};
 
 #[derive(Debug)]
-pub struct AssemblyReport {
+pub(crate) struct AssemblyReport {
     state: AssemblerState,
     block_definitions: usize,
     content_pages: usize,
@@ -21,14 +22,19 @@ pub struct AssemblyReport {
     diff: StateDiff,
     materialization: PrebuildMaterialization,
     state_written: bool,
+    content: ContentModel,
 }
 
 impl AssemblyReport {
-    pub fn project_root(&self) -> &Path {
+    pub(crate) fn project_root(&self) -> &Path {
         &self.state.project_root
     }
 
-    pub fn print_summary(&self) {
+    pub(crate) fn content(&self) -> &ContentModel {
+        &self.content
+    }
+
+    pub(crate) fn print_summary(&self) {
         println!("project_root: {}", self.state.project_root.display());
         println!("inputs: {}", self.state.inputs.len());
         println!("block_definitions: {}", self.block_definitions);
@@ -44,11 +50,11 @@ impl AssemblyReport {
         println!("state_written: {}", self.state_written);
     }
 
-    pub fn assemble_project(project_root: &Path) -> io::Result<AssemblyReport> {
+    pub(crate) fn assemble_project(project_root: &Path) -> io::Result<AssemblyReport> {
         let config = ProjectConfig::default_site_project();
         let block_dataset = load_block_dataset()?;
         let snapshot = ProjectSnapshot::scan_project(project_root, &config)?;
-        validate_source_boundaries(&snapshot)?;
+        SourceBoundary::validate(&snapshot)?;
         let content_model = ContentModel::read_content_model(&snapshot.project_root)?;
 
         validate_content_model(&content_model, &block_dataset)?;
@@ -74,28 +80,7 @@ impl AssemblyReport {
             diff,
             materialization,
             state_written,
+            content: content_model,
         })
     }
-}
-
-fn validate_source_boundaries(snapshot: &ProjectSnapshot) -> io::Result<()> {
-    const FORBIDDEN_SOURCE_PREFIXES: [&str; 3] =
-        ["src/generated/", "src/assembled/", "src/composition/"];
-
-    for file in &snapshot.files {
-        if FORBIDDEN_SOURCE_PREFIXES
-            .iter()
-            .any(|prefix| file.relative_path.starts_with(prefix))
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "{} is forbidden: generated or composition code must live in the assembler-owned prebuild, not in site/src",
-                    file.relative_path
-                ),
-            ));
-        }
-    }
-
-    Ok(())
 }

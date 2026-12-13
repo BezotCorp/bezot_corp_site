@@ -20,13 +20,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Fetch latest versions
-        run: node site/scripts/fetch-versions.mjs
+        run: cargo run --locked --release --manifest-path bezot_project_assembler/Cargo.toml -- site versions
 
       - name: Fingerprint versions
         id: fingerprint

@@ -1,12 +1,12 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     io,
     path::Path,
 };
 
 use serde_json::Value;
 
-use crate::{block_definition::FieldRule, content_validator::invalid_data_message};
+use crate::content_validator::invalid_data_message;
 
 pub(crate) fn assert_non_empty_string(value: Option<&Value>, label: &str) -> io::Result<()> {
     match value.and_then(Value::as_str) {
@@ -125,19 +125,6 @@ pub(crate) fn assert_no_locale_index_fields(
     Ok(())
 }
 
-pub(crate) fn assert_known_field(
-    block_name: &str,
-    fields: &BTreeMap<String, FieldRule>,
-    field_name: &str,
-) -> io::Result<()> {
-    if !fields.contains_key(field_name) {
-        return Err(invalid_data_message(format!(
-            "Block \"{block_name}\" output references unknown field \"{field_name}\""
-        )));
-    }
-
-    Ok(())
-}
 
 pub(crate) fn assert_file(path: &Path) -> io::Result<()> {
     if !path.is_file() {

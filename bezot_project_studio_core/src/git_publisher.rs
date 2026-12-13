@@ -13,7 +13,7 @@ use common::invalid_input;
 /// and merges it. Never checks out, stashes, or otherwise touches the
 /// working tree or branch this process is running from — so code in
 /// progress there can never be swept into `main` through this path.
-pub fn publish_content_change(
+pub(crate) fn publish_content_change(
     project_root: &Path,
     branch_slug: &str,
     summary: &str,
@@ -167,7 +167,7 @@ fn discover_repo_root(project_root: &Path) -> io::Result<PathBuf> {
     ))
 }
 
-pub(crate) fn sanitize_branch_slug(slug: &str) -> String {
+fn sanitize_branch_slug(slug: &str) -> String {
     let mut sanitized = String::with_capacity(slug.len());
     let mut previous_was_dash = false;
 
@@ -228,3 +228,7 @@ fn command_failure(command: &str, stderr: &[u8]) -> io::Error {
         format!("{command} a échoué : {message}")
     })
 }
+
+#[cfg(test)]
+#[path = "tests/git_publisher.rs"]
+mod tests;

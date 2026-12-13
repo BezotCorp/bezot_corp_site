@@ -21,7 +21,7 @@ const EN_DISCLOSURE: &str = "AI-generated, reviewed, and published by Bezot Corp
 /// prefix and disclosure subtitle are applied here in code (not left to the
 /// model) so every generated piece carries them consistently, and the id is
 /// prefixed "ai-editorial-" so `audit` picks it up.
-pub fn generate_draft(
+pub(crate) fn generate_draft(
     project_root: &Path,
     model: &str,
     topic: &str,
@@ -68,7 +68,7 @@ struct DraftLocale {
     paragraphs: Vec<String>,
 }
 
-pub(crate) fn editor_from_value(value: Value) -> io::Result<PostEditorState> {
+fn editor_from_value(value: Value) -> io::Result<PostEditorState> {
     let parsed: DraftResponse = serde_json::from_value(value).map_err(invalid_data)?;
 
     let mut editor = PostEditorState {
@@ -110,7 +110,7 @@ fn unescape_paragraphs(paragraphs: Vec<String>) -> Vec<String> {
 /// character even when asked for plain text, presumably picked up from
 /// HTML-heavy training data. Undo the common ones so drafts don't ship with
 /// garbled punctuation.
-pub(crate) fn unescape_html_entities(text: &str) -> String {
+fn unescape_html_entities(text: &str) -> String {
     text.replace("&#39;", "'")
         .replace("&apos;", "'")
         .replace("&quot;", "\"")
@@ -118,3 +118,7 @@ pub(crate) fn unescape_html_entities(text: &str) -> String {
         .replace("&lt;", "<")
         .replace("&gt;", ">")
 }
+
+#[cfg(test)]
+#[path = "tests/draft_generator.rs"]
+mod tests;

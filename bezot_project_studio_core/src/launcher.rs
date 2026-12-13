@@ -8,7 +8,7 @@ use crate::command_mode::CommandMode;
 use crate::content_list_command::run_content_command;
 use crate::project_paths::resolve_project_root;
 
-pub fn run() -> io::Result<()> {
+pub(crate) fn run() -> io::Result<()> {
     let args = env::args().collect::<Vec<_>>();
 
     if args.len() < 3 {

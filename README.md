@@ -8,7 +8,10 @@ The repository separates authored inputs from disposable assembly outputs:
 
 - `site/src/` contains the React application and its stable runtime contracts.
 - `site/content/` contains indexed JSON content.
-- `bezot_project_assembler/` validates and assembles those inputs.
+- `bezot_project_assembler/` validates and assembles those inputs, finalizes the
+  production files and checks them.
+- `common/` holds the shared data contracts, the block dataset and the content
+  validation rules used by the assembler, the studio and the editorial AI.
 - `site/prebuild/` is the complete generated TypeScript project.
 - `site/prebuild/dist/` is the deployable static website.
 
@@ -18,12 +21,43 @@ block registry, and client/server entrypoints under `site/prebuild/assembled/`.
 
 See [docs/site-assembly.md](docs/site-assembly.md) for the ownership boundaries.
 
+## Executables
+
+`bezot_project_assembler`, `bezot_project_studio_core`,
+`bezot_project_studio_ui` and `bezot_project_editorial_ai` are independent
+executables. None of them depends on the repository they were built from: they
+receive the project to work on as an argument (a path relative to the current
+directory) and embed the resources they need (the block dataset is compiled into
+the binary).
+
+An executable that needs another one looks it up in this order: the file named
+by an environment variable, the executable next to itself, then `PATH`.
+
+| Needs | Environment variable | Executable |
+| --- | --- | --- |
+| assembler (from studio core) | `BEZOT_PROJECT_ASSEMBLER` | `bezot_project_assembler` |
+| studio core (from studio UI, editorial AI) | `BEZOT_PROJECT_STUDIO_CORE` | `bezot_project_studio_core` |
+| editorial AI (from studio UI) | `BEZOT_PROJECT_EDITORIAL_AI` | `bezot_project_editorial_ai` |
+
+Build them once, in release mode, and run them from the same directory, or put
+them in `PATH`, or export the variables:
+
+```sh
+for crate in bezot_project_assembler bezot_project_studio_core; do
+  cargo build --release --manifest-path "$crate/Cargo.toml"
+done
+export BEZOT_PROJECT_ASSEMBLER=/path/to/bezot_project_assembler   # the file cargo built
+```
+
+Outside the executables themselves, the assembler needs `node` and `pnpm` in
+`PATH`.
+
 ## Development
 
 Rust, Node.js, and pnpm are required.
 
 ```sh
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site dev
+bezot_project_studio_core site dev
 ```
 
 The studio core executable is the public entrypoint. It creates the initial
@@ -35,21 +69,30 @@ Do not edit `site/prebuild/`; it is disposable assembler output.
 ## Production
 
 ```sh
-cargo run --release --manifest-path bezot_project_studio_core/Cargo.toml -- site production
+bezot_project_assembler site production
 ```
 
-The studio core executable creates a self-contained prebuild, prepares the final
-site, prerenders every published route, and executes the HTML, SEO,
-accessibility, and reference checks.
+The assembler (also reachable through `bezot_project_studio_core site
+production`) refreshes `site/content/versions.json`, creates a self-contained prebuild, prepares the final
+site, renders every published route with React, finalizes the production files
+(HTML documents, metadata, structured data, sitemap, feeds, `robots.txt`,
+`.htaccess`, 404 page) in Rust, and executes the dist, sitemap, publication,
+SEO, HTML structure, accessibility, and reference checks.
 
 The deployable output is `site/prebuild/dist/`. In CI, deployment happens only
 after this command succeeds.
+
+`bezot_project_assembler site versions` refreshes `site/content/versions.json`
+alone (latest versions and changelogs of the published tools). It never fails the
+caller: without network, or when a registry does not answer, the committed
+values are kept, and `VERSIONS_OFFLINE=1` skips the network entirely. The
+pre-commit hook and the release-watching workflow use it.
 
 ## Content
 
 Content indexes and documents live under `site/content/`. Block definitions,
 field rules, placement rules, runtime ownership, and React component mappings
-live in `bezot_project_assembler/datasets/blocks.ron`.
+live in `common/datasets/blocks.ron`.
 
 The Rust assembler rejects unknown blocks, unknown properties, invalid property
 types, forbidden runtime blocks, invalid placement, and invalid cardinality

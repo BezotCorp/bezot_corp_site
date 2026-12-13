@@ -1,6 +1,6 @@
 use std::fs;
 
-use crate::media_asset::{list_media_assets, media_dir, upload_media_asset};
+use super::{list_media_assets, media_dir, upload_media_asset};
 use crate::tests::support::temporary_project_root;
 
 #[test]

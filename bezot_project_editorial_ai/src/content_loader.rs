@@ -1,22 +1,13 @@
 use common::invalid_data;
 use std::{io, path::Path, process::Command};
 
-use crate::content_entry::ContentEntry;
-use crate::project_paths::studio_core_manifest_path;
+use common::ContentEntry;
+use crate::project_paths::studio_core_executable;
 
-pub fn load_content_entries(project_root: &Path) -> io::Result<Vec<ContentEntry>> {
-    let output = Command::new("cargo")
-        .args([
-            "run",
-            "--manifest-path",
-            &studio_core_manifest_path().to_string_lossy(),
-            "--",
-            &project_root.to_string_lossy(),
-            "content",
-            "list",
-            "--format",
-            "json",
-        ])
+pub(crate) fn load_content_entries(project_root: &Path) -> io::Result<Vec<ContentEntry>> {
+    let output = Command::new(studio_core_executable())
+        .arg(project_root)
+        .args(["content", "list", "--format", "json"])
         .output()?;
 
     if !output.status.success() {

@@ -3,5 +3,15 @@
 	"baseUrl": "https://bezotcorp.com",
 	"defaultLocale": "fr-fr",
 	"locales": ["fr-fr", "en-us"],
-	"defaultOgImage": "/og/bezot-corp-default.png"
+	"defaultOgImage": "/og/bezot-corp-default.png",
+	"localizedTexts": {
+		"fr-fr": {
+			"homeLabel": "Accueil",
+			"feedDescription": "Articles et notes de Bezot Corp."
+		},
+		"en-us": {
+			"homeLabel": "Home",
+			"feedDescription": "Articles and notes from Bezot Corp."
+		}
+	}
 }

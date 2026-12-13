@@ -6,7 +6,7 @@ use iced::{
 use common::{PostEditorState, PostLocaleEditor, PostQualityReport};
 
 use crate::ai_view::ai_page_view;
-use crate::content_entry::ContentEntry;
+use common::ContentEntry;
 use crate::content_kind_filter::ContentKindFilter;
 use crate::editor_target::EditorTarget;
 use crate::locale::Locale;
@@ -226,7 +226,7 @@ fn draft_posts_panel(state: &StudioState) -> Element<'_, Message> {
         let title = entry
             .locales
             .iter()
-            .find(|locale| locale.locale == "fr-fr")
+            .find(|locale| locale.locale == common::FRENCH_LOCALE)
             .or_else(|| entry.locales.first())
             .map(|locale| locale.title.as_str())
             .unwrap_or("(sans titre)");
@@ -353,7 +353,7 @@ fn entry_card<'a>(
     let primary_locale = entry
         .locales
         .iter()
-        .find(|locale| locale.locale == "fr-fr")
+        .find(|locale| locale.locale == common::FRENCH_LOCALE)
         .or_else(|| entry.locales.first());
     let title = primary_locale
         .map(|locale| locale.title.as_str())

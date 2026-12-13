@@ -12,7 +12,7 @@ use crate::command_mode::CommandMode;
 /// `vite preview`/`pnpm dev` session on this machine does not collide with
 /// it — `--strictPort` (set in bezot_project_assembler) makes a real
 /// collision a loud failure instead of a silently wrong URL.
-pub const PREVIEW_PORT: u16 = 4174;
+const PREVIEW_PORT: u16 = 4174;
 
 const PREVIEW_TEMP_PREFIX: &str = "bezot_project_studio_core_preview_";
 const EXCLUDED_DIR_NAMES: &[&str] = &["node_modules", "prebuild", "dist", "dist-ssr"];
@@ -26,7 +26,7 @@ const EXCLUDED_DIR_NAMES: &[&str] = &["node_modules", "prebuild", "dist", "dist-
 /// server that is killed rather than stopped through the studio therefore
 /// leaves at most one stale copy behind, cleaned up the next time a preview
 /// starts — not accumulated indefinitely.
-pub fn build_preview_root(project_root: &Path) -> io::Result<PathBuf> {
+pub(crate) fn build_preview_root(project_root: &Path) -> io::Result<PathBuf> {
     remove_previous_preview_roots()?;
 
     let stamp = SystemTime::now()
@@ -44,12 +44,12 @@ pub fn build_preview_root(project_root: &Path) -> io::Result<PathBuf> {
 
 /// Starts the same "prepare final site then serve it" pipeline the `dev`
 /// command uses. Blocks until the preview server (Vite Preview) is killed.
-pub fn run_preview(preview_root: &Path) -> io::Result<()> {
+pub(crate) fn run_preview(preview_root: &Path) -> io::Result<()> {
     run_assembler_with_port(preview_root, CommandMode::Dev, Some(PREVIEW_PORT))
 }
 
 /// Mirrors `getPathForLocaleAndSlug` in `site/src/application/create-site-runtime.ts`.
-pub fn preview_route(locale: &str, slug: &str) -> String {
+pub(crate) fn preview_route(locale: &str, slug: &str) -> String {
     let trimmed_slug = slug.trim_matches('/');
     let path = if trimmed_slug.is_empty() {
         format!("/{locale}")

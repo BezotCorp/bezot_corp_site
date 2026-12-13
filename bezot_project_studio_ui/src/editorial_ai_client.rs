@@ -26,11 +26,11 @@ pub(crate) struct OllamaModel {
     #[serde(default)]
     pub(crate) parameter_size: String,
     #[serde(default)]
-    pub(crate) family: String,
+    family: String,
     #[serde(default)]
-    pub(crate) size_bytes: u64,
+    size_bytes: u64,
     #[serde(default)]
-    pub(crate) capabilities: Vec<String>,
+    capabilities: Vec<String>,
 }
 
 impl OllamaModel {

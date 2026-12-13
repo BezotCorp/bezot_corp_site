@@ -1,16 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
-
-cd "$root"
-
-for crate in \
-    common \
-    bezot_project_assembler \
-    bezot_project_editorial_ai \
-    bezot_project_studio_core \
-    bezot_project_studio_ui
-do
-    cargo check --locked --manifest-path "$crate/Cargo.toml"
-done
+root="$(git rev-parse --show-toplevel)"
+exec "$root/scripts/common/check.sh" "$@"

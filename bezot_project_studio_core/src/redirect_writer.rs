@@ -13,7 +13,7 @@ use serde_json::Value;
 /// existing entry that pointed at the old slug to point at the new one
 /// instead, collapsing what would otherwise become a multi-hop redirect
 /// chain (old -> older -> current) into single hops (old -> current).
-pub fn record_slug_redirect(
+pub(crate) fn record_slug_redirect(
     project_root: &Path,
     locale: &str,
     old_slug: &str,

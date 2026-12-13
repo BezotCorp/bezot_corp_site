@@ -6,7 +6,7 @@ use common::{invalid_data, invalid_input};
 use crate::media_asset::{list_media_assets, upload_media_asset};
 use crate::output_format::OutputFormat;
 
-pub fn run_content_media_command(project_root: &Path, args: &[String]) -> io::Result<()> {
+pub(crate) fn run_content_media_command(project_root: &Path, args: &[String]) -> io::Result<()> {
     match args {
         [command, rest @ ..] if command == "list" => {
             let format = OutputFormat::parse_format_argument(rest)?;

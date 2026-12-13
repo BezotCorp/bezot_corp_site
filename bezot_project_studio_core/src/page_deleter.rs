@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::gone_route_writer::record_gone_route;
 use crate::page_reader::load_page_editor;
 
-pub fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> {
+pub(crate) fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> {
     let content_dir = project_root.join("content");
     reject_structural_page(&content_dir, page_id)?;
 
@@ -19,10 +19,10 @@ pub fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> {
     remove_from_pages_index(&content_dir.join("pages/index.json"), page_id)?;
 
     if editor.fr.status == "published" {
-        record_gone_route(&content_dir, "fr-fr", &editor.fr.slug)?;
+        record_gone_route(&content_dir, common::FRENCH_LOCALE, &editor.fr.slug)?;
     }
     if editor.en.status == "published" {
-        record_gone_route(&content_dir, "en-us", &editor.en.slug)?;
+        record_gone_route(&content_dir, common::ENGLISH_LOCALE, &editor.en.slug)?;
     }
 
     Ok(())

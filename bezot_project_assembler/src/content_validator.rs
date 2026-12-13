@@ -1,17 +1,18 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     error, io,
 };
 
+use common::validate_blocks;
 use serde_json::{Map, Value};
 
 use crate::{
     asserts::{assert_non_empty_string, assert_safe_relative_path, assert_status},
-    block_definition::{BlockDataset, BlockSource, CardinalityRule, FieldValueType, PlacementRule},
+    block_definition::BlockDataset,
 };
 use crate::{content_reader::ContentModel, string_operations::string_field};
 
-pub fn validate_content_model(
+pub(crate) fn validate_content_model(
     content: &ContentModel,
     block_dataset: &BlockDataset,
 ) -> io::Result<()> {
@@ -40,6 +41,8 @@ pub fn validate_content_model(
             "default locale \"{default_locale}\" is not listed in website metadata locales"
         )));
     }
+
+    validate_localized_texts(site, &locales)?;
 
     let mut entry_ids = BTreeSet::new();
     let mut routes = BTreeSet::new();
@@ -70,6 +73,29 @@ pub fn validate_content_model(
     validate_gone_routes(&content.gone)?;
     let tool_ids = validate_versions(&content.versions)?;
     validate_tool_references(content, &tool_ids)?;
+
+    Ok(())
+}
+
+/// Every locale must provide the few texts the final-site generation writes
+/// itself (breadcrumb root label, feed description), so none is hard-coded.
+fn validate_localized_texts(site: &Map<String, Value>, locales: &[&str]) -> io::Result<()> {
+    let texts = site
+        .get("localizedTexts")
+        .and_then(Value::as_object)
+        .ok_or_else(|| invalid_data_message("website metadata localizedTexts must be an object"))?;
+
+    for locale in locales {
+        let label = format!("website metadata localizedTexts \"{locale}\"");
+        let locale_texts = texts
+            .get(*locale)
+            .ok_or_else(|| invalid_data_message(format!("{label} is missing")))?;
+        let locale_texts = required_object(locale_texts, &label)?;
+
+        for field in ["homeLabel", "feedDescription"] {
+            required_string(locale_texts, field, &label)?;
+        }
+    }
 
     Ok(())
 }
@@ -203,6 +229,16 @@ fn validate_entry(
         )));
     }
 
+    if kind == "page"
+        && !locales
+            .values()
+            .any(|locale| locale.get("status").and_then(Value::as_str) == Some("published"))
+    {
+        return Err(invalid_data_message(format!(
+            "page \"{id}\" must declare at least one published locale or be removed from pages/index.json"
+        )));
+    }
+
     for (locale, localized_content) in locales {
         if !known_locales.contains(locale.as_str()) {
             return Err(invalid_data_message(format!(
@@ -253,119 +289,6 @@ fn validate_seo(value: Option<&Value>, entry_label: &str) -> io::Result<()> {
     }
 
     Ok(())
-}
-
-fn validate_blocks(
-    value: Option<&Value>,
-    entry_label: &str,
-    block_dataset: &BlockDataset,
-) -> io::Result<()> {
-    let blocks = value
-        .and_then(Value::as_array)
-        .ok_or_else(|| invalid_data_message(format!("{entry_label} blocks must be an array")))?;
-    let mut counts = BTreeMap::<&str, usize>::new();
-
-    for (index, block) in blocks.iter().enumerate() {
-        let label = format!("{entry_label} block {index}");
-        let object = required_object(block, &label)?;
-        let block_type = required_string(object, "type", &label)?;
-        let definition = block_dataset.blocks.get(block_type).ok_or_else(|| {
-            invalid_data_message(format!("{label} has unknown type \"{block_type}\""))
-        })?;
-
-        if definition.source != BlockSource::Content {
-            return Err(invalid_data_message(format!(
-                "{label} type \"{block_type}\" is reserved for runtime assembly"
-            )));
-        }
-
-        if definition.rules.placement == PlacementRule::PageStart && index != 0 {
-            return Err(invalid_data_message(format!(
-                "{label} type \"{block_type}\" must be the first block"
-            )));
-        }
-
-        let count = counts.entry(block_type).or_default();
-        *count += 1;
-        if definition.rules.cardinality == CardinalityRule::AtMostOne && *count > 1 {
-            return Err(invalid_data_message(format!(
-                "{entry_label} contains more than one \"{block_type}\" block"
-            )));
-        }
-
-        let empty_props = Map::new();
-        let props = match object.get("props") {
-            Some(Value::Object(props)) => props,
-            Some(_) => {
-                return Err(invalid_data_message(format!(
-                    "{label} props must be an object"
-                )));
-            }
-            None => &empty_props,
-        };
-
-        for field_name in props.keys() {
-            if !definition.rules.fields.contains_key(field_name) {
-                return Err(invalid_data_message(format!(
-                    "{label} type \"{block_type}\" has unknown field \"{field_name}\""
-                )));
-            }
-        }
-
-        for (field_name, rule) in &definition.rules.fields {
-            let field_value = props.get(field_name);
-
-            if rule.required && field_value.is_none() {
-                return Err(invalid_data_message(format!(
-                    "{label} type \"{block_type}\" is missing required field \"{field_name}\""
-                )));
-            }
-
-            if let Some(field_value) = field_value {
-                validate_field_value(field_value, &rule.value_type, &label, field_name)?;
-            }
-        }
-    }
-
-    Ok(())
-}
-
-fn validate_field_value(
-    value: &Value,
-    value_type: &FieldValueType,
-    block_label: &str,
-    field_name: &str,
-) -> io::Result<()> {
-    let valid = match value_type {
-        FieldValueType::String => value.as_str().is_some_and(|value| !value.is_empty()),
-        FieldValueType::PositiveInteger => value.as_u64().is_some_and(|value| value > 0),
-        FieldValueType::Boolean => value.is_boolean(),
-        FieldValueType::CardList => value.as_array().is_some_and(|items| {
-            !items.is_empty()
-                && items.iter().all(|item| {
-                    item.as_object().is_some_and(|item| {
-                        ["title", "text"].iter().all(|field| {
-                            item.get(*field)
-                                .and_then(Value::as_str)
-                                .is_some_and(|value| !value.is_empty())
-                        }) && item.keys().all(|field| {
-                            matches!(field.as_str(), "title" | "text" | "tool" | "href")
-                        }) && ["tool", "href"].iter().all(|field| {
-                            item.get(*field)
-                                .is_none_or(|value| value.as_str().is_some_and(|value| !value.is_empty()))
-                        })
-                    })
-                })
-        }),
-    };
-
-    if valid {
-        Ok(())
-    } else {
-        Err(invalid_data_message(format!(
-            "{block_label} field \"{field_name}\" does not satisfy {value_type:?}"
-        )))
-    }
 }
 
 fn validate_redirects(value: &Value) -> io::Result<()> {

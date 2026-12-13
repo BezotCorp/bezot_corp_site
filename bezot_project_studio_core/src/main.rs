@@ -1,6 +1,6 @@
 mod assembler_runner;
 mod command_mode;
-mod content_entry;
+mod content_entry_reader;
 mod content_list_command;
 mod content_media_command;
 mod content_page_command;
@@ -9,7 +9,7 @@ mod content_reader;
 mod git_publisher;
 mod gone_route_writer;
 mod launcher;
-mod localized_content_summary;
+mod localized_content_reader;
 mod media_asset;
 mod output_format;
 mod page_deleter;

@@ -1,12 +1,11 @@
 use std::{
-    env,
     ffi::OsString,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Output, Stdio},
 };
 
-use crate::project_paths::studio_core_manifest_path;
+use common::locate_executable;
 
 const STUDIO_CORE_ENV: &str = "BEZOT_PROJECT_STUDIO_CORE";
 const STUDIO_CORE_BINARY: &str = "bezot_project_studio_core";
@@ -44,40 +43,9 @@ pub(crate) fn studio_core_process(project_root: &Path, args: &[OsString]) -> Com
 }
 
 fn studio_core_command(args: &[OsString]) -> Command {
-    match studio_core_executable() {
-        Some(executable) => {
-            let mut command = Command::new(executable);
-            command.args(args);
-            command
-        }
-        None => {
-            let mut command = Command::new("cargo");
-            command
-                .args(["run", "--manifest-path"])
-                .arg(studio_core_manifest_path())
-                .arg("--")
-                .args(args);
-            command
-        }
-    }
-}
-
-fn studio_core_executable() -> Option<PathBuf> {
-    explicit_studio_core_executable().or_else(sibling_studio_core_executable)
-}
-
-fn explicit_studio_core_executable() -> Option<PathBuf> {
-    env::var_os(STUDIO_CORE_ENV)
-        .map(PathBuf::from)
-        .filter(|path| path.is_file())
-}
-
-fn sibling_studio_core_executable() -> Option<PathBuf> {
-    env::current_exe()
-        .ok()
-        .and_then(|path| path.parent().map(PathBuf::from))
-        .map(|directory| directory.join(STUDIO_CORE_BINARY))
-        .filter(|path| path.is_file())
+    let mut command = Command::new(locate_executable(STUDIO_CORE_ENV, STUDIO_CORE_BINARY));
+    command.args(args);
+    command
 }
 
 pub(crate) fn studio_core_failure(output: &Output) -> io::Error {

@@ -1,4 +1,4 @@
-use crate::output_format::OutputFormat;
+use super::OutputFormat;
 
 #[test]
 fn parses_output_formats() {

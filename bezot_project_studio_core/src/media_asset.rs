@@ -8,19 +8,19 @@ use serde::Serialize;
 const ALLOWED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg"];
 
 #[derive(Debug, Serialize)]
-pub struct MediaAsset {
-    pub name: String,
+pub(crate) struct MediaAsset {
+    pub(crate) name: String,
     #[serde(rename = "publicPath")]
-    pub public_path: String,
+    pub(crate) public_path: String,
     #[serde(rename = "sizeBytes")]
-    pub size_bytes: u64,
+    pub(crate) size_bytes: u64,
 }
 
-pub fn media_dir(project_root: &Path) -> PathBuf {
+fn media_dir(project_root: &Path) -> PathBuf {
     project_root.join("public/media")
 }
 
-pub fn list_media_assets(project_root: &Path) -> io::Result<Vec<MediaAsset>> {
+pub(crate) fn list_media_assets(project_root: &Path) -> io::Result<Vec<MediaAsset>> {
     let dir = media_dir(project_root);
     if !dir.exists() {
         return Ok(Vec::new());
@@ -49,7 +49,7 @@ pub fn list_media_assets(project_root: &Path) -> io::Result<Vec<MediaAsset>> {
 /// Copies `source_path` into `site/public/media`, sanitizing the file name so
 /// it is safe to serve as a public URL segment and never overwriting an
 /// existing asset — a colliding name gets a numeric suffix instead.
-pub fn upload_media_asset(project_root: &Path, source_path: &Path) -> io::Result<MediaAsset> {
+pub(crate) fn upload_media_asset(project_root: &Path, source_path: &Path) -> io::Result<MediaAsset> {
     let extension = source_path
         .extension()
         .and_then(|ext| ext.to_str())
@@ -131,3 +131,7 @@ fn unique_destination(dir: &Path, stem: &str, extension: &str) -> (String, PathB
         suffix += 1;
     }
 }
+
+#[cfg(test)]
+#[path = "tests/media_asset.rs"]
+mod tests;

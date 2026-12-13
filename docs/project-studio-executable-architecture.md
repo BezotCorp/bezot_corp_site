@@ -38,6 +38,7 @@ process.
 Initial commands:
 
 ```sh
+# The executables find each other: see README.md, "Executables".
 cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site dev
 cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site production
 cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content list --format text
@@ -198,8 +199,9 @@ Required concepts:
 - `dev`: prepare the final site, run checks, then start Vite Preview.
 - `production`: prepare the final site and run checks; CI may publish only after
   this command succeeds.
-- `prepare final site`: common operation that assembles, builds, prerenders, and
-  checks the final output.
+- `prepare final site`: common operation that assembles, builds, renders the
+  React routes, finalizes the production files in Rust, and checks the final
+  output.
 
 Do not describe the common operation as "local" or as "production-only". It is
 the same final-site preparation used before preview and before publication.
@@ -277,7 +279,7 @@ content:
 2. Save the given editor state into that copy with every locale's status
    forced to `published`.
 3. Run the same pipeline `production` runs (install, eslint, tsc, both Vite
-   builds, prerender, all four check scripts), then start Vite Preview on a
+   builds, React render, Rust finalization and output checks), then start Vite Preview on a
    fixed port (`4174`, via `--port --strictPort`) so the caller can build the
    preview URL deterministically instead of parsing Vite's log output.
 

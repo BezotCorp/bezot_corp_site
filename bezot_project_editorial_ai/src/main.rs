@@ -1,9 +1,7 @@
-mod content_entry;
 mod content_loader;
 mod draft_generator;
 mod editorial_audit;
 mod editorial_review;
-mod localized_content_summary;
 mod ollama_client;
 mod post_bridge;
 mod project_paths;

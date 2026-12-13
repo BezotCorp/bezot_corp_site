@@ -15,20 +15,20 @@ const OLLAMA_TAGS_ENDPOINT: &str = "http://localhost:11434/api/tags";
 /// models specialized for code (fill-in-the-middle "insert" capability, or
 /// a "coder" name) as a weaker fit for prose generation.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct OllamaModel {
-    pub name: String,
+pub(crate) struct OllamaModel {
+    name: String,
     #[serde(default)]
-    pub parameter_size: String,
+    parameter_size: String,
     #[serde(default)]
-    pub family: String,
+    family: String,
     #[serde(default)]
-    pub size_bytes: u64,
+    size_bytes: u64,
     #[serde(default)]
-    pub capabilities: Vec<String>,
+    capabilities: Vec<String>,
 }
 
 /// Lists every model already pulled locally. Never contacts a hosted API.
-pub fn list_models() -> io::Result<Vec<OllamaModel>> {
+pub(crate) fn list_models() -> io::Result<Vec<OllamaModel>> {
     let response = ureq::get(OLLAMA_TAGS_ENDPOINT).call().map_err(tags_error)?;
     let body: OllamaTagsResponse = response.into_json().map_err(invalid_data)?;
 
@@ -87,7 +87,7 @@ fn tags_error(error: ureq::Error) -> io::Error {
 /// JSON output but not any particular shape, so callers still need to parse
 /// the returned `Value` into whatever structure they asked the model for in
 /// the prompt.
-pub fn generate_json(model: &str, prompt: &str) -> io::Result<Value> {
+pub(crate) fn generate_json(model: &str, prompt: &str) -> io::Result<Value> {
     let request_body = json!({
         "model": model,
         "prompt": prompt,

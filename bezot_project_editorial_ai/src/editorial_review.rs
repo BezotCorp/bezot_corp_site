@@ -9,19 +9,19 @@ use crate::ollama_client::generate_json;
 use crate::post_bridge::load_post_via_core;
 
 #[derive(Debug, Serialize)]
-pub(crate) struct PostReview {
-    pub(crate) id: String,
-    pub(crate) locale: String,
-    pub(crate) seo_score: u8,
-    pub(crate) needs_update: bool,
-    pub(crate) suggestions: Vec<String>,
+struct PostReview {
+    id: String,
+    locale: String,
+    seo_score: u8,
+    needs_update: bool,
+    suggestions: Vec<String>,
 }
 
 /// Reviews every published post's full content (fetched through
 /// bezot_project_studio_core, not read from disk) with a local Ollama model.
 /// Prints a human-readable report by default, or a JSON array when `format`
 /// is `"json"` (used by callers like the studio UI that need to parse it).
-pub fn review_editorial_content(project_root: &Path, model: &str, format: &str) -> io::Result<()> {
+pub(crate) fn review_editorial_content(project_root: &Path, model: &str, format: &str) -> io::Result<()> {
     let reviews = collect_reviews(project_root, model)?;
 
     if format == "json" {
@@ -56,8 +56,8 @@ fn collect_reviews(project_root: &Path, model: &str) -> io::Result<Vec<PostRevie
         let fr_body = editor.fr.paragraphs.join("\n\n");
         let en_body = editor.en.paragraphs.join("\n\n");
         let locales = [
-            ("fr-fr", &editor.fr.title, &editor.fr.description, &fr_body),
-            ("en-us", &editor.en.title, &editor.en.description, &en_body),
+            (common::FRENCH_LOCALE, &editor.fr.title, &editor.fr.description, &fr_body),
+            (common::ENGLISH_LOCALE, &editor.en.title, &editor.en.description, &en_body),
         ];
 
         for (locale, title, description, paragraph) in locales {
@@ -107,13 +107,13 @@ Les suggestions doivent être concrètes et actionnables, pas des généralités
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct EditorialReview {
-    pub(crate) seo_score: u8,
-    pub(crate) needs_update: bool,
-    pub(crate) suggestions: Vec<String>,
+struct EditorialReview {
+    seo_score: u8,
+    needs_update: bool,
+    suggestions: Vec<String>,
 }
 
-pub(crate) fn parse_review(value: Value) -> io::Result<EditorialReview> {
+fn parse_review(value: Value) -> io::Result<EditorialReview> {
     serde_json::from_value(value).map_err(invalid_data)
 }
 
@@ -142,3 +142,7 @@ fn print_text_reviews(reviews: &[PostReview]) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/editorial_review.rs"]
+mod tests;
