@@ -40,7 +40,7 @@ export function Header() {
 		<header className="site-header">
 			{homePath && (
 				<Link to={homePath} className="brand">
-					Bezot Corp
+					BezotCorp
 				</Link>
 			)}
 

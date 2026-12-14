@@ -1,4 +1,4 @@
-use filesystem::{
+use bezotcorp_site_filesystem::{
     Directory, RelativePath, Sha256Digest, WriteOutcome,
 };
 

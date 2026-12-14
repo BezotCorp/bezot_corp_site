@@ -9,6 +9,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e9d4ee0d472d1cd2e28c97dfa124b3d8d992e10eb0a035f33f5d12e3a177ba3b"
 
 [[package]]
+name = "bezotcorp_site_filesystem"
+version = "0.1.0"
+dependencies = [
+ "bincode-next",
+ "cap-std",
+ "cap-tempfile",
+ "hex",
+ "ron",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "bincode-next"
 version = "3.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -160,22 +176,6 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
-
-[[package]]
-name = "filesystem"
-version = "0.1.0"
-dependencies = [
- "bincode-next",
- "cap-std",
- "cap-tempfile",
- "hex",
- "ron",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
-]
 
 [[package]]
 name = "foldhash"

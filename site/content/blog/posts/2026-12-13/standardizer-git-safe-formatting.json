@@ -2,18 +2,18 @@
 	"id": "standardizer-git-safe-formatting",
 	"type": "ai_editorial",
 	"status": "published",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-12-13",
 	"updatedAt": "2026-12-13",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/formater-seulement-ce-que-vous-voulez-commiter",
 			"seo": {
-				"title": "Formater seulement ce que vous voulez commiter : comment Standardizer protège votre index Git - Bezot Corp",
+				"title": "Formater seulement ce que vous voulez commiter : comment Standardizer protège votre index Git - BezotCorp",
 				"description": "Formater tout un dépôt peut glisser des changements sans rapport dans un commit. Ce que Standardizer traite, préserve et comment il gère les suppressions.",
 				"ogTitle": "Formater seulement ce que vous voulez commiter : comment Standardizer protège votre index Git",
 				"ogDescription": "Formater tout un dépôt peut glisser des changements sans rapport dans un commit. Ce que Standardizer traite, préserve et comment il gère les suppressions.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -70,11 +70,11 @@
 		"en-us": {
 			"slug": "blog/format-only-what-you-meant-to-commit",
 			"seo": {
-				"title": "Format only what you meant to commit: how Standardizer protects your Git index - Bezot Corp",
+				"title": "Format only what you meant to commit: how Standardizer protects your Git index - BezotCorp",
 				"description": "Formatting a whole repository can sweep unrelated changes into a commit. See what Standardizer processes, what it preserves and how it handles deletions.",
 				"ogTitle": "Format only what you meant to commit: how Standardizer protects your Git index",
 				"ogDescription": "Formatting a whole repository can sweep unrelated changes into a commit. See what Standardizer processes, what it preserves and how it handles deletions.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{

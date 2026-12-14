@@ -25,11 +25,11 @@ pub struct PostLocaleEditor {
 impl PostLocaleEditor {
     pub(crate) fn french_default() -> Self {
         Self {
-            title: "Nouvel article Bezot Corp".to_string(),
+            title: "Nouvel article BezotCorp".to_string(),
             subtitle: String::new(),
             slug: "blog/nouvel-article".to_string(),
-            description: "Article édité depuis Bezot Project Studio.".to_string(),
-            og_image: "/og/bezot-corp-default.png".to_string(),
+            description: "Article édité depuis BezotCorp Project Studio.".to_string(),
+            og_image: "/og/bezotcorp-default.png".to_string(),
             paragraphs: vec!["Texte de l’article à compléter.".to_string()],
             affiliate_title: String::new(),
             affiliate_text: String::new(),
@@ -41,11 +41,11 @@ impl PostLocaleEditor {
 
     pub(crate) fn english_default() -> Self {
         Self {
-            title: "New Bezot Corp article".to_string(),
+            title: "New BezotCorp article".to_string(),
             subtitle: String::new(),
             slug: "blog/new-article".to_string(),
-            description: "Article edited from Bezot Project Studio.".to_string(),
-            og_image: "/og/bezot-corp-default.png".to_string(),
+            description: "Article edited from BezotCorp Project Studio.".to_string(),
+            og_image: "/og/bezotcorp-default.png".to_string(),
             paragraphs: vec!["Article text to complete.".to_string()],
             affiliate_title: String::new(),
             affiliate_text: String::new(),

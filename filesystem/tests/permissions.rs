@@ -3,7 +3,7 @@
 fn replacement_preserves_existing_permissions() {
     use std::os::unix::fs::PermissionsExt;
 
-    use filesystem::{Directory, RelativePath};
+    use bezotcorp_site_filesystem::{Directory, RelativePath};
 
     let temporary = tempfile::tempdir().unwrap();
     let root = Directory::open(temporary.path()).unwrap();

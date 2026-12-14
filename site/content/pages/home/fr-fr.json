@@ -1,25 +1,25 @@
 {
 	"slug": "",
 	"seo": {
-		"title": "Bezot Corp",
-		"description": "Bezot Corp conçoit des outils logiciels orientés IA locale, automatisation et productivité développeur.",
+		"title": "BezotCorp",
+		"description": "BezotCorp conçoit des outils logiciels orientés IA locale, automatisation et productivité développeur.",
 		"robots": "index, follow",
-		"ogTitle": "Bezot Corp",
+		"ogTitle": "BezotCorp",
 		"ogDescription": "IA locale, automatisation et outils développeur.",
-		"ogImage": "/og/bezot-corp-default.png"
+		"ogImage": "/og/bezotcorp-default.png"
 	},
 	"blocks": [
 		{
 			"type": "hero",
 			"props": {
-				"title": "Bezot Corp",
+				"title": "BezotCorp",
 				"subtitle": "IA locale, automatisation et outils développeur."
 			}
 		},
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "Bezot Corp construit des outils logiciels propres, utiles et orientés productivité."
+				"text": "BezotCorp construit des outils logiciels propres, utiles et orientés productivité."
 			}
 		},
 		{
@@ -44,7 +44,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "Les derniers articles du blog Bezot Corp."
+				"text": "Les derniers articles du blog BezotCorp."
 			}
 		},
 		{

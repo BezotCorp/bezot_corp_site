@@ -1,12 +1,12 @@
 {
 	"slug": "contact",
 	"seo": {
-		"title": "Contact - Bezot Corp",
-		"description": "Contactez Bezot Corp pour une question, une idée ou un projet logiciel.",
+		"title": "Contact - BezotCorp",
+		"description": "Contactez BezotCorp pour une question, une idée ou un projet logiciel.",
 		"robots": "index, follow",
-		"ogTitle": "Contact - Bezot Corp",
-		"ogDescription": "Une question, une idée ou un projet logiciel ? Contactez Bezot Corp.",
-		"ogImage": "/og/bezot-corp-default.png"
+		"ogTitle": "Contact - BezotCorp",
+		"ogDescription": "Une question, une idée ou un projet logiciel ? Contactez BezotCorp.",
+		"ogImage": "/og/bezotcorp-default.png"
 	},
 	"blocks": [
 		{

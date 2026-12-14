@@ -2,18 +2,18 @@
 	"id": "standardizer-pre-commit-hook",
 	"type": "ai_editorial",
 	"status": "published",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-12-13",
 	"updatedAt": "2026-12-13",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/standardizer-dans-un-hook-pre-commit",
 			"seo": {
-				"title": "Lancer Standardizer dans un hook Git pre-commit - Bezot Corp",
+				"title": "Lancer Standardizer dans un hook Git pre-commit - BezotCorp",
 				"description": "Comment installer Standardizer, le brancher dans un hook pre-commit et utiliser check en CI pour formater avec rustfmt et Biome avant l'historique.",
 				"ogTitle": "Lancer Standardizer dans un hook Git pre-commit",
 				"ogDescription": "Comment installer Standardizer, le brancher dans un hook pre-commit et utiliser check en CI pour formater avec rustfmt et Biome avant l'historique.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -76,11 +76,11 @@
 		"en-us": {
 			"slug": "blog/run-standardizer-in-a-pre-commit-hook",
 			"seo": {
-				"title": "Run Standardizer in a Git pre-commit hook - Bezot Corp",
+				"title": "Run Standardizer in a Git pre-commit hook - BezotCorp",
 				"description": "How to install Standardizer, wire it into a pre-commit hook and use check in CI so files are formatted with rustfmt and Biome before they reach your history.",
 				"ogTitle": "Run Standardizer in a Git pre-commit hook",
 				"ogDescription": "How to install Standardizer, wire it into a pre-commit hook and use check in CI so files are formatted with rustfmt and Biome before they reach your history.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{

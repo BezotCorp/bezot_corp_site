@@ -31,7 +31,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Prepare checked final site
-        run: cargo run --locked --release --manifest-path bezot_project_assembler/Cargo.toml -- site production
+        run: cargo run --locked --release --manifest-path bezotcorp_project_assembler/Cargo.toml -- site production
 
       - name: Deploy to OVH
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

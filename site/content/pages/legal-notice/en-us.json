@@ -1,12 +1,12 @@
 {
 	"slug": "legal-notice",
 	"seo": {
-		"title": "Legal Notice - Bezot Corp",
-		"description": "Bezot Corp legal notice: publisher, publication manager, hosting, intellectual property and liability.",
+		"title": "Legal Notice - BezotCorp",
+		"description": "BezotCorp legal notice: publisher, publication manager, hosting, intellectual property and liability.",
 		"robots": "index, follow",
-		"ogTitle": "Legal Notice - Bezot Corp",
+		"ogTitle": "Legal Notice - BezotCorp",
 		"ogDescription": "Publisher, publication manager, hosting, intellectual property and liability.",
-		"ogImage": "/og/bezot-corp-default.png"
+		"ogImage": "/og/bezotcorp-default.png"
 	},
 	"blocks": [
 		{
@@ -25,7 +25,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "Publisher: Bezot Corp."
+				"text": "Publisher: BezotCorp."
 			}
 		},
 		{
@@ -55,7 +55,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "The content published on this website is provided for informational purposes. Bezot Corp seeks to keep information accurate and up to date, without guaranteeing the complete absence of errors, omissions or unavailability."
+				"text": "The content published on this website is provided for informational purposes. BezotCorp seeks to keep information accurate and up to date, without guaranteeing the complete absence of errors, omissions or unavailability."
 			}
 		},
 		{
@@ -67,7 +67,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "The website may contain links to third-party websites. Bezot Corp is not responsible for the content, operation or privacy practices of those external websites."
+				"text": "The website may contain links to third-party websites. BezotCorp is not responsible for the content, operation or privacy practices of those external websites."
 			}
 		}
 	]

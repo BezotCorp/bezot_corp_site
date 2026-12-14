@@ -1,19 +1,19 @@
 {
 	"slug": "projects",
 	"seo": {
-		"title": "Projects - Bezot Corp",
-		"description": "Explore Bezot Corp public projects across local AI and developer tooling.",
+		"title": "Projects - BezotCorp",
+		"description": "Explore BezotCorp public projects across local AI and developer tooling.",
 		"robots": "index, follow",
-		"ogTitle": "Projects - Bezot Corp",
-		"ogDescription": "Public projects by Bezot Corp across local AI and developer tooling.",
-		"ogImage": "/og/bezot-corp-projects.png"
+		"ogTitle": "Projects - BezotCorp",
+		"ogDescription": "Public projects by BezotCorp across local AI and developer tooling.",
+		"ogImage": "/og/bezotcorp-projects.png"
 	},
 	"blocks": [
 		{
 			"type": "hero",
 			"props": {
 				"title": "Projects",
-				"subtitle": "Public projects by Bezot Corp."
+				"subtitle": "Public projects by BezotCorp."
 			}
 		},
 		{

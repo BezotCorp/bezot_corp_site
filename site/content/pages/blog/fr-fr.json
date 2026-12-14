@@ -1,12 +1,12 @@
 {
 	"slug": "blog",
 	"seo": {
-		"title": "Blog - Bezot Corp",
-		"description": "Articles, éditos IA et notes techniques de Bezot Corp.",
+		"title": "Blog - BezotCorp",
+		"description": "Articles, éditos IA et notes techniques de BezotCorp.",
 		"robots": "index, follow",
-		"ogTitle": "Blog - Bezot Corp",
+		"ogTitle": "Blog - BezotCorp",
 		"ogDescription": "Articles, éditos IA et notes techniques autour de l’IA locale et des outils développeur.",
-		"ogImage": "/og/bezot-corp-default.png"
+		"ogImage": "/og/bezotcorp-default.png"
 	},
 	"blocks": [
 		{
@@ -19,7 +19,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "Retrouvez les publications de Bezot Corp autour de l’IA locale, du développement logiciel et de l’automatisation."
+				"text": "Retrouvez les publications de BezotCorp autour de l’IA locale, du développement logiciel et de l’automatisation."
 			}
 		},
 		{

@@ -15,19 +15,19 @@ cd "$root"
 # never blocks a commit, it is cached for six hours, and the file is staged only
 # when a version really changed.
 #
-# The assembler is the one named by BEZOT_PROJECT_ASSEMBLER, else the one in
+# The assembler is the one named by BEZOTCORP_PROJECT_ASSEMBLER, else the one in
 # PATH, else the one built from this repository.
 versions_file="site/content/versions.json"
 stamp="$(git rev-parse --git-path versions-refresh.stamp)"
 max_age_seconds=21600
 
 refresh_versions() {
-  if [ -n "${BEZOT_PROJECT_ASSEMBLER:-}" ] && [ -x "$BEZOT_PROJECT_ASSEMBLER" ]; then
-    "$BEZOT_PROJECT_ASSEMBLER" site versions
-  elif command -v bezot_project_assembler >/dev/null 2>&1; then
-    bezot_project_assembler site versions
+  if [ -n "${BEZOTCORP_PROJECT_ASSEMBLER:-}" ] && [ -x "$BEZOTCORP_PROJECT_ASSEMBLER" ]; then
+    "$BEZOTCORP_PROJECT_ASSEMBLER" site versions
+  elif command -v bezotcorp_project_assembler >/dev/null 2>&1; then
+    bezotcorp_project_assembler site versions
   elif command -v cargo >/dev/null 2>&1; then
-    cargo run --quiet --locked --release --manifest-path bezot_project_assembler/Cargo.toml -- site versions
+    cargo run --quiet --locked --release --manifest-path bezotcorp_project_assembler/Cargo.toml -- site versions
   else
     return 1
   fi

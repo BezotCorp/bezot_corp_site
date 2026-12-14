@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use communication::{Error, ProcessCommand};
+use bezotcorp_site_communication::{Error, ProcessCommand};
 
 const DEADLINE: Duration = Duration::from_secs(15);
 

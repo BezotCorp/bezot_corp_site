@@ -6,7 +6,7 @@
 site/src + site/content + site configuration
                     |
                     v
-       bezot_project_assembler
+       bezotcorp_project_assembler
                     |
                     v
           site/prebuild
@@ -38,7 +38,7 @@ final site is prepared.
 
 ## Rust assembler
 
-`bezot_project_assembler/` owns the boundary between authored inputs and an
+`bezotcorp_project_assembler/` owns the boundary between authored inputs and an
 executable project:
 
 - indexed JSON loading and validation;
@@ -79,10 +79,10 @@ assembly completes.
 | Step | Owner |
 | --- | --- |
 | install, eslint, `tsc -b`, client and SSR Vite builds | pnpm / Vite in the prebuild |
-| render every route with React | Node.js, driven by `bezot_project_assembler` (one process) |
-| HTML documents, metadata, JSON-LD, sitemap, RSS, `robots.txt`, `.htaccess`, 404 | `bezot_project_assembler` (Rust) |
-| source boundaries | `bezot_project_assembler` (before the prebuild is written) |
-| output checks | `bezot_project_assembler` (one parsed snapshot of `dist/`) |
+| render every route with React | Node.js, driven by `bezotcorp_project_assembler` (one process) |
+| HTML documents, metadata, JSON-LD, sitemap, RSS, `robots.txt`, `.htaccess`, 404 | `bezotcorp_project_assembler` (Rust) |
+| source boundaries | `bezotcorp_project_assembler` (before the prebuild is written) |
+| output checks | `bezotcorp_project_assembler` (one parsed snapshot of `dist/`) |
 
 ### Render protocol
 
@@ -117,7 +117,7 @@ file with an HTML parser, and report all violations of all checks together.
 ### Versions
 
 `content/versions.json` is a versioned fallback of the latest versions and
-changelogs of the published tools. `bezot_project_assembler <project> versions`
+changelogs of the published tools. `bezotcorp_project_assembler <project> versions`
 refreshes it natively (crates.io, the VS Code Marketplace, Open VSX, and each
 repository's `CHANGELOG.md`) and writes it only when something changed.
 `production` runs the same refresh first and keeps the committed file when it

@@ -1,10 +1,10 @@
 {
 	"slug": "projects/bezotcorp-ai",
 	"seo": {
-		"title": "BezotCorp AI - Bezot Corp",
+		"title": "BezotCorp AI - BezotCorp",
 		"description": "BezotCorp AI is a local-first AI coding assistant for VS Code with Ollama, Git tools, MCP and permissions. Latest version, installation and changelog.",
 		"robots": "index, follow",
-		"ogTitle": "BezotCorp AI - Bezot Corp",
+		"ogTitle": "BezotCorp AI - BezotCorp",
 		"ogDescription": "BezotCorp AI is a local-first AI coding assistant for VS Code with Ollama, Git tools, MCP and permissions. Latest version, installation and changelog."
 	},
 	"blocks": [

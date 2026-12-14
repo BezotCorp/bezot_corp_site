@@ -1,12 +1,12 @@
 {
 	"slug": "privacy-policy",
 	"seo": {
-		"title": "Privacy Policy - Bezot Corp",
-		"description": "Bezot Corp privacy policy: personal data, cookies, consent, advertising and user rights.",
+		"title": "Privacy Policy - BezotCorp",
+		"description": "BezotCorp privacy policy: personal data, cookies, consent, advertising and user rights.",
 		"robots": "index, follow",
-		"ogTitle": "Privacy Policy - Bezot Corp",
+		"ogTitle": "Privacy Policy - BezotCorp",
 		"ogDescription": "Personal data, cookies, consent, advertising and user rights.",
-		"ogImage": "/og/bezot-corp-default.png"
+		"ogImage": "/og/bezotcorp-default.png"
 	},
 	"blocks": [
 		{
@@ -19,7 +19,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "This policy explains how Bezot Corp handles personal data that may be collected when visiting bezotcorp.com."
+				"text": "This policy explains how BezotCorp handles personal data that may be collected when visiting bezotcorp.com."
 			}
 		},
 		{
@@ -49,7 +49,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "Affiliate links may allow Bezot Corp to earn a commission if the user performs an action or makes a purchase after following a partner link, without any announced additional cost for the user."
+				"text": "Affiliate links may allow BezotCorp to earn a commission if the user performs an action or makes a purchase after following a partner link, without any announced additional cost for the user."
 			}
 		},
 		{
@@ -67,7 +67,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "For any privacy or personal data request, the user may contact Bezot Corp at contact@bezotcorp.com."
+				"text": "For any privacy or personal data request, the user may contact BezotCorp at contact@bezotcorp.com."
 			}
 		}
 	]

@@ -241,7 +241,7 @@
             knowledge: (
                 purpose: "Afficher les métadonnées calculées d’un article.",
                 usage: "Ce bloc est injecté par le runtime et ne doit pas être déclaré dans les contenus JSON.",
-                good_examples: [{"author": "Bezot Corp AI", "publishedAt": "2026-05-17"}],
+                good_examples: [{"author": "BezotCorp AI", "publishedAt": "2026-05-17"}],
                 bad_uses: ["Déclarer manuellement ce bloc dans une page JSON."],
             ),
         ),

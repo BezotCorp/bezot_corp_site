@@ -3,7 +3,7 @@ use std::{
     thread,
 };
 
-use filesystem::{Directory, RelativePath};
+use bezotcorp_site_filesystem::{Directory, RelativePath};
 
 #[test]
 fn concurrent_copies_publish_only_one_complete_file() {

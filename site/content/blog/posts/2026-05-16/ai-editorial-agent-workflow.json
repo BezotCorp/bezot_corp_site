@@ -2,18 +2,18 @@
 	"id": "ai-editorial-agent-workflow",
 	"type": "ai_editorial",
 	"status": "published",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-05-16",
 	"updatedAt": "2026-05-16",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/edito-ia-workflow-agentique",
 			"seo": {
-				"title": "Édito IA : vers un workflow agentique pour coder - Bezot Corp",
+				"title": "Édito IA : vers un workflow agentique pour coder - BezotCorp",
 				"description": "Comment intégrer des agents IA dans un workflow de développement sans perdre la maîtrise.",
 				"ogTitle": "Édito IA : workflow agentique",
 				"ogDescription": "Composer des agents utiles, vérifiables et orientés résultat.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -46,11 +46,11 @@
 		"en-us": {
 			"slug": "blog/ai-editorial-agentic-workflow",
 			"seo": {
-				"title": "AI Editorial: Building an Agentic Coding Workflow - Bezot Corp",
+				"title": "AI Editorial: Building an Agentic Coding Workflow - BezotCorp",
 				"description": "How to integrate AI agents into software workflows while keeping control.",
 				"ogTitle": "AI Editorial: Agentic Workflow",
 				"ogDescription": "Composable, verifiable AI agents focused on delivery.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{

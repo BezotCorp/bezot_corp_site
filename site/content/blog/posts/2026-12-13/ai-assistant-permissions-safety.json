@@ -2,18 +2,18 @@
 	"id": "ai-assistant-permissions-safety",
 	"type": "ai_editorial",
 	"status": "published",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-12-13",
 	"updatedAt": "2026-12-13",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/laisser-une-ia-modifier-votre-projet-en-securite",
 			"seo": {
-				"title": "Laisser une IA modifier votre projet en sécurité : permissions, confirmations et Git - Bezot Corp",
+				"title": "Laisser une IA modifier votre projet en sécurité : permissions, confirmations et Git - BezotCorp",
 				"description": "Comment BezotCorp AI limite ce qu'un assistant peut faire dans VS Code : permissions par outil, confirmations, niveaux d'autonomie et opérations Git dédiées.",
 				"ogTitle": "Laisser une IA modifier votre projet en sécurité : permissions, confirmations et Git",
 				"ogDescription": "Comment BezotCorp AI limite ce qu'un assistant peut faire dans VS Code : permissions par outil, confirmations, niveaux d'autonomie et opérations Git dédiées.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -70,11 +70,11 @@
 		"en-us": {
 			"slug": "blog/let-an-ai-edit-your-project-safely",
 			"seo": {
-				"title": "Let an AI edit your project safely: permissions, confirmations and Git - Bezot Corp",
+				"title": "Let an AI edit your project safely: permissions, confirmations and Git - BezotCorp",
 				"description": "How BezotCorp AI limits what an assistant can do in VS Code: permissions, confirmations, autonomy levels, safe file updates and dedicated Git operations.",
 				"ogTitle": "Let an AI edit your project safely: permissions, confirmations and Git",
 				"ogDescription": "How BezotCorp AI limits what an assistant can do in VS Code: permissions, confirmations, autonomy levels, safe file updates and dedicated Git operations.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{

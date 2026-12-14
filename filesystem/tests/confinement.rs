@@ -1,4 +1,4 @@
-use filesystem::{Directory, RelativePath};
+use bezotcorp_site_filesystem::{Directory, RelativePath};
 
 fn path(value: &str) -> RelativePath {
     RelativePath::new(value).unwrap()

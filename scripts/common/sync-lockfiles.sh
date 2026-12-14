@@ -8,10 +8,10 @@ crates=(
     common
     filesystem
     communication
-    bezot_project_assembler
-    bezot_project_editorial_ai
-    bezot_project_studio_core
-    bezot_project_studio_ui
+    bezotcorp_project_assembler
+    bezotcorp_project_editorial_ai
+    bezotcorp_project_studio_core
+    bezotcorp_project_studio_ui
 )
 
 rust_files=()

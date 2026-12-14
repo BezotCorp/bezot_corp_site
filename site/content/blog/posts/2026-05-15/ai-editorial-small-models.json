@@ -2,18 +2,18 @@
 	"id": "ai-editorial-small-models",
 	"type": "ai_editorial",
 	"status": "published",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-05-15",
 	"updatedAt": "2026-05-15",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/edito-ia-petits-modeles-grands-resultats",
 			"seo": {
-				"title": "Édito IA : petits modèles, grands résultats - Bezot Corp",
+				"title": "Édito IA : petits modèles, grands résultats - BezotCorp",
 				"description": "Pourquoi des modèles plus petits peuvent offrir une meilleure valeur produit.",
 				"ogTitle": "Édito IA : petits modèles",
 				"ogDescription": "Moins de taille, plus de contrôle et de coût maîtrisé.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -46,11 +46,11 @@
 		"en-us": {
 			"slug": "blog/ai-editorial-small-models-big-outcomes",
 			"seo": {
-				"title": "AI Editorial: Small Models, Big Outcomes - Bezot Corp",
+				"title": "AI Editorial: Small Models, Big Outcomes - BezotCorp",
 				"description": "Why smaller models can deliver better product value in real workflows.",
 				"ogTitle": "AI Editorial: Small Models",
 				"ogDescription": "Less model size, more control, lower operating cost.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{

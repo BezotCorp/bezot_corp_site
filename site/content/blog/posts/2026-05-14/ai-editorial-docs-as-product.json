@@ -2,18 +2,18 @@
 	"id": "ai-editorial-docs-as-product",
 	"type": "ai_editorial",
 	"status": "archived",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-05-14",
 	"updatedAt": "2026-05-17",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/edito-ia-documentation-produit",
 			"seo": {
-				"title": "Édito IA : traiter la documentation comme un produit - Bezot Corp",
+				"title": "Édito IA : traiter la documentation comme un produit - BezotCorp",
 				"description": "Une documentation vivante améliore autant l'adoption que le code lui-même.",
 				"ogTitle": "Édito IA : documentation produit",
 				"ogDescription": "Passer d'une doc statique à une doc opérationnelle et actionnable.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -46,11 +46,11 @@
 		"en-us": {
 			"slug": "blog/ai-editorial-documentation-as-product",
 			"seo": {
-				"title": "AI Editorial: Treat Documentation as a Product - Bezot Corp",
+				"title": "AI Editorial: Treat Documentation as a Product - BezotCorp",
 				"description": "Living documentation improves adoption as much as the code itself.",
 				"ogTitle": "AI Editorial: Documentation as Product",
 				"ogDescription": "Move from static docs to operational, actionable guidance.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{

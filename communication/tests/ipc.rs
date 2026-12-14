@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use communication::{Error, JsonSession, ProcessCommand};
+use bezotcorp_site_communication::{Error, JsonSession, ProcessCommand};
 use serde_json::{Value, json};
 
 const DEADLINE: Duration = Duration::from_secs(15);
@@ -41,7 +41,7 @@ async fn rejects_oversized_outgoing_message() {
     let mut session =
         JsonSession::start(&echo_command(), DEADLINE, 8).unwrap();
 
-    let result: communication::Result<Value> =
+    let result: bezotcorp_site_communication::Result<Value> =
         session.request(&json!("oversized message")).await;
 
     assert!(matches!(result, Err(Error::MessageTooLarge(8))));
@@ -73,12 +73,12 @@ async fn invalidates_session_after_timeout() {
     )
     .unwrap();
 
-    let result: communication::Result<Value> =
+    let result: bezotcorp_site_communication::Result<Value> =
         session.request(&json!({"request": 1})).await;
 
     assert!(matches!(result, Err(Error::Timeout)));
 
-    let result: communication::Result<Value> =
+    let result: bezotcorp_site_communication::Result<Value> =
         session.request(&json!({"request": 2})).await;
 
     assert!(matches!(result, Err(Error::SessionClosed)));
@@ -103,7 +103,7 @@ async fn rejects_oversized_incoming_message() {
     let mut session =
         JsonSession::start(&command, DEADLINE, 8).unwrap();
 
-    let result: communication::Result<Value> = session.receive().await;
+    let result: bezotcorp_site_communication::Result<Value> = session.receive().await;
 
     assert!(matches!(result, Err(Error::MessageTooLarge(8))));
 }

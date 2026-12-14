@@ -41,7 +41,7 @@ impl Default for PageEditorState {
 
 impl PageLocaleEditor {
     fn french_default() -> Self {
-        let title = "Nouvelle page Bezot Corp".to_string();
+        let title = "Nouvelle page BezotCorp".to_string();
 
         Self {
             status: "draft".to_string(),
@@ -52,7 +52,7 @@ impl PageLocaleEditor {
             robots: "index, follow".to_string(),
             og_title: title.clone(),
             og_description: String::new(),
-            og_image: "/og/bezot-corp-default.png".to_string(),
+            og_image: "/og/bezotcorp-default.png".to_string(),
             blocks: vec![PageBlock::Hero {
                 title,
                 subtitle: String::new(),
@@ -61,7 +61,7 @@ impl PageLocaleEditor {
     }
 
     fn english_default() -> Self {
-        let title = "New Bezot Corp page".to_string();
+        let title = "New BezotCorp page".to_string();
 
         Self {
             status: "draft".to_string(),
@@ -72,7 +72,7 @@ impl PageLocaleEditor {
             robots: "index, follow".to_string(),
             og_title: title.clone(),
             og_description: String::new(),
-            og_image: "/og/bezot-corp-default.png".to_string(),
+            og_image: "/og/bezotcorp-default.png".to_string(),
             blocks: vec![PageBlock::Hero {
                 title,
                 subtitle: String::new(),

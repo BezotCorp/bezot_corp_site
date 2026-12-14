@@ -1,25 +1,25 @@
 {
 	"slug": "",
 	"seo": {
-		"title": "Bezot Corp",
-		"description": "Bezot Corp builds software focused on local AI, automation, and developer productivity.",
+		"title": "BezotCorp",
+		"description": "BezotCorp builds software focused on local AI, automation, and developer productivity.",
 		"robots": "index, follow",
-		"ogTitle": "Bezot Corp",
+		"ogTitle": "BezotCorp",
 		"ogDescription": "Local AI, automation, and developer tools.",
-		"ogImage": "/og/bezot-corp-default.png"
+		"ogImage": "/og/bezotcorp-default.png"
 	},
 	"blocks": [
 		{
 			"type": "hero",
 			"props": {
-				"title": "Bezot Corp",
+				"title": "BezotCorp",
 				"subtitle": "Local AI, automation, and developer tools."
 			}
 		},
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "Bezot Corp builds clean, useful software tools focused on productivity."
+				"text": "BezotCorp builds clean, useful software tools focused on productivity."
 			}
 		},
 		{
@@ -44,7 +44,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "The latest posts from the Bezot Corp blog."
+				"text": "The latest posts from the BezotCorp blog."
 			}
 		},
 		{

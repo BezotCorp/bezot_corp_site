@@ -1,12 +1,12 @@
 {
 	"slug": "blog",
 	"seo": {
-		"title": "Blog - Bezot Corp",
-		"description": "Articles, AI editorials, and technical notes from Bezot Corp.",
+		"title": "Blog - BezotCorp",
+		"description": "Articles, AI editorials, and technical notes from BezotCorp.",
 		"robots": "index, follow",
-		"ogTitle": "Blog - Bezot Corp",
+		"ogTitle": "Blog - BezotCorp",
 		"ogDescription": "Articles, AI editorials, and technical notes about local AI and developer tooling.",
-		"ogImage": "/og/bezot-corp-default.png"
+		"ogImage": "/og/bezotcorp-default.png"
 	},
 	"blocks": [
 		{
@@ -19,7 +19,7 @@
 		{
 			"type": "paragraph",
 			"props": {
-				"text": "Read Bezot Corp publications about local AI, software development, and automation."
+				"text": "Read BezotCorp publications about local AI, software development, and automation."
 			}
 		},
 		{

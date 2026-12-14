@@ -1,10 +1,10 @@
 {
 	"slug": "projets/standardizer",
 	"seo": {
-		"title": "Standardizer - Bezot Corp",
+		"title": "Standardizer - BezotCorp",
 		"description": "Standardizer vérifie ou corrige le formatage des fichiers d'un dépôt Git avec rustfmt et Biome. Dernière version, installation et liste des versions.",
 		"robots": "index, follow",
-		"ogTitle": "Standardizer - Bezot Corp",
+		"ogTitle": "Standardizer - BezotCorp",
 		"ogDescription": "Standardizer vérifie ou corrige le formatage des fichiers d'un dépôt Git avec rustfmt et Biome. Dernière version, installation et liste des versions."
 	},
 	"blocks": [

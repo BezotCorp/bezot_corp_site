@@ -2,18 +2,18 @@
 	"id": "site-publishes-tool-versions-automatically",
 	"type": "ai_editorial",
 	"status": "published",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-12-13",
 	"updatedAt": "2026-12-13",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/comment-ce-site-garde-les-versions-de-nos-outils-a-jour",
 			"seo": {
-				"title": "Comment ce site garde à jour les versions de nos outils - Bezot Corp",
+				"title": "Comment ce site garde à jour les versions de nos outils - BezotCorp",
 				"description": "Un site statique sans base de données affiche pourtant les dernières versions et les changelogs de nos outils. Voici comment il est construit et déployé.",
 				"ogTitle": "Comment ce site garde à jour les versions de nos outils",
 				"ogDescription": "Un site statique sans base de données affiche pourtant les dernières versions et les changelogs de nos outils. Voici comment il est construit et déployé.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -26,7 +26,7 @@
 				{
 					"type": "paragraph",
 					"props": {
-						"text": "Le site de Bezot Corp est statique : les pages sont prérendues en HTML et envoyées sur un hébergement de base, sans base de données ni code côté serveur. Pourtant, la page de chaque outil affiche sa dernière version et son changelog, et ils se mettent à jour seuls quand nous publions une release."
+						"text": "Le site de BezotCorp est statique : les pages sont prérendues en HTML et envoyées sur un hébergement de base, sans base de données ni code côté serveur. Pourtant, la page de chaque outil affiche sa dernière version et son changelog, et ils se mettent à jour seuls quand nous publions une release."
 					}
 				},
 				{
@@ -70,11 +70,11 @@
 		"en-us": {
 			"slug": "blog/how-this-site-keeps-tool-versions-up-to-date",
 			"seo": {
-				"title": "How this site keeps the versions of our tools up to date - Bezot Corp",
+				"title": "How this site keeps the versions of our tools up to date - BezotCorp",
 				"description": "A static site with no database still shows the latest versions and changelogs of our tools. Here is how it is built, checked and deployed automatically.",
 				"ogTitle": "How this site keeps the versions of our tools up to date",
 				"ogDescription": "A static site with no database still shows the latest versions and changelogs of our tools. Here is how it is built, checked and deployed automatically.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -87,7 +87,7 @@
 				{
 					"type": "paragraph",
 					"props": {
-						"text": "The Bezot Corp website is static: pages are prerendered to HTML and uploaded to a basic hosting plan, with no database and no server-side code. Yet the page of each tool shows its latest version and its changelog, and they update on their own when we publish a release."
+						"text": "The BezotCorp website is static: pages are prerendered to HTML and uploaded to a basic hosting plan, with no database and no server-side code. Yet the page of each tool shows its latest version and its changelog, and they update on their own when we publish a release."
 					}
 				},
 				{

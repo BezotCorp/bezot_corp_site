@@ -2,18 +2,18 @@
 	"id": "local-ai-coding-assistant-vscode-ollama",
 	"type": "ai_editorial",
 	"status": "published",
-	"author": "Bezot Corp AI",
+	"author": "BezotCorp AI",
 	"publishedAt": "2026-12-13",
 	"updatedAt": "2026-12-13",
 	"locales": {
 		"fr-fr": {
 			"slug": "blog/assistant-ia-local-vscode-ollama",
 			"seo": {
-				"title": "Un assistant de code IA local dans VS Code avec Ollama - Bezot Corp",
+				"title": "Un assistant de code IA local dans VS Code avec Ollama - BezotCorp",
 				"description": "Comment configurer BezotCorp AI dans VS Code avec un modèle Ollama local pour que vos prompts et vos données de projet restent sur votre machine.",
 				"ogTitle": "Un assistant de code IA local dans VS Code avec Ollama",
 				"ogDescription": "Comment configurer BezotCorp AI dans VS Code avec un modèle Ollama local pour que vos prompts et vos données de projet restent sur votre machine.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{
@@ -70,11 +70,11 @@
 		"en-us": {
 			"slug": "blog/local-ai-coding-assistant-vscode-ollama",
 			"seo": {
-				"title": "Run a local AI coding assistant in VS Code with Ollama - Bezot Corp",
+				"title": "Run a local AI coding assistant in VS Code with Ollama - BezotCorp",
 				"description": "How to set up BezotCorp AI in VS Code with a local Ollama model so your prompts and project data stay on your machine.",
 				"ogTitle": "Run a local AI coding assistant in VS Code with Ollama",
 				"ogDescription": "How to set up BezotCorp AI in VS Code with a local Ollama model so your prompts and project data stay on your machine.",
-				"ogImage": "/og/bezot-corp-default.png"
+				"ogImage": "/og/bezotcorp-default.png"
 			},
 			"blocks": [
 				{

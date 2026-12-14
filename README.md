@@ -1,6 +1,6 @@
-# Bezot Corp Site
+# BezotCorp Site
 
-Official website for Bezot Corp.
+Official website for BezotCorp.
 
 ## Architecture
 
@@ -8,7 +8,7 @@ The repository separates authored inputs from disposable assembly outputs:
 
 - `site/src/` contains the React application and its stable runtime contracts.
 - `site/content/` contains indexed JSON content.
-- `bezot_project_assembler/` validates and assembles those inputs, finalizes the
+- `bezotcorp_project_assembler/` validates and assembles those inputs, finalizes the
   production files and checks them.
 - `common/` holds the shared data contracts, the block dataset and the content
   validation rules used by the assembler, the studio and the editorial AI.
@@ -23,8 +23,8 @@ See [docs/site-assembly.md](docs/site-assembly.md) for the ownership boundaries.
 
 ## Executables
 
-`bezot_project_assembler`, `bezot_project_studio_core`,
-`bezot_project_studio_ui` and `bezot_project_editorial_ai` are independent
+`bezotcorp_project_assembler`, `bezotcorp_project_studio_core`,
+`bezotcorp_project_studio_ui` and `bezotcorp_project_editorial_ai` are independent
 executables. None of them depends on the repository they were built from: they
 receive the project to work on as an argument (a path relative to the current
 directory) and embed the resources they need (the block dataset is compiled into
@@ -35,18 +35,18 @@ by an environment variable, the executable next to itself, then `PATH`.
 
 | Needs | Environment variable | Executable |
 | --- | --- | --- |
-| assembler (from studio core) | `BEZOT_PROJECT_ASSEMBLER` | `bezot_project_assembler` |
-| studio core (from studio UI, editorial AI) | `BEZOT_PROJECT_STUDIO_CORE` | `bezot_project_studio_core` |
-| editorial AI (from studio UI) | `BEZOT_PROJECT_EDITORIAL_AI` | `bezot_project_editorial_ai` |
+| assembler (from studio core) | `BEZOTCORP_PROJECT_ASSEMBLER` | `bezotcorp_project_assembler` |
+| studio core (from studio UI, editorial AI) | `BEZOTCORP_PROJECT_STUDIO_CORE` | `bezotcorp_project_studio_core` |
+| editorial AI (from studio UI) | `BEZOTCORP_PROJECT_EDITORIAL_AI` | `bezotcorp_project_editorial_ai` |
 
 Build them once, in release mode, and run them from the same directory, or put
 them in `PATH`, or export the variables:
 
 ```sh
-for crate in bezot_project_assembler bezot_project_studio_core; do
+for crate in bezotcorp_project_assembler bezotcorp_project_studio_core; do
   cargo build --release --manifest-path "$crate/Cargo.toml"
 done
-export BEZOT_PROJECT_ASSEMBLER=/path/to/bezot_project_assembler   # the file cargo built
+export BEZOTCORP_PROJECT_ASSEMBLER=/path/to/bezotcorp_project_assembler   # the file cargo built
 ```
 
 Outside the executables themselves, the assembler needs `node` and `pnpm` in
@@ -57,7 +57,7 @@ Outside the executables themselves, the assembler needs `node` and `pnpm` in
 Rust, Node.js, and pnpm are required.
 
 ```sh
-bezot_project_studio_core site dev
+bezotcorp_project_studio_core site dev
 ```
 
 The studio core executable is the public entrypoint. It creates the initial
@@ -69,10 +69,10 @@ Do not edit `site/prebuild/`; it is disposable assembler output.
 ## Production
 
 ```sh
-bezot_project_assembler site production
+bezotcorp_project_assembler site production
 ```
 
-The assembler (also reachable through `bezot_project_studio_core site
+The assembler (also reachable through `bezotcorp_project_studio_core site
 production`) refreshes `site/content/versions.json`, creates a self-contained prebuild, prepares the final
 site, renders every published route with React, finalizes the production files
 (HTML documents, metadata, structured data, sitemap, feeds, `robots.txt`,
@@ -82,7 +82,7 @@ SEO, HTML structure, accessibility, and reference checks.
 The deployable output is `site/prebuild/dist/`. In CI, deployment happens only
 after this command succeeds.
 
-`bezot_project_assembler site versions` refreshes `site/content/versions.json`
+`bezotcorp_project_assembler site versions` refreshes `site/content/versions.json`
 alone (latest versions and changelogs of the published tools). It never fails the
 caller: without network, or when a registry does not answer, the committed
 values are kept, and `VERSIONS_OFFLINE=1` skips the network entirely. The

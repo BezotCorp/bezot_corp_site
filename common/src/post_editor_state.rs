@@ -20,7 +20,7 @@ impl Default for PostEditorState {
             id: new_uuid(),
             date: today_yyyy_mm_dd(),
             status: "draft".to_string(),
-            author: "Bezot Corp".to_string(),
+            author: "BezotCorp".to_string(),
             fr: PostLocaleEditor::french_default(),
             en: PostLocaleEditor::english_default(),
         }

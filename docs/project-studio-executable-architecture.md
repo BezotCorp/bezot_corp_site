@@ -19,9 +19,9 @@ automation, and CI.
 
 ## Executables
 
-### `bezot_project_studio_core`
+### `bezotcorp_project_studio_core`
 
-`bezot_project_studio_core` is the central project operations executable.
+`bezotcorp_project_studio_core` is the central project operations executable.
 
 It owns stable commands for:
 
@@ -39,19 +39,19 @@ Initial commands:
 
 ```sh
 # The executables find each other: see README.md, "Executables".
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site dev
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site production
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content list --format text
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content list --format json
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post get <post-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post quality <post-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post save
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post delete <post-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content page get <page-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content page save
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content page delete <page-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content media list [--format text|json]
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content media upload <local-path>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site dev
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site production
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content list --format text
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content list --format json
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post get <post-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post quality <post-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post save
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post delete <post-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content page get <page-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content page save
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content page delete <page-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content media list [--format text|json]
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content media upload <local-path>
 ```
 
 `content media upload` copies a local image into `site/public/media`, sanitizing
@@ -73,7 +73,7 @@ either would break the site build with no obvious pointer back to this rule.
 The studio UI's delete button requires a second confirming click before it
 sends the command.
 
-`bezot_project_studio_ui` now edits both content kinds: selecting a page in
+`bezotcorp_project_studio_ui` now edits both content kinds: selecting a page in
 the library loads it into a dedicated block editor (add, remove, and reorder
 `hero`/`paragraph`/`mail_link`/`card_grid`/`affiliate_callout`/`post_list`
 blocks per locale) that saves back through `content page save`.
@@ -86,9 +86,9 @@ old path already exists, so a manually curated redirect is never
 overwritten). This makes slug changes safe by default: no separate step is
 required to avoid turning a published URL into a 404.
 
-### `bezot_project_studio_ui`
+### `bezotcorp_project_studio_ui`
 
-`bezot_project_studio_ui` is the Iced studio executable.
+`bezotcorp_project_studio_ui` is the Iced studio executable.
 
 It owns the human interface for editing and reviewing site content. It calls
 project tools as executables and must not write content JSON directly when a
@@ -102,7 +102,7 @@ the UI thread. Each asset's public path has a "Copier le chemin" button
 (`iced::clipboard::write`) so it can be pasted into a post's or page's
 `og_image`/`ogImage` field without retyping it.
 
-The "IA" tab calls `bezot_project_editorial_ai`'s `draft`/`review` commands
+The "IA" tab calls `bezotcorp_project_editorial_ai`'s `draft`/`review` commands
 the same way — as a subprocess, parsing their `--format json` output — never
 by linking editorial logic in-process. Both calls run through `iced::Task`
 (the app's first asynchronous work) so a slow local model does not freeze
@@ -111,12 +111,12 @@ the UI; `StudioState.ai_task` tracks which one is in flight.
 Initial command:
 
 ```sh
-cargo run --manifest-path bezot_project_studio_ui/Cargo.toml -- site
+cargo run --manifest-path bezotcorp_project_studio_ui/Cargo.toml -- site
 ```
 
-### `bezot_project_editorial_ai`
+### `bezotcorp_project_editorial_ai`
 
-`bezot_project_editorial_ai` is the editorial automation executable.
+`bezotcorp_project_editorial_ai` is the editorial automation executable.
 
 It may be called by the studio UI, by cron, or manually. It must use stable
 project executable commands for content writes, validation, preview, and final
@@ -125,10 +125,10 @@ site preparation.
 Initial commands:
 
 ```sh
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site audit
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site draft --model <name> --topic "<topic>"
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site review --model <name>
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site models
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site audit
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site draft --model <name> --topic "<topic>"
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site review --model <name>
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site models
 ```
 
 `draft`, `review`, and `models` all call a local Ollama server
@@ -145,15 +145,15 @@ fetches every published post's full content through `content post get`
 score, an update flag, and concrete suggestions — output only, no writes.
 
 There is no hardcoded default model, and drafting and reviewing are not
-forced to share one: `bezot_project_studio_ui`'s IA tab lets the operator
+forced to share one: `bezotcorp_project_studio_ui`'s IA tab lets the operator
 pick a model per task from the real local catalogue, shows each model's
 size against a VRAM budget the operator enters (flagging "too large, will
 swap" before they waste a run), and flags code-specialized models as a
 weaker fit for prose drafting.
 
-### `bezot_project_assembler`
+### `bezotcorp_project_assembler`
 
-`bezot_project_assembler` remains an executable project tool.
+`bezotcorp_project_assembler` remains an executable project tool.
 
 It owns the technical assembly boundary:
 
@@ -176,9 +176,9 @@ would otherwise be duplicated across executables.
 `common` currently owns:
 
 - `PostEditorState` / `PostLocaleEditor`: the editable post data model, shared
-  by `bezot_project_studio_core` (which validates and persists it) and
-  `bezot_project_studio_ui` (which edits it in memory before sending it back
-  to `bezot_project_studio_core` through the `content post save` command);
+  by `bezotcorp_project_studio_core` (which validates and persists it) and
+  `bezotcorp_project_studio_ui` (which edits it in memory before sending it back
+  to `bezotcorp_project_studio_core` through the `content post save` command);
 - `PostQualityReport`: the editorial scoring logic, so the score shown live in
   the UI and the score returned by `content post quality` are the same
   computation, not two implementations that can drift;
@@ -283,7 +283,7 @@ content:
    fixed port (`4174`, via `--port --strictPort`) so the caller can build the
    preview URL deterministically instead of parsing Vite's log output.
 
-`bezot_project_studio_ui`'s "Aperçu réel" panel (in both the post and page
+`bezotcorp_project_studio_ui`'s "Aperçu réel" panel (in both the post and page
 editor) calls this as a long-lived background process — not through
 `run_studio_core`'s wait-for-exit helper, since the preview server blocks
 until stopped — started in its own process group (`process_group(0)`) so

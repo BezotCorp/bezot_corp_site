@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use communication::{Error, HttpClient};
+use bezotcorp_site_communication::{Error, HttpClient};
 use reqwest::header::HeaderMap;
 use serde_json::{Value, json};
 
