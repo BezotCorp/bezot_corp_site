@@ -43,7 +43,7 @@ fn prepare_final_site(
     let dist_dir = prebuild_root.join("dist");
 
     run_pnpm(&prebuild_root, &["install", "--frozen-lockfile"])?;
-    run_pnpm(&prebuild_root, &["exec", "eslint", "."])?;
+    run_pnpm(&prebuild_root, &["exec", "oxlint", "--deny-warnings", "."])?;
     run_pnpm(&prebuild_root, &["exec", "tsc", "-b"])?;
     run_pnpm(&prebuild_root, &["exec", "vite", "build"])?;
     run_pnpm(

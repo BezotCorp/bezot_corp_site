@@ -20,7 +20,7 @@ impl ProjectConfig {
                 "package.json",
                 "pnpm-lock.yaml",
                 "index.html",
-                "eslint.config.js",
+                ".oxlintrc.json",
                 "tsconfig.json",
                 "tsconfig.app.json",
                 "tsconfig.node.json",
