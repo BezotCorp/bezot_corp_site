@@ -47,7 +47,7 @@ impl ManagedService {
     }
 
     /// Starts an isolated service, sends its initial input and
-    /// closes stdin. Terminal output is discarded.
+    /// closes stdin. Terminal output is inherited.
     ///
     /// The deadline applies to initial input delivery, not to
     /// the lifetime of the service.
@@ -67,8 +67,8 @@ impl ManagedService {
 
         command
             .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit());
 
         let mut command = CommandWrap::from(command);
 

@@ -1,6 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import { useSite } from "../application/use-site";
 
+const copyrightYear = new Date().getFullYear();
+
 export function Footer() {
 	const site = useSite();
 	const location = useLocation();
@@ -13,7 +15,7 @@ export function Footer() {
 	return (
 		<footer className="site-footer">
 			<p>
-				© {new Date().getFullYear()} {site.metadata.name}.{" "}
+				© {copyrightYear} {site.metadata.name}.{" "}
 				{isFrench ? "Tous droits réservés." : "All rights reserved."}
 			</p>
 

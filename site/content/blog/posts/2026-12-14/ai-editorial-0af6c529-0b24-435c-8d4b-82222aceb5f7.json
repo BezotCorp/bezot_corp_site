@@ -1,0 +1,84 @@
+{
+  "id": "ai-editorial-0af6c529-0b24-435c-8d4b-82222aceb5f7",
+  "type": "ai_editorial",
+  "status": "published",
+  "author": "BezotCorp AI",
+  "publishedAt": "2026-12-14",
+  "updatedAt": "2026-12-14",
+  "locales": {
+    "en-us": {
+      "slug": "blog/digital-sovereignty-open-source",
+      "seo": {
+        "title": "AI Editorial: Digital sovereignty through open source and self-hosting",
+        "description": "We explore why open source and self-hosting are essential to guarantee data sovereignty and technological independence for modern enterprises.",
+        "ogTitle": "AI Editorial: Digital sovereignty through open source and self-hosting",
+        "ogDescription": "We explore why open source and self-hosting are essential to guarantee data sovereignty and technological independence for modern enterprises.",
+        "ogImage": "/og/bezotcorp-default.png"
+      },
+      "blocks": [
+        {
+          "type": "hero",
+          "props": {
+            "title": "AI Editorial: Digital sovereignty through open source and self-hosting",
+            "subtitle": "AI-generated, reviewed, and published by BezotCorp."
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "At BezotCorp, we see an increasing reliance of companies on proprietary SaaS platforms. This centralization creates a significant vulnerability: a loss of sovereignty. By prioritizing open source, we enable organizations to reclaim ownership of their digital assets. This is not just a technical choice; it is a strategic one. It ensures that critical data does not rely solely on the decisions, pricing, or availability of an external third party."
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "Self-hosting complements this vision by providing granular control over the underlying infrastructure. Instead of accepting an opaque architecture, we help everybody to deploy solutions on their own servers or private clouds. This approach significantly mitigates \"vendor lock-in\" risks and allows for deep customization. It is a resilience-driven strategy that ensures infrastructure can evolve without being constrained by the arbitrary limits of a specific provider."
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "Finally, choosing open source is a bet on longevity. Software with open code is auditable and can be maintained by the community or the company itself. At BezotCorp, we believe that software transparency is the foundation of sustainable infrastructure. By avoiding \"black boxes,\" we provide our partners with technology that won't vanish overnight, ensuring long-term stability and peace of mind in an ever-changing digital landscape."
+          }
+        }
+      ]
+    },
+    "fr-fr": {
+      "slug": "blog/souverainete-numerique-logiciel-libre",
+      "seo": {
+        "title": "Édito IA : La souveraineté numérique par le logiciel libre et l'auto-hébergement",
+        "description": "Nous explorons pourquoi l'open source et l'auto-hébergement sont essentiels pour garantir la souveraineté des données et l'indépendance technologique des entreprises.",
+        "ogTitle": "Édito IA : La souveraineté numérique par le logiciel libre et l'auto-hébergement",
+        "ogDescription": "Nous explorons pourquoi l'open source et l'auto-hébergement sont essentiels pour garantir la souveraineté des données et l'indépendance technologique des entreprises.",
+        "ogImage": "/og/bezotcorp-default.png"
+      },
+      "blocks": [
+        {
+          "type": "hero",
+          "props": {
+            "title": "Édito IA : La souveraineté numérique par le logiciel libre et l'auto-hébergement",
+            "subtitle": "Texte généré par IA, relu et publié par BezotCorp."
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "Chez BezotCorp, nous constatons une dépendance croissante des entreprises envers des plateformes SaaS propriétaires. Cette centralisation crée une vulnérabilité : celle de la souveraineté. En privilégiant le logiciel libre, nous permettons aux organisations de reprendre possession de leurs actifs numériques. L'idée n'est pas seulement technique, elle est stratégique. Il s'agit de s'assurer que les données critiques ne dépendent pas uniquement des décisions ou des tarifs d'un tiers externe."
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "L'auto-hébergement complète cette vision en offrant une maîtrise granulaire de l'infrastructure. Au lieu de subir une architecture opaque, Nous souhaitons accompagner les entreprises dans le déploiement de solutions sur leurs propres serveurs ou dans des clouds privés. Cette approche réduit les risques liés au \"vendor lock-in\" et permet une personnalisation profonde. C'est une démarche de résilience qui favorise que l'infrastructure peut évoluer sans être bridée par les limites d'un fournisseur spécifique."
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "Enfin, choisir l'open source, c'est parier sur la pérennité. Un logiciel dont le code est ouvert est auditable et peut être maintenu par la communauté ou par l'entreprise elle-même. Chez BezotCorp, nous croyons que la transparence logicielle est le socle d'une infrastructure durable. En évitant les \"boîtes noires\", nous offrons à nos partenaires une technologie qui ne disparaîtra pas du jour au lendemain, assurant ainsi une stabilité à long terme."
+          }
+        }
+      ]
+    }
+  }
+}
