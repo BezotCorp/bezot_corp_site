@@ -54,8 +54,10 @@ operation.
 
 ## Scope and guarantees
 
-The library manages direct child processes. It does not provide
-operating-system-level process-tree containment.
+Ordinary commands manage their direct child processes.
+Managed services additionally own an operating-system process group
+on Unix or a Job Object on Windows, subject to the limitations
+described below.
 
 Output limits bound accumulated response data, not total process or
 transport memory consumption.

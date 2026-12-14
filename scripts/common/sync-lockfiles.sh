@@ -38,14 +38,14 @@ fi
 
 if "$rust_changed"; then
     if ! git diff --quiet -- "${rust_files[@]}"; then
-        printf 'Rust dependency files contain unstaged changes.\\n' >&2
+        printf 'Rust dependency files contain unstaged changes.\n' >&2
         exit 1
     fi
 fi
 
 if "$node_changed"; then
     if ! git diff --quiet -- "${node_files[@]}"; then
-        printf 'Node dependency files contain unstaged changes.\\n' >&2
+        printf 'Node dependency files contain unstaged changes.\n' >&2
         exit 1
     fi
 fi
@@ -64,10 +64,13 @@ if "$rust_changed"; then
 fi
 
 if "$node_changed"; then
-    pnpm --dir site install \
-        --lockfile-only \
-        --ignore-scripts \
-        --no-frozen-lockfile
+    (
+        cd site
+        pnpm install \
+            --lockfile-only \
+            --ignore-scripts \
+            --no-frozen-lockfile
+    )
 
     lockfiles+=(site/pnpm-lock.yaml)
 fi

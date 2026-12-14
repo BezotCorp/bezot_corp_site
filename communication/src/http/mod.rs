@@ -1,5 +1,5 @@
-mod client;
-mod response;
+mod http_client;
+mod http_response;
 
-pub use client::HttpClient;
-pub use response::HttpResponse;
+pub use http_client::HttpClient;
+pub use http_response::HttpResponse;

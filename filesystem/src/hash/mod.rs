@@ -1,3 +1,3 @@
-mod sha256;
+mod sha256_digest;
 
-pub use sha256::Sha256Digest;
+pub use sha256_digest::Sha256Digest;

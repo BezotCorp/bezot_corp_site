@@ -1,4 +1,4 @@
 mod framing;
-mod session;
+mod json_session;
 
-pub use session::JsonSession;
+pub use json_session::JsonSession;
