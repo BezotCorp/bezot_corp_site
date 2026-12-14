@@ -7,6 +7,10 @@ on:
   # (versions are fetched at build time, no commit needed), or by hand.
   workflow_dispatch:
 
+concurrency:
+  group: website-production-deployment
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -30,7 +34,102 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Prepare private publication storage
+        env:
+          OVH_FTP_SERVER: ${{ secrets.OVH_FTP_SERVER }}
+          OVH_FTP_USERNAME: ${{ secrets.OVH_FTP_USERNAME }}
+          OVH_FTP_PASSWORD: ${{ secrets.OVH_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          state_dir="$RUNNER_TEMP/publication-state"
+          mkdir -p "$state_dir"
+
+          remote="ftp://${OVH_FTP_SERVER}:21"
+          probe="probe-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          ftp() {
+            curl --fail --silent --show-error \
+              --connect-timeout 30 \
+              --max-time 120 \
+              --user "$OVH_FTP_USERNAME:$OVH_FTP_PASSWORD" \
+              "$@"
+          }
+
+          cleanup() {
+            ftp \
+              --quote "*DELE deployment-state/$probe.source" \
+              --quote "*DELE deployment-state/$probe.target" \
+              --list-only "$remote/" >/dev/null || true
+          }
+
+          trap cleanup EXIT
+
+          printf 'publication-storage-source\\n' > "$state_dir/probe.source"
+          printf 'publication-storage-target\\n' > "$state_dir/probe.target"
+
+          ftp --ftp-create-dirs \
+            --upload-file "$state_dir/probe.source" \
+            "$remote/deployment-state/$probe.source"
+
+          ftp --upload-file "$state_dir/probe.target" \
+            "$remote/deployment-state/$probe.target"
+
+          ftp \
+            --quote "RNFR deployment-state/$probe.source" \
+            --quote "RNTO deployment-state/$probe.target" \
+            --list-only "$remote/" >/dev/null
+
+          ftp \
+            --output "$state_dir/probe.received" \
+            "$remote/deployment-state/$probe.target"
+
+          cmp "$state_dir/probe.source" "$state_dir/probe.received"
+
+          ftp --list-only "$remote/deployment-state/" \
+            > "$state_dir/remote-files.txt"
+
+          if grep -Fxq 'sitemap.json' "$state_dir/remote-files.txt"; then
+            ftp \
+              --output "$state_dir/previous.json" \
+              "$remote/deployment-state/sitemap.json"
+
+            echo "Previous publication state retrieved."
+          else
+            echo "Initializing publication state."
+
+            node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const metadata = JSON.parse(
+              readFileSync('site/content/website-metadata.json', 'utf8')
+          );
+
+          if (typeof metadata.baseUrl !== 'string' || !metadata.baseUrl) {
+              throw new Error('Missing canonical website URL');
+          }
+
+          const state = {
+              schema_version: 1,
+              site: metadata.baseUrl,
+              routes: {}
+          };
+
+          writeFileSync(
+              join(process.env.RUNNER_TEMP, 'publication-state', 'previous.json'),
+              JSON.stringify(state, null, 2) + '\\n',
+              { flag: 'wx' }
+          );
+          JS
+          fi
+
+          echo "Private publication storage is ready."
+
       - name: Prepare checked final site
+        env:
+          BEZOTCORP_PUBLICATION_PREVIOUS: ${{ runner.temp }}/publication-state/previous.json
+          BEZOTCORP_PUBLICATION_CANDIDATE: ${{ runner.temp }}/publication-state/candidate.json
         run: cargo run --locked --release --manifest-path bezotcorp_project_assembler/Cargo.toml -- site production
 
       - name: Deploy to OVH
@@ -43,6 +142,49 @@ jobs:
           port: 21
           local-dir: ./site/prebuild/dist/
           server-dir: ./www/
+
+      - name: Persist successful publication state
+        env:
+          OVH_FTP_SERVER: ${{ secrets.OVH_FTP_SERVER }}
+          OVH_FTP_USERNAME: ${{ secrets.OVH_FTP_USERNAME }}
+          OVH_FTP_PASSWORD: ${{ secrets.OVH_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          state_dir="$RUNNER_TEMP/publication-state"
+          remote="ftp://${OVH_FTP_SERVER}:21"
+          pending="sitemap-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.pending"
+
+          ftp() {
+            curl --fail --silent --show-error \
+              --connect-timeout 30 \
+              --max-time 120 \
+              --user "$OVH_FTP_USERNAME:$OVH_FTP_PASSWORD" \
+              "$@"
+          }
+
+          ftp \
+            --upload-file "$state_dir/candidate.json" \
+            "$remote/deployment-state/$pending"
+
+          ftp \
+            --output "$state_dir/pending.received" \
+            "$remote/deployment-state/$pending"
+
+          cmp "$state_dir/candidate.json" "$state_dir/pending.received"
+
+          ftp \
+            --quote "RNFR deployment-state/$pending" \
+            --quote "RNTO deployment-state/sitemap.json" \
+            --list-only "$remote/" >/dev/null
+
+          ftp \
+            --output "$state_dir/published.received" \
+            "$remote/deployment-state/sitemap.json"
+
+          cmp "$state_dir/candidate.json" "$state_dir/published.received"
+
+          echo "Publication state successfully persisted."
 
       - name: Fingerprint deployed versions
         id: fingerprint

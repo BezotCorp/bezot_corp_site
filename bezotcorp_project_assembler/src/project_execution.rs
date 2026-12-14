@@ -5,6 +5,7 @@ use bezotcorp_site_common::CommandMode;
 use bezotcorp_site_filesystem::{Directory, RelativePath};
 
 use crate::assembly::AssemblyReport;
+use crate::publication_files::PublicationFiles;
 use crate::check_input::CheckInput;
 use crate::confined_directory::reject_symbolic_links;
 use crate::external_command::{run_pnpm, serve_pnpm};
@@ -24,13 +25,19 @@ pub(crate) fn execute(
 ) -> io::Result<()> {
     match mode {
         CommandMode::Dev => run_dev(report, port),
-        CommandMode::Production => prepare_final_site(report),
+        CommandMode::Production => {
+            let publication = PublicationFiles::from_environment()?;
+            prepare_final_site(report, publication.as_ref())
+        }
     }
 }
 
 /// Builds the site from the prebuild, renders it, finalizes the production
 /// files and checks them. Everything reads the prebuild only.
-fn prepare_final_site(report: &AssemblyReport) -> io::Result<()> {
+fn prepare_final_site(
+    report: &AssemblyReport,
+    publication_files: Option<&PublicationFiles>,
+) -> io::Result<()> {
     let project_root = report.project_root();
     let prebuild_root = project_root.join("prebuild");
     let dist_dir = prebuild_root.join("dist");
@@ -61,7 +68,12 @@ fn prepare_final_site(report: &AssemblyReport) -> io::Result<()> {
     let manifest = rendered?;
     cleanup?;
 
-    let routes = SiteFinalizer::finalize(&dist_dir, &manifest, report.content())?;
+    let (routes, publication) = SiteFinalizer::finalize(
+        &dist_dir,
+        &manifest,
+        report.content(),
+        publication_files,
+    )?;
     println!("Prerender complete ({routes} routes)");
 
     let invariants = OutputInvariants::read(project_root)?;
@@ -71,11 +83,19 @@ fn prepare_final_site(report: &AssemblyReport) -> io::Result<()> {
         dist: &dist,
         invariants: &invariants,
         content: report.content(),
-    })
+    })?;
+
+    if let (Some(files), Some(state)) =
+        (publication_files, publication.as_ref())
+    {
+        files.write(state)?;
+    }
+
+    Ok(())
 }
 
 fn run_dev(report: &AssemblyReport, port: Option<u16>) -> io::Result<()> {
-    prepare_final_site(report)?;
+    prepare_final_site(report, None)?;
 
     let prebuild_root = report.project_root().join("prebuild");
     let port_argument = port.map(|port| port.to_string());

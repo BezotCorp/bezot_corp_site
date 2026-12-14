@@ -38,19 +38,13 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-impl From<Error> for std::io::Error {
+impl From<Error> for io::Error {
     fn from(error: Error) -> Self {
         match error {
             Error::Io(error) => error,
-            error @ Error::Timeout => {
-                Self::new(std::io::ErrorKind::TimedOut, error)
-            }
-            error @ Error::InvalidConfiguration(_) => {
-                Self::new(std::io::ErrorKind::InvalidInput, error)
-            }
-            error @ Error::ExecutableNotFound(_) => {
-                Self::new(std::io::ErrorKind::NotFound, error)
-            }
+            error @ Error::Timeout => Self::new(io::ErrorKind::TimedOut, error),
+            error @ Error::InvalidConfiguration(_) => Self::new(io::ErrorKind::InvalidInput, error),
+            error @ Error::ExecutableNotFound(_) => Self::new(io::ErrorKind::NotFound, error),
             error => Self::other(error),
         }
     }

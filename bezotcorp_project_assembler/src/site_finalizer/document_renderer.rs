@@ -59,6 +59,29 @@ impl<'a> DocumentRenderer<'a> {
             .replacen("</head>", &head, 1)
     }
 
+    /// Content used to detect publication changes independently
+    /// of generated JavaScript and CSS bundle names.
+    pub(crate) fn publication_content(
+        &self,
+        route: &RenderedRoute,
+    ) -> Vec<u8> {
+        let mut content = Vec::new();
+
+        for part in [
+            route.seo.lang.as_str(),
+            route.seo.title.as_str(),
+            route.app_html.as_str(),
+            self.head_tags(route).as_str(),
+        ] {
+            content.extend_from_slice(
+                &(part.len() as u64).to_be_bytes(),
+            );
+            content.extend_from_slice(part.as_bytes());
+        }
+
+        content
+    }
+
     fn head_tags(&self, route: &RenderedRoute) -> String {
         let urls = self.context.urls();
         let seo = &route.seo;

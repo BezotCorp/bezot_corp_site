@@ -1,8 +1,7 @@
-use serde_json::Value;
-
 use crate::{
     rendered_route::RenderedRoute,
-    site_context::{SiteContext, text},
+    publication_state::PublicationState,
+    site_context::SiteContext,
     site_urls::href_lang,
     text_escaping::escape_xml,
 };
@@ -16,10 +15,14 @@ impl<'a> SitemapBuilder<'a> {
         Self { context }
     }
 
-    pub(crate) fn build(&self, routes: &[RenderedRoute]) -> String {
+    pub(crate) fn build(
+        &self,
+        routes: &[RenderedRoute],
+        publication: Option<&PublicationState>,
+    ) -> String {
         let entries = routes
             .iter()
-            .map(|route| self.url_entry(route))
+            .map(|route| self.url_entry(route, publication))
             .collect::<Vec<_>>()
             .join("\n");
 
@@ -31,7 +34,11 @@ impl<'a> SitemapBuilder<'a> {
         )
     }
 
-    fn url_entry(&self, route: &RenderedRoute) -> String {
+    fn url_entry(
+        &self,
+        route: &RenderedRoute,
+        publication: Option<&PublicationState>,
+    ) -> String {
         let urls = self.context.urls();
         let mut links: Vec<String> = route
             .seo
@@ -50,9 +57,10 @@ impl<'a> SitemapBuilder<'a> {
             escape_xml(&urls.route("/"))
         ));
 
-        let last_modified = self
-            .last_modified(route)
-            .map(|date| format!("\n    <lastmod>{}</lastmod>", escape_xml(&date)))
+        let url = urls.route(&route.path);
+        let last_modified = publication
+            .and_then(|state| state.last_modified(&url))
+            .map(|date| format!("\n    <lastmod>{}</lastmod>", escape_xml(date)))
             .unwrap_or_default();
 
         format!(
@@ -62,15 +70,4 @@ impl<'a> SitemapBuilder<'a> {
         )
     }
 
-    fn last_modified(&self, route: &RenderedRoute) -> Option<String> {
-        let entry: &Value = self.context.entry(route.entry_id.as_deref()?)?;
-        let from_locale = text(&entry["locales"][route.locale.as_str()], "updatedAt");
-        let date = if from_locale.is_empty() {
-            text(entry, "updatedAt")
-        } else {
-            from_locale
-        };
-
-        Some(date.to_string()).filter(|date| !date.is_empty())
-    }
 }

@@ -13,6 +13,11 @@ use std::{
 
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::RelativePath;
+
+use crate::{
+    publication_files::PublicationFiles,
+    publication_state::PublicationState,
+};
 use time::OffsetDateTime;
 
 use crate::{
@@ -37,14 +42,40 @@ impl SiteFinalizer {
         dist_dir: &Path,
         manifest: &RenderManifest,
         content: &ContentModel,
-    ) -> io::Result<usize> {
+        publication_files: Option<&PublicationFiles>,
+    ) -> io::Result<(usize, Option<PublicationState>)> {
         let context = SiteContext::new(content)?;
         let dist = open_directory_rejecting_links(dist_dir, "production output")?;
         let template = File::read_string(&dist, &RelativePath::new("index.html")?)?;
         let renderer = DocumentRenderer::new(&context, template)?;
         let mut files = FinalizedFiles::new();
+        let today = OffsetDateTime::now_utc().date();
+        let site = context.urls().base_text();
+
+        let previous = publication_files
+            .map(PublicationFiles::read)
+            .transpose()?;
+
+        if let Some(previous) = &previous {
+            previous.validate(site, today)?;
+        }
+
+        let mut publication = previous
+            .as_ref()
+            .map(|_| PublicationState::new(site));
 
         for route in &manifest.routes {
+            if let (Some(previous), Some(publication)) =
+                (&previous, &mut publication)
+            {
+                publication.register(
+                    previous,
+                    context.urls().route(&route.path),
+                    &renderer.publication_content(route),
+                    today,
+                )?;
+            }
+
             files.add(route_document_path(route)?, renderer.render(route))?;
         }
 
@@ -54,7 +85,8 @@ impl SiteFinalizer {
         )?;
         files.add(
             PathBuf::from("sitemap.xml"),
-            SitemapBuilder::new(&context).build(&manifest.routes),
+            SitemapBuilder::new(&context)
+                .build(&manifest.routes, publication.as_ref()),
         )?;
 
         let feed =
@@ -75,7 +107,7 @@ impl SiteFinalizer {
 
         files.write_into(&dist)?;
 
-        Ok(manifest.routes.len())
+        Ok((manifest.routes.len(), publication))
     }
 }
 
