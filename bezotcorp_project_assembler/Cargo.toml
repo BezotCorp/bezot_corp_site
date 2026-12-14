@@ -4,20 +4,19 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bincode-next = { version = "3", features = ["serde"] }
-ron = "0.12"
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
 bezotcorp_site_common = { path = "../common" }
-scraper = "0.29"
-regex = "1"
-time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
-url = "2"
-ureq = { version = "2", features = ["json"] }
-tempfile = "3"
-oxc_allocator = "0.162"
-oxc_ast = "0.162"
-oxc_ast_visit = "0.162"
-oxc_parser = "0.162"
-oxc_span = "0.162"
-oxc_str = "0.162"
+bezotcorp_site_communication = { path = "../communication" }
+bezotcorp_site_filesystem = { path = "../filesystem" }
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
+oxc_allocator = "0.163.0"
+oxc_ast = "0.163.0"
+oxc_ast_visit = "0.163.0"
+oxc_parser = "0.163.0"
+oxc_span = "0.163.0"
+oxc_str = "0.163.0"
+regex = "1.13.2"
+scraper = "0.29.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+time = { version = "0.3.55", features = ["formatting", "parsing", "macros"] }
+url = "2.5.9"

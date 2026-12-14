@@ -1,11 +1,11 @@
 use std::fs;
 
-use bezotcorp_site_common::{PostEditorState, read_json};
+use bezotcorp_site_common::PostEditorState;
 use serde_json::Value;
 
 use crate::post_deleter::delete_post;
 use crate::post_writer::save_post;
-use crate::tests::support::temporary_project_root;
+use crate::tests::support::{read_json, temporary_project_root};
 
 #[test]
 fn deletes_a_draft_post_without_recording_a_gone_route() {

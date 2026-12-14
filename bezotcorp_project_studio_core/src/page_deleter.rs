@@ -1,33 +1,33 @@
-use std::fs;
 use std::io;
 use std::path::Path;
 
-use bezotcorp_site_common::{invalid_data, invalid_input, read_json};
+use bezotcorp_site_common::{invalid_data, invalid_input};
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 use crate::gone_route_writer::record_gone_route;
 use crate::page_reader::load_page_editor;
 
 pub(crate) fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> {
-    let content_dir = project_root.join("content");
-    reject_structural_page(&content_dir, page_id)?;
+    let project = Directory::open(project_root)?;
+    reject_structural_page(&project, page_id)?;
 
     let editor = load_page_editor(project_root, page_id)?;
-    let page_dir = content_dir.join("pages").join(page_id);
+    let page_dir = RelativePath::new(format!("content/pages/{page_id}"))?;
 
-    fs::remove_dir_all(&page_dir)?;
-    remove_from_pages_index(&content_dir.join("pages/index.json"), page_id)?;
+    project.remove_directory_tree(&page_dir)?;
+    remove_from_pages_index(&project, &RelativePath::new("content/pages/index.json")?, page_id)?;
 
     if editor.fr.status == "published" {
         record_gone_route(
-            &content_dir,
+            project_root,
             bezotcorp_site_common::FRENCH_LOCALE,
             &editor.fr.slug,
         )?;
     }
     if editor.en.status == "published" {
         record_gone_route(
-            &content_dir,
+            project_root,
             bezotcorp_site_common::ENGLISH_LOCALE,
             &editor.en.slug,
         )?;
@@ -39,8 +39,8 @@ pub(crate) fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> 
 /// The home page and the blog's entry page are referenced by id from
 /// content/index.json (homePageId, entryPageId); deleting either would
 /// break the site build with no obvious error pointing back here.
-fn reject_structural_page(content_dir: &Path, page_id: &str) -> io::Result<()> {
-    let index = read_json(&content_dir.join("index.json"))?;
+fn reject_structural_page(project: &Directory, page_id: &str) -> io::Result<()> {
+    let index: Value = Json::read(&project, &RelativePath::new("content/index.json")?)?;
 
     let home_page_id = index
         .pointer("/sections/pages/homePageId")
@@ -58,8 +58,12 @@ fn reject_structural_page(content_dir: &Path, page_id: &str) -> io::Result<()> {
     Ok(())
 }
 
-fn remove_from_pages_index(index_path: &Path, page_id: &str) -> io::Result<()> {
-    let mut index = read_json(index_path)?;
+fn remove_from_pages_index(
+    project: &Directory,
+    index_path: &RelativePath,
+    page_id: &str,
+) -> io::Result<()> {
+    let mut index: Value = Json::read(&project, index_path)?;
     let page_ids = index
         .get_mut("pageIds")
         .and_then(Value::as_array_mut)
@@ -67,9 +71,7 @@ fn remove_from_pages_index(index_path: &Path, page_id: &str) -> io::Result<()> {
 
     page_ids.retain(|id| id.as_str() != Some(page_id));
 
-    let source = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&index).map_err(invalid_data)?
-    );
-    fs::write(index_path, source)
+    Json::write(&project, index_path, &index)?;
+
+    Ok(())
 }

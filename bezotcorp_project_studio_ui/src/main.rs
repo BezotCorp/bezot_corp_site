@@ -52,7 +52,7 @@ use page_writer::save_page_with_core;
 use post_writer::save_post_with_core;
 use preview_client::PreviewSession;
 use project_paths::resolve_project_root;
-use studio_core_runner::{run_studio_core, studio_core_failure};
+use studio_core_runner::{run_studio_core_to_prepare_site, studio_core_failure};
 use studio_state::StudioState;
 use studio_view::view;
 
@@ -218,7 +218,7 @@ fn update(state: &mut StudioState, message: Message) -> Task<Message> {
         }
         Message::StartPreview => {
             if let Some(session) = state.preview.take() {
-                preview_client::stop_preview(session.pid);
+                let _ = preview_client::stop_preview(&session);
             }
             state.preview_starting = true;
             state.error = None;
@@ -371,9 +371,10 @@ fn clear_affiliate_fields(editor: &mut PostLocaleEditor) {
 }
 
 fn prepare_site(project_root: &std::path::Path) -> io::Result<()> {
-    let output = run_studio_core(&[project_root.as_os_str().to_owned(), "production".into()])?;
+    let output =
+        run_studio_core_to_prepare_site(&[project_root.as_os_str().to_owned(), "production".into()])?;
 
-    if output.status.success() {
+    if output.is_success() {
         Ok(())
     } else {
         Err(studio_core_failure(&output))

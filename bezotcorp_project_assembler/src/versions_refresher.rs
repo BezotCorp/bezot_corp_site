@@ -1,4 +1,7 @@
-use std::{env, io, path::Path, thread};
+use std::{env, io, path::Path};
+
+use bezotcorp_site_communication::block_on;
+use futures_util::future::{join, join_all};
 
 use crate::{
     published_tool::PublishedTool,
@@ -25,9 +28,10 @@ impl VersionsRefresher {
         }
 
         let mut file = VersionsFile::read_or_default(versions_file);
-        let client = RegistryClient::new();
+        let client = RegistryClient::new()?;
+        let fetched = block_on(async { Ok(Self::fetch_tools(&client, &file).await) })?;
 
-        for (id, tool) in Self::fetch_tools(&client, &file) {
+        for (id, tool) in fetched {
             file.tools.insert(id, tool);
         }
 
@@ -46,50 +50,32 @@ impl VersionsRefresher {
         }
     }
 
-    /// Every tool is queried in parallel, and so are its version and its
+    /// Every tool is queried concurrently, and so are its version and its
     /// changelog.
-    fn fetch_tools(client: &RegistryClient, current: &VersionsFile) -> Vec<(String, ToolVersions)> {
+    async fn fetch_tools(client: &RegistryClient, current: &VersionsFile) -> Vec<(String, ToolVersions)> {
         let tools = PublishedTool::all();
 
-        thread::scope(|scope| {
-            let handles = tools
+        let fetched = join_all(
+            tools
                 .iter()
-                .map(|tool| {
-                    let previous = current.tools.get(tool.id);
-                    scope.spawn(move || {
-                        (
-                            tool.id.to_string(),
-                            Self::fetch_tool(client, tool, previous),
-                        )
-                    })
-                })
-                .collect::<Vec<_>>();
+                .map(|tool| Self::fetch_tool(client, tool, current.tools.get(tool.id))),
+        )
+        .await;
 
-            handles
-                .into_iter()
-                .zip(&tools)
-                .map(|(handle, tool)| {
-                    handle.join().unwrap_or_else(|_| {
-                        eprintln!("versions: {} skipped (refresh panicked)", tool.id);
-                        let previous = current.tools.get(tool.id).cloned().unwrap_or_default();
-                        (tool.id.to_string(), previous)
-                    })
-                })
-                .collect()
-        })
+        tools
+            .iter()
+            .map(|tool| tool.id.to_string())
+            .zip(fetched)
+            .collect()
     }
 
-    fn fetch_tool(
+    async fn fetch_tool(
         client: &RegistryClient,
         tool: &PublishedTool,
         previous: Option<&ToolVersions>,
     ) -> ToolVersions {
-        let (version, changelog) = thread::scope(|scope| {
-            let version = scope.spawn(|| client.latest_version(tool));
-            let changelog = client.changelog(tool);
-
-            (version.join().ok().flatten(), changelog)
-        });
+        let (version, changelog) =
+            join(client.latest_version(tool), client.changelog(tool)).await;
 
         ToolVersions {
             repository: tool.repository.to_string(),

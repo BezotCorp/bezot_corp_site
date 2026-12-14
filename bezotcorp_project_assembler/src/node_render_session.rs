@@ -1,17 +1,10 @@
-use std::{
-    env,
-    io::{self, BufRead, BufReader, Write},
-    path::Path,
-    process::{Child, ChildStdin, Command, Stdio},
-    sync::mpsc::{self, Receiver, RecvTimeoutError},
-    thread,
-    time::{Duration, Instant},
-};
+use std::{env, io, path::Path, time::Duration};
 
 use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_communication::{Error, JsonSession, ProcessCommand, block_on};
 use serde_json::{Value, json};
 
-use crate::rendered_route::RenderedRoute;
+use crate::{external_command::node_executable, rendered_route::RenderedRoute};
 
 /// What Node.js executes: loading the compiled server bundle and answering one
 /// JSON request per line with the site runtime's own functions. It owns no
@@ -19,6 +12,8 @@ use crate::rendered_route::RenderedRoute;
 /// is written are all decided by the assembler. The bundle's `console` output
 /// goes to stderr so stdout carries only the protocol.
 const DEFAULT_TIMEOUT_SECONDS: u64 = 120;
+/// A rendered route is one HTML document and its metadata.
+const MAXIMUM_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
 const TIMEOUT_VARIABLE: &str = "BEZOTCORP_RENDER_TIMEOUT_SECONDS";
 
 const RENDER_DRIVER: &str = r#"
@@ -64,61 +59,32 @@ for await (const line of createInterface({ input: process.stdin })) {
 /// The process is always reaped: on success by `finish`, otherwise when the
 /// session is dropped.
 pub(crate) struct NodeRenderSession {
-    child: Child,
-    stdin: Option<ChildStdin>,
-    replies: Receiver<io::Result<String>>,
-    timeout: Duration,
+    session: JsonSession,
 }
 
 impl NodeRenderSession {
     pub(crate) fn start(working_directory: &Path, server_entry: &Path) -> io::Result<Self> {
         let timeout = render_timeout()?;
-
-        let mut child = Command::new("node")
+        let command = ProcessCommand::new(node_executable()?)
             .args(["--input-type=module", "--eval", RENDER_DRIVER, "--"])
             .arg(server_entry_url(server_entry)?)
-            .current_dir(working_directory)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .map_err(|error| {
-                io::Error::new(error.kind(), format!("could not start node: {error}"))
-            })?;
+            .current_dir(working_directory);
 
-        let stdin = child.stdin.take();
-        let stdout = child.stdout.take().map(BufReader::new);
-        let (Some(stdin), Some(stdout)) = (stdin, stdout) else {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(io::Error::other("could not open the node pipes"));
-        };
+        let (session, ready) = block_on(async {
+            let mut session = JsonSession::start(&command, timeout, MAXIMUM_MESSAGE_BYTES)?;
+            let ready: Value = session.receive().await?;
 
-        let (sender, replies) = mpsc::sync_channel(1);
+            Ok((session, ready))
+        })
+        .map_err(render_error)?;
 
-        thread::spawn(move || {
-            for line in stdout.lines() {
-                let failed = line.is_err();
+        check_reply(&ready)?;
 
-                if sender.send(line).is_err() || failed {
-                    break;
-                }
-            }
-        });
-
-        let mut session = Self {
-            child,
-            stdin: Some(stdin),
-            replies,
-            timeout,
-        };
-        let reply = session.read_reply()?;
-
-        if reply.get("ready").and_then(Value::as_bool) != Some(true) {
+        if ready.get("ready").and_then(Value::as_bool) != Some(true) {
             return Err(invalid_data("node did not confirm renderer initialization"));
         }
 
-        Ok(session)
+        Ok(Self { session })
     }
 
     pub(crate) fn prerender_paths(&mut self) -> io::Result<Vec<String>> {
@@ -139,72 +105,41 @@ impl NodeRenderSession {
     }
 
     /// Ends the conversation and checks that Node.js exits cleanly.
-    pub(crate) fn finish(mut self) -> io::Result<()> {
-        self.stdin = None;
-        let started = Instant::now();
-
-        let status = loop {
-            if let Some(status) = self.child.try_wait()? {
-                break status;
-            }
-
-            if started.elapsed() >= self.timeout {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "node did not exit within the render timeout",
-                ));
-            }
-
-            thread::sleep(Duration::from_millis(20));
-        };
-
-        if status.success() {
-            Ok(())
-        } else {
-            Err(io::Error::other(format!("node exited with {status}")))
-        }
+    pub(crate) fn finish(self) -> io::Result<()> {
+        block_on(self.session.finish()).map_err(render_error)
     }
 
     fn request(&mut self, request: &Value) -> io::Result<Value> {
-        let stdin = self
-            .stdin
-            .as_mut()
-            .ok_or_else(|| io::Error::other("the render session is closed"))?;
+        let reply: Value = block_on(self.session.request(request)).map_err(render_error)?;
 
-        writeln!(stdin, "{request}")?;
-        stdin.flush()?;
+        check_reply(&reply)?;
 
-        self.read_reply()
-    }
-
-    fn read_reply(&mut self) -> io::Result<Value> {
-        let line = match self.replies.recv_timeout(self.timeout) {
-            Ok(line) => line?,
-            Err(RecvTimeoutError::Timeout) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "node did not answer within the render timeout",
-                ));
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                return Err(io::Error::other("node stopped answering"));
-            }
-        };
-
-        let reply: Value = serde_json::from_str(&line)
-            .map_err(|error| invalid_data(format!("node returned an invalid reply: {error}")))?;
-
-        match reply.get("error").and_then(Value::as_str) {
-            Some(message) => Err(io::Error::other(format!("render failed: {message}"))),
-            None => Ok(reply),
-        }
+        Ok(reply)
     }
 }
 
-impl Drop for NodeRenderSession {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+/// A reply carrying an `error` is the renderer reporting a failure of its own.
+fn check_reply(reply: &Value) -> io::Result<()> {
+    match reply.get("error").and_then(Value::as_str) {
+        Some(message) => Err(io::Error::other(format!("render failed: {message}"))),
+        None => Ok(()),
+    }
+}
+
+fn render_error(error: Error) -> io::Error {
+    match error {
+        Error::Timeout => io::Error::new(
+            io::ErrorKind::TimedOut,
+            "node did not answer within the render timeout",
+        ),
+        Error::ChannelClosed => io::Error::other("node stopped answering"),
+        Error::ProcessFailed(status) => io::Error::other(format!("node exited with {status}")),
+        Error::Json(error) => invalid_data(format!("node returned an invalid reply: {error}")),
+        error => {
+            let error = io::Error::from(error);
+
+            io::Error::new(error.kind(), format!("could not run node: {error}"))
+        }
     }
 }
 

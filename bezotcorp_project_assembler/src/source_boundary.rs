@@ -1,6 +1,7 @@
-use std::{fs, io, path::Path};
+use std::{io, path::Path};
 
 use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_filesystem::{Directory, RelativePath, File};
 use oxc_allocator::Allocator;
 use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
@@ -22,10 +23,11 @@ pub(crate) struct SourceBoundary;
 
 impl SourceBoundary {
     pub(crate) fn validate(snapshot: &ProjectSnapshot) -> io::Result<()> {
+        let project = Directory::open(&snapshot.project_root)?;
         let mut violations = Vec::new();
 
         for directory in FORBIDDEN_SOURCE_DIRECTORIES {
-            if snapshot.project_root.join(directory).exists() {
+            if project.entry_kind(&RelativePath::new(directory)?)?.is_some() {
                 violations.push(format!(
                     "{directory}/ is forbidden: generated or composition code must live in the assembler-owned prebuild, not in site/src"
                 ));
@@ -37,7 +39,7 @@ impl SourceBoundary {
                 continue;
             };
 
-            let source = fs::read_to_string(snapshot.project_root.join(&file.relative_path))?;
+            let source = File::read_string(&project, &RelativePath::new(&file.relative_path)?)?;
 
             for specifier in module_specifiers(&file.relative_path, &source, source_type)? {
                 let forbidden = specifier

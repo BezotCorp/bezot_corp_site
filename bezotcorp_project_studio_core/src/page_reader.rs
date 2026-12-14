@@ -2,13 +2,14 @@ use std::io;
 use std::path::Path;
 
 use bezotcorp_site_common::{
-    PageBlock, PageEditorState, PageLocaleEditor, invalid_data, invalid_input, read_json,
+    PageBlock, PageEditorState, PageLocaleEditor, invalid_data, invalid_input,
 };
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result<PageEditorState> {
-    let content_dir = project_root.join("content");
-    let pages_index = read_json(&content_dir.join("pages/index.json"))?;
+    let project = Directory::open(project_root)?;
+    let pages_index: Value = Json::read(&project, &RelativePath::new("content/pages/index.json")?)?;
     let page_ids = pages_index
         .get("pageIds")
         .and_then(Value::as_array)
@@ -19,8 +20,8 @@ pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result
         return Err(invalid_input(format!("could not find page {page_id}")));
     }
 
-    let page_dir = content_dir.join("pages").join(page_id);
-    let page_index = read_json(&page_dir.join("index.json"))?;
+    let page_dir = RelativePath::new(format!("content/pages/{page_id}"))?;
+    let page_index: Value = Json::read(&project, &page_dir.join(&RelativePath::new("index.json")?))?;
     let locales = page_index
         .get("locales")
         .and_then(Value::as_object)
@@ -46,13 +47,17 @@ pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result
         id: page_id.to_string(),
         fr: locale_editor_from_files(
             fr_index,
-            &read_json(&page_dir.join(format!("{}.json", bezotcorp_site_common::FRENCH_LOCALE)))?,
+            &read_locale(&project, &page_dir, bezotcorp_site_common::FRENCH_LOCALE)?,
         )?,
         en: locale_editor_from_files(
             en_index,
-            &read_json(&page_dir.join(format!("{}.json", bezotcorp_site_common::ENGLISH_LOCALE)))?,
+            &read_locale(&project, &page_dir, bezotcorp_site_common::ENGLISH_LOCALE)?,
         )?,
     })
+}
+
+fn read_locale(project: &Directory, page_dir: &RelativePath, locale: &str) -> io::Result<Value> {
+    Ok(Json::read(&project, &page_dir.join(&RelativePath::new(format!("{locale}.json"))?))?)
 }
 
 fn locale_editor_from_files(index_value: &Value, content: &Value) -> io::Result<PageLocaleEditor> {

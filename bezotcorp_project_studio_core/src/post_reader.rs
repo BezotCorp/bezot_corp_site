@@ -1,15 +1,13 @@
 use std::io;
 use std::path::Path;
 
-use bezotcorp_site_common::{
-    PostEditorState, PostLocaleEditor, invalid_data, invalid_input, read_json,
-};
+use bezotcorp_site_common::{PostEditorState, PostLocaleEditor, invalid_data, invalid_input};
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 pub(crate) fn load_post_editor(project_root: &Path, post_id: &str) -> io::Result<PostEditorState> {
-    let content_dir = project_root.join("content");
-    let blog_dir = content_dir.join("blog");
-    let blog_index = read_json(&blog_dir.join("index.json"))?;
+    let project = Directory::open(project_root)?;
+    let blog_index: Value = Json::read(&project, &RelativePath::new("content/blog/index.json")?)?;
     let post_paths = blog_index
         .get("postPaths")
         .and_then(Value::as_array)
@@ -19,7 +17,7 @@ pub(crate) fn load_post_editor(project_root: &Path, post_id: &str) -> io::Result
         let post_path = post_path
             .as_str()
             .ok_or_else(|| invalid_data("post path must be a string"))?;
-        let post = read_json(&blog_dir.join(post_path))?;
+        let post: Value = Json::read(&project, &RelativePath::new(format!("content/blog/{post_path}"))?)?;
 
         if string_field(&post, "id")? == post_id {
             return editor_from_post(&post);

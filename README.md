@@ -12,6 +12,13 @@ The repository separates authored inputs from disposable assembly outputs:
   production files and checks them.
 - `common/` holds the shared data contracts, the block dataset and the content
   validation rules used by the assembler, the studio and the editorial AI.
+- `filesystem/` and `communication/` are the technical libraries every
+  executable uses for file access and for HTTP, processes and inter-process
+  communication. They know nothing about the site, depend on neither each other
+  nor `common`, and are meant to be extractable into repositories of their own.
+  See [filesystem/README.md](filesystem/README.md) and
+  [communication/README.md](communication/README.md) for their guarantees and
+  limits.
 - `site/prebuild/` is the complete generated TypeScript project.
 - `site/prebuild/dist/` is the deployable static website.
 
@@ -49,8 +56,11 @@ done
 export BEZOTCORP_PROJECT_ASSEMBLER=/path/to/bezotcorp_project_assembler   # the file cargo built
 ```
 
-Outside the executables themselves, the assembler needs `node` and `pnpm` in
-`PATH`.
+Outside the executables themselves, the assembler needs `node` and `pnpm`, and
+the studio core needs `git` and `gh` to publish content. They are looked up the
+same way, through `BEZOTCORP_NODE`, `BEZOTCORP_PNPM`, `BEZOTCORP_GIT` and
+`BEZOTCORP_GH`. An environment variable that names a file which does not exist
+is an error, not a silent fallback to `PATH`.
 
 ## Development
 

@@ -1,8 +1,9 @@
+use crate::{Directory, RelativePath};
 use std::{fmt, io::Read};
 
 use sha2::{Digest, Sha256};
 
-use crate::{Directory, RelativePath, Result};
+use crate::Result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Sha256Digest([u8; 32]);
@@ -28,16 +29,17 @@ impl Sha256Digest {
 
         Ok(Self(hasher.finalize().into()))
     }
+
+    pub fn from_file(
+        directory: &Directory,
+        path: &RelativePath,
+    ) -> Result<Self> {
+        Self::from_reader(directory.handle().open(path)?)
+    }
 }
 
 impl fmt::Display for Sha256Digest {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&hex::encode(self.0))
-    }
-}
-
-impl Directory {
-    pub fn sha256(&self, path: &RelativePath) -> Result<Sha256Digest> {
-        Sha256Digest::from_reader(self.handle().open(path)?)
     }
 }

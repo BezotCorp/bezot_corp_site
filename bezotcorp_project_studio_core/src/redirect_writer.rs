@@ -1,8 +1,8 @@
-use std::fs;
 use std::io;
 use std::path::Path;
 
-use bezotcorp_site_common::{invalid_data, read_json};
+use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 /// Records a 301 redirect from a post's previous slug to its new one, so a
@@ -23,8 +23,9 @@ pub(crate) fn record_slug_redirect(
         return Ok(());
     }
 
-    let redirects_path = project_root.join("content/redirects.json");
-    let mut redirects = read_json(&redirects_path)?;
+    let project = Directory::open(project_root)?;
+    let redirects_path = RelativePath::new("content/redirects.json")?;
+    let mut redirects: Value = Json::read(&project, &redirects_path)?;
     let entries = redirects
         .as_array_mut()
         .ok_or_else(|| invalid_data("content/redirects.json must be an array"))?;
@@ -60,9 +61,7 @@ pub(crate) fn record_slug_redirect(
     // (e.g. A -> B then B -> A collapses the A -> B entry into A -> A).
     entries.retain(|entry| entry.get("from") != entry.get("to"));
 
-    let source = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&redirects).map_err(invalid_data)?
-    );
-    fs::write(redirects_path, source)
+    Json::write(&project, &redirects_path, &redirects)?;
+
+    Ok(())
 }

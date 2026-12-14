@@ -1,12 +1,13 @@
-use std::fs;
 use std::io;
 use std::path::Path;
 
 use bezotcorp_site_common::CommandMode;
+use bezotcorp_site_filesystem::{Directory, RelativePath};
 
 use crate::assembly::AssemblyReport;
 use crate::check_input::CheckInput;
-use crate::command_runner::run_pnpm;
+use crate::confined_directory::reject_symbolic_links;
+use crate::external_command::{run_pnpm, serve_pnpm};
 use crate::dist_snapshot::DistSnapshot;
 use crate::output_checks::OutputChecks;
 use crate::output_invariants::OutputInvariants;
@@ -56,7 +57,7 @@ fn prepare_final_site(report: &AssemblyReport) -> io::Result<()> {
     // The server bundle only exists to be rendered: it is removed whether the
     // render succeeded or not, and a render failure is reported first.
     let rendered = RenderEngine::render(&prebuild_root);
-    let cleanup = remove_directory_if_present(&dist_dir.join("server"));
+    let cleanup = remove_server_bundle(&prebuild_root);
     let manifest = rendered?;
     cleanup?;
 
@@ -86,15 +87,18 @@ fn run_dev(report: &AssemblyReport, port: Option<u16>) -> io::Result<()> {
         arguments.extend(["--port", port_argument, "--strictPort"]);
     }
 
-    run_pnpm(&prebuild_root, &arguments)
+    serve_pnpm(&prebuild_root, &arguments)
 }
 
-fn remove_directory_if_present(path: &Path) -> io::Result<()> {
-    fs::remove_dir_all(path).or_else(|error| {
-        if error.kind() == io::ErrorKind::NotFound {
-            Ok(())
-        } else {
-            Err(error)
-        }
-    })
+fn remove_server_bundle(prebuild_root: &Path) -> io::Result<()> {
+    let prebuild = Directory::open(prebuild_root)?;
+    let server = RelativePath::new("dist/server")?;
+
+    reject_symbolic_links(&prebuild, &server, "production output")?;
+
+    if prebuild.entry_kind(&server)?.is_some() {
+        prebuild.remove_directory_tree(&server)?;
+    }
+
+    Ok(())
 }

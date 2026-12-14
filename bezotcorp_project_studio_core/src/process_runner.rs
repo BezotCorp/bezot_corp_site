@@ -1,21 +1,39 @@
-use std::{ffi::OsString, io, path::Path, process::Command};
+use std::{io, path::PathBuf, time::Duration};
 
-pub(crate) fn run_command(program: &Path, args: Vec<String>) -> io::Result<()> {
-    let command = format!("{} {}", program.display(), args.join(" "));
-    let status = Command::new(program)
-        .args(args.iter().map(OsString::from))
-        .status()
-        .map_err(|error| {
-            io::Error::new(error.kind(), format!("could not start {command}: {error}"))
-        })?;
+use bezotcorp_site_communication::{Error, ProcessCommand, block_on};
 
-    if status.success() {
-        Ok(())
-    } else {
-        let message = match status.code() {
-            Some(status) => format!("{command} exited with status {status}"),
+/// Runs `program` with inherited terminal streams. Without a deadline it
+/// runs until it exits, as a preview server does.
+pub(crate) fn run_command(
+    program: PathBuf,
+    args: Vec<String>,
+    deadline: Option<Duration>,
+) -> io::Result<()> {
+    let line = format!("{} {}", program.display(), args.join(" "));
+    let command = ProcessCommand::new(program).args(args);
+
+    let result = match deadline {
+        Some(deadline) => block_on(command.run(deadline)),
+        None => block_on(command.run_until_exit()),
+    };
+
+    result.map_err(|error| failure(&line, error))
+}
+
+fn failure(command: &str, error: Error) -> io::Error {
+    match error {
+        Error::ProcessFailed(status) => io::Error::other(match status.code() {
+            Some(code) => format!("{command} exited with status {code}"),
             None => format!("{command} was terminated by a signal"),
-        };
-        Err(io::Error::other(message))
+        }),
+        Error::Timeout => io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("{command} did not finish in time"),
+        ),
+        error => {
+            let error = io::Error::from(error);
+
+            io::Error::new(error.kind(), format!("could not start {command}: {error}"))
+        }
     }
 }

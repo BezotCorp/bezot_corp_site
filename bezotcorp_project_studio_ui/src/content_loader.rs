@@ -15,9 +15,9 @@ pub(crate) fn load_content_entries(project_root: &Path) -> io::Result<Vec<Conten
         "json".into(),
     ])?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(studio_core_failure(&output));
     }
 
-    serde_json::from_slice(&output.stdout).map_err(invalid_data)
+    serde_json::from_slice(output.stdout()).map_err(invalid_data)
 }

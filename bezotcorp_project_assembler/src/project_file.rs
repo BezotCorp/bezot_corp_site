@@ -1,8 +1,7 @@
-use std::fs;
 use std::io;
-use std::path::Path;
 
-use crate::file_hash::{fnv1a_64, hex_u64};
+use bezotcorp_site_filesystem::{Directory, RelativePath, Sha256Digest, File};
+
 use crate::project_config::ProjectConfig;
 
 #[derive(Debug)]
@@ -13,58 +12,37 @@ pub(crate) struct ProjectFile {
 }
 
 impl ProjectFile {
+    /// Collects the files below `input_root`. A symbolic link or a special
+    /// file anywhere in an input root is an error: it could not be tracked
+    /// faithfully.
     pub(crate) fn collect_files(
-        project_root: &Path,
-        current_path: &Path,
+        project: &Directory,
+        input_root: &RelativePath,
         config: &ProjectConfig,
         files: &mut Vec<ProjectFile>,
     ) -> io::Result<()> {
-        let mut entries = fs::read_dir(current_path)?.collect::<Result<Vec<_>, io::Error>>()?;
+        let root = project.open_directory(input_root)?;
 
-        entries.sort_by_key(|entry| entry.path());
-
-        for entry in entries {
-            let path = entry.path();
-            let relative_path = relative_path(project_root, &path)?;
-
-            if should_ignore(&relative_path, config) {
-                continue;
-            }
-
-            let metadata = entry.metadata()?;
-
-            if metadata.is_dir() {
-                Self::collect_files(project_root, &path, config, files)?;
-                continue;
-            }
-
-            if !metadata.is_file() {
-                continue;
-            }
-
-            files.push(Self::read_file(project_root, &path)?);
+        for path in root.files(|path| !should_ignore(&slash_path(&input_root.join(path)), config))? {
+            files.push(Self::read_file(project, &input_root.join(&path))?);
         }
 
         Ok(())
     }
 
-    pub(crate) fn read_file(project_root: &Path, path: &Path) -> io::Result<Self> {
-        let bytes = fs::read(path)?;
+    pub(crate) fn read_file(project: &Directory, path: &RelativePath) -> io::Result<Self> {
+        let bytes = File::read(project, path)?;
 
         Ok(Self {
-            relative_path: relative_path(project_root, path)?,
+            relative_path: slash_path(path),
             size: bytes.len() as u64,
-            hash: hex_u64(fnv1a_64(&bytes)),
+            hash: Sha256Digest::from_bytes(&bytes).to_string(),
         })
     }
 }
 
-fn relative_path(project_root: &Path, path: &Path) -> io::Result<String> {
-    Ok(path
-        .strip_prefix(project_root)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?
-        .to_string_lossy()
-        .replace('\\', "/"))
+fn slash_path(path: &RelativePath) -> String {
+    path.as_ref().to_string_lossy().replace('\\', "/")
 }
 
 fn should_ignore(relative_path: &str, config: &ProjectConfig) -> bool {

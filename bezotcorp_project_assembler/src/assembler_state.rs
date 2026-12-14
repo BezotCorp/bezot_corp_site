@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
+use bezotcorp_site_filesystem::Sha256Digest;
 use serde::{Deserialize, Serialize};
 
-use crate::file_hash;
 use crate::input_file::InputFile;
 use crate::input_role::InputRole;
 use crate::output_file::OutputFile;
@@ -18,10 +18,17 @@ pub(crate) struct AssemblerState {
 }
 
 impl AssemblerState {
-    const VERSION: u32 = 2;
+    /// Fingerprints are SHA-256 digests.
+    const VERSION: u32 = 3;
+
+    /// Fingerprints were FNV-1a hashes. A state of this version is only ever
+    /// read, for the outputs it recorded: its fingerprints no longer compare
+    /// equal to current ones, so everything is reprocessed once, and no
+    /// output it listed can be left behind as obsolete. It is never written.
+    const LEGACY_VERSION: u32 = 2;
 
     pub(crate) fn has_supported_version(&self) -> bool {
-        self.version == Self::VERSION
+        self.version == Self::VERSION || self.version == Self::LEGACY_VERSION
     }
 
     pub(crate) fn from_snapshot(
@@ -47,7 +54,7 @@ impl AssemblerState {
         outputs.extend(generated_files.iter().map(|file| OutputFile {
             path: format!("prebuild/{}", file.relative_path),
             source_path: format!("{GENERATED_SOURCE_PREFIX}{}", file.relative_path),
-            source_hash: file_hash::hex_u64(file_hash::fnv1a_64(&file.bytes)),
+            source_hash: Sha256Digest::from_bytes(&file.bytes).to_string(),
         }));
         outputs.sort_by(|left, right| left.path.cmp(&right.path));
 

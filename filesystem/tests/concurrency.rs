@@ -3,7 +3,7 @@ use std::{
     thread,
 };
 
-use bezotcorp_site_filesystem::{Directory, RelativePath};
+use bezotcorp_site_filesystem::{Directory, RelativePath, File};
 
 #[test]
 fn concurrent_copies_publish_only_one_complete_file() {
@@ -18,7 +18,7 @@ fn concurrent_copies_publish_only_one_complete_file() {
         let source = RelativePath::new(format!("source-{index}")).unwrap();
         let contents = vec![index as u8; 1024 * 1024];
 
-        root.replace(&source, &contents).unwrap();
+        File::replace(&root, &source, &contents).unwrap();
 
         let root = Arc::clone(&root);
         let barrier = Arc::clone(&barrier);
@@ -26,7 +26,7 @@ fn concurrent_copies_publish_only_one_complete_file() {
 
         workers.push(thread::spawn(move || {
             barrier.wait();
-            (index, root.copy_new(&source, &root, &target))
+            (index, File::copy_new(&root, &source, &root, &target))
         }));
     }
 
@@ -38,7 +38,7 @@ fn concurrent_copies_publish_only_one_complete_file() {
 
     assert_eq!(winners.len(), 1);
     assert_eq!(
-        root.read(&target).unwrap(),
+        File::read(&root, &target).unwrap(),
         vec![winners[0] as u8; 1024 * 1024],
     );
 }
@@ -50,7 +50,7 @@ fn concurrent_replacements_never_publish_partial_contents() {
     let target = RelativePath::new("target").unwrap();
     let barrier = Arc::new(Barrier::new(5));
 
-    root.replace(&target, &vec![0; 65536]).unwrap();
+    File::replace(&root, &target, &vec![0; 65536]).unwrap();
 
     let mut workers = Vec::new();
 
@@ -63,7 +63,7 @@ fn concurrent_replacements_never_publish_partial_contents() {
             barrier.wait();
 
             for _ in 0..16 {
-                root.replace(&target, &vec![index; 65536]).unwrap();
+                File::replace(&root, &target, &vec![index; 65536]).unwrap();
             }
         }));
     }
@@ -71,7 +71,7 @@ fn concurrent_replacements_never_publish_partial_contents() {
     barrier.wait();
 
     for _ in 0..128 {
-        let contents = root.read(&target).unwrap();
+        let contents = File::read(&root, &target).unwrap();
 
         assert_eq!(contents.len(), 65536);
         assert!(contents.iter().all(|byte| *byte == contents[0]));

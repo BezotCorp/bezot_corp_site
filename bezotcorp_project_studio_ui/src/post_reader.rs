@@ -14,9 +14,9 @@ pub(crate) fn load_post_editor(project_root: &Path, post_id: &str) -> io::Result
         post_id.into(),
     ])?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(studio_core_failure(&output));
     }
 
-    serde_json::from_slice(&output.stdout).map_err(invalid_data)
+    serde_json::from_slice(output.stdout()).map_err(invalid_data)
 }

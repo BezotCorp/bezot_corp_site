@@ -1,6 +1,7 @@
 use std::{io, path::Path};
 
-use bezotcorp_site_common::{ContentEntry, invalid_data, read_json};
+use bezotcorp_site_common::{ContentEntry, invalid_data};
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 use crate::{
@@ -9,14 +10,14 @@ use crate::{
 };
 
 pub(crate) fn read_content_entries(project_root: &Path) -> io::Result<Vec<ContentEntry>> {
-    let content_dir = project_root.join("content");
-    let mut entries = read_pages(&content_dir)?;
-    entries.extend(read_posts(&content_dir)?);
+    let project = Directory::open(project_root)?;
+    let mut entries = read_pages(&project)?;
+    entries.extend(read_posts(&project)?);
     Ok(entries)
 }
 
-fn read_pages(content_dir: &Path) -> io::Result<Vec<ContentEntry>> {
-    let pages_index = read_json(&content_dir.join("pages/index.json"))?;
+fn read_pages(project: &Directory) -> io::Result<Vec<ContentEntry>> {
+    let pages_index: Value = Json::read(&project, &RelativePath::new("content/pages/index.json")?)?;
     let page_ids = pages_index
         .get("pageIds")
         .and_then(Value::as_array)
@@ -27,9 +28,10 @@ fn read_pages(content_dir: &Path) -> io::Result<Vec<ContentEntry>> {
         let page_id = page_id
             .as_str()
             .ok_or_else(|| invalid_data("page id must be a string"))?;
-        let page_dir = content_dir.join("pages").join(page_id);
-        let page_index = read_json(&page_dir.join("index.json"))?;
-        let locales = read_page_locales(&page_dir, &page_index)?;
+        let page_dir = RelativePath::new(format!("content/pages/{page_id}"))?;
+        let page_index: Value =
+            Json::read(&project, &page_dir.join(&RelativePath::new("index.json")?))?;
+        let locales = read_page_locales(project, &page_dir, &page_index)?;
 
         entries.push(ContentEntry {
             kind: "page".to_string(),
@@ -42,8 +44,8 @@ fn read_pages(content_dir: &Path) -> io::Result<Vec<ContentEntry>> {
     Ok(entries)
 }
 
-fn read_posts(content_dir: &Path) -> io::Result<Vec<ContentEntry>> {
-    let blog_index = read_json(&content_dir.join("blog/index.json"))?;
+fn read_posts(project: &Directory) -> io::Result<Vec<ContentEntry>> {
+    let blog_index: Value = Json::read(&project, &RelativePath::new("content/blog/index.json")?)?;
     let post_paths = blog_index
         .get("postPaths")
         .and_then(Value::as_array)
@@ -54,7 +56,8 @@ fn read_posts(content_dir: &Path) -> io::Result<Vec<ContentEntry>> {
         let post_path = post_path
             .as_str()
             .ok_or_else(|| invalid_data("post path must be a string"))?;
-        let post = read_json(&content_dir.join("blog").join(post_path))?;
+        let post: Value =
+            Json::read(&project, &RelativePath::new(format!("content/blog/{post_path}"))?)?;
         let id = required_string(&post, "id")?;
         let status = required_string(&post, "status")?.to_string();
         let locales_object = post

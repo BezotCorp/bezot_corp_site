@@ -1,8 +1,12 @@
-use std::{collections::BTreeSet, fs, io, path::Path};
+use std::{collections::BTreeSet, io, path::Path};
 
+use bezotcorp_site_filesystem::{Directory, EntryKind, open_file_location, File};
 use regex::Regex;
 
-use crate::{dist_html_page::DistHtmlPage, dist_text_file::DistTextFile, html_page::HtmlPage};
+use crate::{
+    confined_directory::reject_symbolic_links, dist_html_page::DistHtmlPage,
+    dist_text_file::DistTextFile, html_page::HtmlPage,
+};
 
 /// The production directory read exactly once: file list, public texts and
 /// parsed HTML pages. Every output check works from this representation.
@@ -17,22 +21,32 @@ pub(crate) struct DistSnapshot {
 
 impl DistSnapshot {
     pub(crate) fn read(dist_dir: &Path) -> io::Result<Self> {
+        let dist = open_dist(dist_dir)?;
+        let exists = dist.is_some();
         let mut files = BTreeSet::new();
-        let exists = dist_dir.is_dir();
+        let mut public_texts = Vec::new();
 
-        if exists {
-            collect_files(dist_dir, dist_dir, &mut files)?;
+        if let Some(dist) = &dist {
+            for path in dist.files(|_| true)? {
+                let relative_path = path.as_ref().to_string_lossy().replace('\\', "/");
+
+                if is_public_text(&relative_path) {
+                    public_texts.push((relative_path.clone(), path));
+                }
+
+                files.insert(relative_path);
+            }
         }
 
         let mut text_files = Vec::new();
         let mut html_pages = Vec::new();
 
-        for relative_path in &files {
-            if !is_public_text(relative_path) {
-                continue;
-            }
+        for (relative_path, path) in &public_texts {
+            let Some(dist) = &dist else {
+                break;
+            };
 
-            let text = fs::read_to_string(dist_dir.join(relative_path))?;
+            let text = File::read_string(dist, path)?;
 
             if relative_path.ends_with(".html") {
                 html_pages.push(DistHtmlPage {
@@ -93,16 +107,16 @@ fn sitemap_locations(sitemap: &str) -> Vec<String> {
         .collect()
 }
 
-fn collect_files(root: &Path, directory: &Path, files: &mut BTreeSet<String>) -> io::Result<()> {
-    for entry in fs::read_dir(directory)? {
-        let path = entry?.path();
+/// The production directory, or nothing when it does not exist. A symbolic
+/// link in its place, or anywhere inside it, is an error.
+fn open_dist(dist_dir: &Path) -> io::Result<Option<Directory>> {
+    let (parent, name) = open_file_location(dist_dir)?;
 
-        if path.is_dir() {
-            collect_files(root, &path, files)?;
-        } else if let Ok(relative) = path.strip_prefix(root) {
-            files.insert(relative.to_string_lossy().replace('\\', "/"));
-        }
+    reject_symbolic_links(&parent, &name, "production output")?;
+
+    if parent.entry_kind(&name)? == Some(EntryKind::Directory) {
+        Ok(Some(parent.open_directory(&name)?))
+    } else {
+        Ok(None)
     }
-
-    Ok(())
 }

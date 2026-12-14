@@ -1,16 +1,15 @@
-use std::{
-    collections::BTreeMap,
-    fs, io,
-    path::{Component, Path, PathBuf},
-};
+use std::{collections::BTreeMap, io, path::PathBuf};
 
 use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_filesystem::{Directory, RelativePath, File};
+
+use crate::confined_directory::reject_symbolic_links;
 
 /// The files a finalization produces, held in memory until every one of them
 /// is known to be valid: a route that cannot be written must not leave a
 /// half-written production directory behind.
 pub(crate) struct FinalizedFiles {
-    files: BTreeMap<PathBuf, String>,
+    files: BTreeMap<RelativePath, String>,
 }
 
 impl FinalizedFiles {
@@ -23,67 +22,42 @@ impl FinalizedFiles {
     /// `relative_path` must stay inside the production directory and must not
     /// have been added already.
     pub(crate) fn add(&mut self, relative_path: PathBuf, contents: String) -> io::Result<()> {
-        if !is_confined(&relative_path) {
-            return Err(invalid_data(format!(
+        let relative = RelativePath::new(&relative_path).map_err(|_| {
+            invalid_data(format!(
                 "\"{}\" would be written outside the production directory",
                 relative_path.display()
-            )));
-        }
+            ))
+        })?;
 
-        if self.files.contains_key(&relative_path) {
+        if self.files.contains_key(&relative) {
             return Err(invalid_data(format!(
                 "\"{}\" would be written twice",
                 relative_path.display()
             )));
         }
 
-        self.files.insert(relative_path, contents);
+        self.files.insert(relative, contents);
 
         Ok(())
     }
 
-    pub(crate) fn write_into(&self, dist_dir: &Path) -> io::Result<()> {
-        reject_symlink(dist_dir)?;
-
+    /// Each file is replaced atomically and only when its content changes.
+    /// The set of files is not one transaction.
+    pub(crate) fn write_into(&self, dist: &Directory) -> io::Result<()> {
         for relative_path in self.files.keys() {
-            let mut destination = dist_dir.to_path_buf();
-
-            for component in relative_path.components() {
-                destination.push(component.as_os_str());
-                reject_symlink(&destination)?;
-            }
+            reject_symbolic_links(dist, relative_path, "production output")?;
         }
 
         for (relative_path, contents) in &self.files {
-            let path = dist_dir.join(relative_path);
-
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
+            if let Some(parent) = relative_path.as_ref().parent()
+                && !parent.as_os_str().is_empty()
+            {
+                dist.create_directories(&RelativePath::new(parent)?)?;
             }
 
-            fs::write(path, contents)?;
+            File::replace_if_changed(&dist, relative_path, contents.as_bytes())?;
         }
 
         Ok(())
     }
-}
-
-fn reject_symlink(path: &Path) -> io::Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => Err(invalid_data(format!(
-            "symbolic link in production output: {}",
-            path.display()
-        ))),
-        Ok(_) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
-    }
-}
-
-/// Relative, made only of plain names: no root, no drive, no `.` or `..`.
-fn is_confined(relative_path: &Path) -> bool {
-    relative_path.components().next().is_some()
-        && relative_path
-            .components()
-            .all(|component| matches!(component, Component::Normal(_)))
 }

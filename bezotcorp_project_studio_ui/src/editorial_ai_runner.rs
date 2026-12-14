@@ -1,25 +1,29 @@
-use std::ffi::OsString;
-use std::io;
-use std::process::{Command, Output};
+use std::{ffi::OsString, io, time::Duration};
 
-use bezotcorp_site_common::locate_executable;
+use bezotcorp_site_communication::{ProcessCommand, ProcessOutput, block_on, locate_executable};
 
 const EDITORIAL_AI_ENV: &str = "BEZOTCORP_PROJECT_EDITORIAL_AI";
 const EDITORIAL_AI_BINARY: &str = "bezotcorp_project_editorial_ai";
 
-pub(crate) fn run_editorial_ai(args: &[OsString]) -> io::Result<Output> {
-    editorial_ai_command(args).output()
+/// A local model may need to be loaded, then drafts or reviews several
+/// articles one after the other.
+const EDITORIAL_AI_DEADLINE: Duration = Duration::from_secs(30 * 60);
+const MAXIMUM_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
+
+pub(crate) fn run_editorial_ai(args: &[OsString]) -> io::Result<ProcessOutput> {
+    let command = ProcessCommand::new(locate_executable(EDITORIAL_AI_ENV, EDITORIAL_AI_BINARY)?)
+        .args(args.iter().cloned());
+
+    Ok(block_on(command.capture(
+        b"",
+        EDITORIAL_AI_DEADLINE,
+        MAXIMUM_OUTPUT_BYTES,
+    ))?)
 }
 
-fn editorial_ai_command(args: &[OsString]) -> Command {
-    let mut command = Command::new(locate_executable(EDITORIAL_AI_ENV, EDITORIAL_AI_BINARY));
-    command.args(args);
-    command
-}
-
-pub(crate) fn editorial_ai_failure(output: &Output) -> io::Error {
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+pub(crate) fn editorial_ai_failure(output: &ProcessOutput) -> io::Error {
+    let stderr = String::from_utf8_lossy(output.stderr()).trim().to_string();
+    let stdout = String::from_utf8_lossy(output.stdout()).trim().to_string();
     let details = if stderr.is_empty() { stdout } else { stderr };
 
     io::Error::other(if details.is_empty() {

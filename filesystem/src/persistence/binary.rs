@@ -1,13 +1,15 @@
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::{Directory, Error, RelativePath, Result, WriteOutcome};
+use crate::{Directory, Error, RelativePath, Result, WriteOutcome, File};
 
-impl Directory {
-    pub fn read_binary<T: DeserializeOwned>(
-        &self,
+pub struct Binary;
+
+impl Binary {
+    pub fn read<T: DeserializeOwned>(
+        directory: &Directory,
         path: &RelativePath,
     ) -> Result<T> {
-        let bytes = self.read(path)?;
+        let bytes = File::read(directory, path)?;
 
         let (value, consumed) =
             bincode_next::serde::decode_from_slice(
@@ -25,8 +27,8 @@ impl Directory {
         Ok(value)
     }
 
-    pub fn write_binary<T: Serialize>(
-        &self,
+    pub fn write<T: Serialize>(
+        directory: &Directory,
         path: &RelativePath,
         value: &T,
     ) -> Result<WriteOutcome> {
@@ -36,6 +38,6 @@ impl Directory {
         )
         .map_err(|error| Error::Serialization(error.to_string()))?;
 
-        self.replace_if_changed(path, &bytes)
+        File::replace_if_changed(directory, path, &bytes)
     }
 }

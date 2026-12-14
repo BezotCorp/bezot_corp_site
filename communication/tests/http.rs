@@ -119,3 +119,74 @@ async fn does_not_follow_redirects_implicitly() {
 
     assert_eq!(response.status(), 302);
 }
+
+const PROXY_CHILD_SERVER: &str = "COMMUNICATION_TEST_PROXY_SERVER";
+const PROXY_CHILD_MODE: &str = "COMMUNICATION_TEST_PROXY_MODE";
+
+/// Runs this test binary again with a proxy that nothing listens on,
+/// so that the client under test is the only variable.
+fn request_through_unreachable_proxy(mode: &str) -> bool {
+    let url = server(
+        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+    );
+
+    std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "proxy_child", "--nocapture"])
+        .env(PROXY_CHILD_SERVER, url)
+        .env(PROXY_CHILD_MODE, mode)
+        .env("HTTP_PROXY", "http://127.0.0.1:9")
+        .env("http_proxy", "http://127.0.0.1:9")
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy")
+        .status()
+        .unwrap()
+        .success()
+}
+
+#[test]
+fn proxy_child() {
+    let (Some(url), Some(mode)) = (
+        std::env::var_os(PROXY_CHILD_SERVER),
+        std::env::var_os(PROXY_CHILD_MODE),
+    ) else {
+        return;
+    };
+
+    let url = url.to_string_lossy().into_owned();
+    let build = if mode == "direct" {
+        HttpClient::direct
+    } else {
+        HttpClient::new
+    };
+
+    let client = build(
+        "communication-tests",
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+        1024,
+    )
+    .unwrap();
+
+    let result = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(client.get(&url, HeaderMap::new()));
+
+    // Reported through the exit status: a failing request is an expected
+    // outcome of the control case, not a failure of this test binary.
+    std::process::exit(match result {
+        Ok(response) if response.is_success() => 0,
+        _ => 1,
+    });
+}
+
+#[test]
+fn direct_client_bypasses_the_environment_proxy() {
+    assert!(request_through_unreachable_proxy("direct"));
+}
+
+#[test]
+fn default_client_honors_the_environment_proxy() {
+    assert!(!request_through_unreachable_proxy("default"));
+}

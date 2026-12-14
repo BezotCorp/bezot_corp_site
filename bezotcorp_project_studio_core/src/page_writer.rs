@@ -1,13 +1,12 @@
-use std::fs;
 use std::io;
 use std::path::Path;
 
 use bezotcorp_site_common::{
     PageEditorState, PageLocaleEditor,
     block_definition::{BlockDataset, load_block_dataset},
-    invalid_data, invalid_input, read_json, validate_blocks,
+    invalid_data, invalid_input, validate_blocks,
 };
-use serde::Serialize;
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 use crate::page_document::{PageIndexDocument, PageLocaleContentDocument};
@@ -18,24 +17,36 @@ pub(crate) fn save_page(project_root: &Path, editor: &PageEditorState) -> io::Re
     validate_editor(editor)?;
     record_slug_redirects_if_changed(project_root, editor)?;
 
-    let content_dir = project_root.join("content");
-    let page_dir = content_dir.join("pages").join(&editor.id);
-    fs::create_dir_all(&page_dir)?;
+    let project = Directory::open(project_root)?;
+    let page_dir = RelativePath::new(format!("content/pages/{}", editor.id))?;
+    project.create_directories(&page_dir)?;
 
-    write_json(
-        &page_dir.join("index.json"),
+    // Each file is replaced atomically; the page is several files and is
+    // not one transaction. The index registers the page last.
+    Json::write(&project, 
+        &page_dir.join(&RelativePath::new("index.json")?),
         &PageIndexDocument::from(editor),
     )?;
-    write_json(
-        &page_dir.join(format!("{}.json", bezotcorp_site_common::FRENCH_LOCALE)),
+    Json::write(&project, 
+        &page_dir.join(&RelativePath::new(format!(
+            "{}.json",
+            bezotcorp_site_common::FRENCH_LOCALE
+        ))?),
         &PageLocaleContentDocument::from(&editor.fr),
     )?;
-    write_json(
-        &page_dir.join(format!("{}.json", bezotcorp_site_common::ENGLISH_LOCALE)),
+    Json::write(&project, 
+        &page_dir.join(&RelativePath::new(format!(
+            "{}.json",
+            bezotcorp_site_common::ENGLISH_LOCALE
+        ))?),
         &PageLocaleContentDocument::from(&editor.en),
     )?;
 
-    register_page_id(&content_dir.join("pages/index.json"), &editor.id)
+    register_page_id(
+        &project,
+        &RelativePath::new("content/pages/index.json")?,
+        &editor.id,
+    )
 }
 
 fn record_slug_redirects_if_changed(
@@ -114,16 +125,12 @@ fn validate_required(field_label: &str, value: &str) -> io::Result<()> {
     }
 }
 
-fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
-    let source = format!(
-        "{}\n",
-        serde_json::to_string_pretty(value).map_err(invalid_data)?
-    );
-    fs::write(path, source)
-}
-
-fn register_page_id(index_path: &Path, page_id: &str) -> io::Result<()> {
-    let mut index = read_json(index_path)?;
+fn register_page_id(
+    project: &Directory,
+    index_path: &RelativePath,
+    page_id: &str,
+) -> io::Result<()> {
+    let mut index: Value = Json::read(&project, index_path)?;
     let page_ids = index
         .get_mut("pageIds")
         .and_then(Value::as_array_mut)
@@ -133,7 +140,7 @@ fn register_page_id(index_path: &Path, page_id: &str) -> io::Result<()> {
 
     if !already_indexed {
         page_ids.push(Value::String(page_id.to_string()));
-        write_json(index_path, &index)?;
+        Json::write(&project, index_path, &index)?;
     }
 
     Ok(())

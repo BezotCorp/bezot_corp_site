@@ -1,53 +1,82 @@
 use std::{
+    ffi::{OsStr, OsString},
+    path::PathBuf,
     process::{ExitStatus, Stdio},
     time::Duration,
 };
 
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
+    process::Command,
     time::timeout,
 };
 
-use crate::{Error, ProcessCommand, Result};
+use crate::{Error, ProcessOutput, Result};
 
-#[derive(Debug)]
-pub struct ProcessOutput {
-    status: ExitStatus,
-    stdout: Vec<u8>,
-    stderr: Vec<u8>,
-}
-
-impl ProcessOutput {
-    pub fn is_success(&self) -> bool {
-        self.status.success()
-    }
-
-    pub fn exit_code(&self) -> Option<i32> {
-        self.status.code()
-    }
-
-    pub fn stdout(&self) -> &[u8] {
-        &self.stdout
-    }
-
-    pub fn stderr(&self) -> &[u8] {
-        &self.stderr
-    }
-
-    pub fn require_success(self) -> Result<Self> {
-        if self.is_success() {
-            Ok(self)
-        } else {
-            Err(Error::ProcessFailed(self.status))
-        }
-    }
-
-    pub fn into_stdout(self) -> Vec<u8> {
-        self.stdout
-    }
+#[derive(Debug, Clone)]
+pub struct ProcessCommand {
+    program: OsString,
+    arguments: Vec<OsString>,
+    working_directory: Option<PathBuf>,
+    environment: Vec<(OsString, OsString)>,
 }
 
 impl ProcessCommand {
+    pub fn new(program: impl Into<OsString>) -> Self {
+        Self {
+            program: program.into(),
+            arguments: Vec::new(),
+            working_directory: None,
+            environment: Vec::new(),
+        }
+    }
+
+    pub fn arg(mut self, argument: impl Into<OsString>) -> Self {
+        self.arguments.push(argument.into());
+        self
+    }
+
+    pub fn args<I, S>(mut self, arguments: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<OsString>,
+    {
+        self.arguments.extend(arguments.into_iter().map(Into::into));
+        self
+    }
+
+    pub fn current_dir(mut self, directory: impl Into<PathBuf>) -> Self {
+        self.working_directory = Some(directory.into());
+        self
+    }
+
+    pub fn env(
+        mut self,
+        name: impl AsRef<OsStr>,
+        value: impl AsRef<OsStr>,
+    ) -> Self {
+        self.environment.push((
+            name.as_ref().to_owned(),
+            value.as_ref().to_owned(),
+        ));
+        self
+    }
+
+    pub(crate) fn build(&self) -> Command {
+        let mut command = Command::new(&self.program);
+
+        command
+            .args(&self.arguments)
+            .envs(self.environment.iter().map(|(key, value)| (key, value)))
+            .kill_on_drop(true);
+
+        if let Some(directory) = &self.working_directory {
+            command.current_dir(directory);
+        }
+
+        command
+    }
+
     /// Runs an interactive command or persistent service until exit.
     pub async fn run_until_exit(&self) -> Result<()> {
         let mut child = self.build().spawn()?;
@@ -130,11 +159,7 @@ impl ProcessCommand {
                 wait,
             )?;
 
-            Ok::<ProcessOutput, Error>(ProcessOutput {
-                status,
-                stdout,
-                stderr,
-            })
+            Ok::<ProcessOutput, Error>(ProcessOutput::new(status, stdout, stderr))
         };
 
         match timeout(deadline, operation).await {

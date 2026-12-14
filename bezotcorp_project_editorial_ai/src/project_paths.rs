@@ -1,6 +1,6 @@
-use std::{io, path::PathBuf};
+use std::{io, path::{Path, PathBuf}};
 
-use bezotcorp_site_common::locate_executable;
+use bezotcorp_site_communication::{ProcessCommand, locate_executable};
 
 const STUDIO_CORE_ENV: &str = "BEZOTCORP_PROJECT_STUDIO_CORE";
 const STUDIO_CORE_BINARY: &str = "bezotcorp_project_studio_core";
@@ -20,6 +20,14 @@ pub(crate) fn resolve_project_root(input: &str) -> io::Result<PathBuf> {
     }
 }
 
-pub(crate) fn studio_core_executable() -> PathBuf {
-    locate_executable(STUDIO_CORE_ENV, STUDIO_CORE_BINARY)
+/// A `bezotcorp_project_studio_core` invocation on `project_root`.
+pub(crate) fn studio_core_command<const N: usize>(
+    project_root: &Path,
+    args: [&str; N],
+) -> io::Result<ProcessCommand> {
+    Ok(
+        ProcessCommand::new(locate_executable(STUDIO_CORE_ENV, STUDIO_CORE_BINARY)?)
+            .arg(project_root)
+            .args(args),
+    )
 }

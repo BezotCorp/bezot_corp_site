@@ -14,6 +14,9 @@ BezotCorp libraries.
 - Typed JSON serialization and deserialization.
 - Explicit HTTP status handling.
 - Automatic redirects disabled.
+- Clients that honor the proxy settings of the environment, or never use a
+  proxy, for services on the same machine.
+- The header types used by the API are re-exported.
 
 ## Processes
 
@@ -64,8 +67,12 @@ authentication, authorization and protocol semantics.
 
 ## Validation
 
-Native Linux, Windows and macOS CI validates the production API.
-HTTP integration tests use a local server and require no external service.
+The production API is exercised by integration tests. HTTP tests use a local
+server and require no external service. Proxy behavior is tested by running the
+test binary again with a proxy that nothing listens on.
+
+No CI matrix of this library exists, and platform behavior other than Linux is
+not verified by this repository.
 
 ## Persistent services
 
@@ -74,6 +81,11 @@ Ordinary commands inherit their existing process group.
 Managed services explicitly create an isolated process group
 on Unix or a Job Object on Windows. The service handle owns
 the corresponding process lifecycle.
+
+A service started by an application that is itself a service, or that must
+stay stoppable by one, should not create groups of its own: only the outermost
+process should be a managed service, and everything it runs through ordinary
+commands then belongs to its group.
 
 Explicit shutdown terminates the group and waits for completion.
 Dropping the handle requests termination without waiting.

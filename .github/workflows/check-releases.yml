@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -32,7 +32,7 @@ jobs:
 
       - name: Look for a deployment of this exact state
         id: deployed
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .versions-deployed
           key: versions-deployed-${{ steps.fingerprint.outputs.value }}

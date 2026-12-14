@@ -3,9 +3,10 @@ mod html_invariants;
 mod seo_invariants;
 mod sitemap_invariants;
 
-use std::{fs, io, path::Path};
+use std::{io, path::Path};
 
 use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_filesystem::{Directory, Error, RelativePath, Json};
 use serde::Deserialize;
 
 use dist_invariants::DistInvariants;
@@ -25,10 +26,15 @@ pub(crate) struct OutputInvariants {
 
 impl OutputInvariants {
     pub(crate) fn read(project_root: &Path) -> io::Result<Self> {
-        let path = project_root.join("content/site-output-invariants.json");
-        let text = fs::read_to_string(&path)?;
+        let path = RelativePath::new("content/site-output-invariants.json")?;
 
-        serde_json::from_str(&text)
-            .map_err(|error| invalid_data(format!("{} is invalid: {error}", path.display())))
+        Json::read(&Directory::open(project_root)?, &path)
+            .map_err(|error| match error {
+                Error::Deserialization(message) => invalid_data(format!(
+                    "{} is invalid: {message}",
+                    project_root.join(path.as_ref()).display()
+                )),
+                error => error.into(),
+            })
     }
 }

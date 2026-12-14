@@ -1,10 +1,10 @@
 use std::fs;
 
-use bezotcorp_site_common::{PostEditorState, read_json};
+use bezotcorp_site_common::PostEditorState;
 use serde_json::Value;
 
 use crate::post_writer::save_post;
-use crate::tests::support::temporary_project_root;
+use crate::tests::support::{read_json, temporary_project_root};
 
 #[test]
 fn saves_post_and_registers_it_in_blog_index() {

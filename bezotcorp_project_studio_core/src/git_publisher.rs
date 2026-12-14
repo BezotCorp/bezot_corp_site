@@ -1,10 +1,19 @@
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bezotcorp_site_common::invalid_input;
+use bezotcorp_site_communication::{ProcessCommand, ProcessOutput, block_on, locate_executable};
+use bezotcorp_site_filesystem::{Directory, RelativePath, File};
+
+const GIT_ENVIRONMENT_VARIABLE: &str = "BEZOTCORP_GIT";
+const GH_ENVIRONMENT_VARIABLE: &str = "BEZOTCORP_GH";
+
+/// Fetching, pushing and merging go through the network.
+const EXTERNAL_COMMAND_DEADLINE: Duration = Duration::from_secs(5 * 60);
+
+/// A `git status` of a very large dirty repository is the largest output.
+const MAXIMUM_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
 /// Publishes a content change: fetches the real `origin/main`, creates an
 /// isolated worktree branched from it, copies in only the content files git
@@ -34,8 +43,16 @@ pub(crate) fn publish_content_change(
         sanitize_branch_slug(branch_slug),
         unique_suffix()
     );
-    let worktree_path = repo_root.join(".git-publish-worktrees").join(&branch_name);
-    let _ = fs::remove_dir_all(&worktree_path);
+    let worktree_relative = RelativePath::new(".git-publish-worktrees")?
+        .join(&RelativePath::new(&branch_name)?);
+    let worktree_path = repo_root.join(worktree_relative.as_ref());
+
+    if Directory::open(&repo_root)?
+        .entry_kind(&worktree_relative)?
+        .is_some()
+    {
+        Directory::open(&repo_root)?.remove_directory_tree(&worktree_relative)?;
+    }
 
     run_git(
         &repo_root,
@@ -57,11 +74,10 @@ pub(crate) fn publish_content_change(
         summary,
     );
 
-    let _ = Command::new("git")
-        .args(["worktree", "remove", "--force"])
-        .arg(&worktree_path)
-        .current_dir(&repo_root)
-        .status();
+    let _ = run_git(
+        &repo_root,
+        &["worktree", "remove", "--force", path_str(&worktree_path)?],
+    );
 
     result
 }
@@ -73,13 +89,21 @@ fn publish_from_worktree(
     changed_files: &[PathBuf],
     summary: &str,
 ) -> io::Result<()> {
+    let repository = Directory::open(repo_root)?;
+    let worktree = Directory::open(worktree_path)?;
+
+    // Each file is replaced atomically; the set of files is not a transaction,
+    // and nothing is committed unless every file was copied.
     for relative_path in changed_files {
-        let source = repo_root.join(relative_path);
-        let destination = worktree_path.join(relative_path);
-        if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent)?;
+        let relative = RelativePath::new(relative_path)?;
+
+        if let Some(parent) = relative_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            worktree.create_directories(&RelativePath::new(parent)?)?;
         }
-        fs::copy(&source, &destination)?;
+
+        File::replace(&worktree, &relative, &File::read(&repository, &relative)?)?;
     }
 
     run_git(worktree_path, &["add", "--", "."])?;
@@ -114,17 +138,13 @@ fn discover_changed_content_files(
     repo_root: &Path,
     content_root_relative: &Path,
 ) -> io::Result<Vec<PathBuf>> {
-    let output = Command::new("git")
-        .arg("status")
-        .arg("--porcelain")
-        .current_dir(repo_root)
-        .output()?;
+    let output = capture(repo_root, GIT_ENVIRONMENT_VARIABLE, "git", &["status", "--porcelain"])?;
 
-    if !output.status.success() {
-        return Err(command_failure("git status", &output.stderr));
+    if !output.is_success() {
+        return Err(command_failure("git status", output.stderr()));
     }
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = String::from_utf8_lossy(output.stdout());
     let mut files = Vec::new();
 
     for line in stdout.lines() {
@@ -149,21 +169,22 @@ fn discover_changed_content_files(
 }
 
 fn discover_repo_root(project_root: &Path) -> io::Result<PathBuf> {
-    let output = Command::new("git")
-        .args(["-C"])
-        .arg(project_root)
-        .args(["rev-parse", "--show-toplevel"])
-        .output()?;
+    let output = capture(
+        project_root,
+        GIT_ENVIRONMENT_VARIABLE,
+        "git",
+        &["rev-parse", "--show-toplevel"],
+    )?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(command_failure(
             "git rev-parse --show-toplevel",
-            &output.stderr,
+            output.stderr(),
         ));
     }
 
     Ok(PathBuf::from(
-        String::from_utf8_lossy(&output.stdout).trim().to_string(),
+        String::from_utf8_lossy(output.stdout()).trim().to_string(),
     ))
 }
 
@@ -197,27 +218,46 @@ fn path_str(path: &Path) -> io::Result<&str> {
 }
 
 fn run_git(working_directory: &Path, args: &[&str]) -> io::Result<()> {
-    run_external(working_directory, "git", args)
+    run_external(working_directory, GIT_ENVIRONMENT_VARIABLE, "git", args)
 }
 
 fn run_gh(working_directory: &Path, args: &[&str]) -> io::Result<()> {
-    run_external(working_directory, "gh", args)
+    run_external(working_directory, GH_ENVIRONMENT_VARIABLE, "gh", args)
 }
 
-fn run_external(working_directory: &Path, program: &str, args: &[&str]) -> io::Result<()> {
-    let output = Command::new(program)
-        .args(args)
-        .current_dir(working_directory)
-        .output()?;
+fn run_external(
+    working_directory: &Path,
+    environment_variable: &str,
+    program: &str,
+    args: &[&str],
+) -> io::Result<()> {
+    let output = capture(working_directory, environment_variable, program, args)?;
 
-    if output.status.success() {
+    if output.is_success() {
         Ok(())
     } else {
         Err(command_failure(
             &format!("{program} {}", args.join(" ")),
-            &output.stderr,
+            output.stderr(),
         ))
     }
+}
+
+fn capture(
+    working_directory: &Path,
+    environment_variable: &str,
+    program: &str,
+    args: &[&str],
+) -> io::Result<ProcessOutput> {
+    let command = ProcessCommand::new(locate_executable(environment_variable, program)?)
+        .args(args)
+        .current_dir(working_directory);
+
+    Ok(block_on(command.capture(
+        b"",
+        EXTERNAL_COMMAND_DEADLINE,
+        MAXIMUM_OUTPUT_BYTES,
+    ))?)
 }
 
 fn command_failure(command: &str, stderr: &[u8]) -> io::Error {

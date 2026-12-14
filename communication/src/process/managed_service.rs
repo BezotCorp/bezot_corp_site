@@ -26,29 +26,44 @@ use crate::{Error, ProcessCommand, Result};
 ///
 /// Descendants that explicitly escape their operating-system
 /// process group are outside this ownership boundary.
+#[derive(Debug)]
 pub struct ManagedService {
     child: Box<dyn ChildWrapper>,
 }
 
-impl ProcessCommand {
+
+
+impl ManagedService {
+    /// Checks whether the service leader has exited.
+    pub fn try_wait(&mut self) -> Result<Option<ExitStatus>> {
+        Ok(self.child.try_wait()?)
+    }
+
+    /// Stops the isolated process group and waits for termination.
+    pub async fn stop(&mut self) -> Result<()> {
+        self.child.start_kill()?;
+        self.child.wait().await?;
+        Ok(())
+    }
+
     /// Starts an isolated service, sends its initial input and
     /// closes stdin. Terminal output is discarded.
     ///
     /// The deadline applies to initial input delivery, not to
     /// the lifetime of the service.
     #[cfg(any(unix, windows))]
-    pub async fn start_service(
-        &self,
+    pub async fn start(
+        process: &ProcessCommand,
         input: &[u8],
         deadline: Duration,
-    ) -> Result<ManagedService> {
+    ) -> Result<Self> {
         if deadline.is_zero() {
             return Err(Error::InvalidConfiguration(
                 "service startup timeout must be positive",
             ));
         }
 
-        let mut command = self.build();
+        let mut command = process.build();
 
         command
             .stdin(Stdio::piped())
@@ -66,7 +81,7 @@ impl ProcessCommand {
         command.wrap(JobObject);
 
         let child = command.spawn()?;
-        let mut service = ManagedService { child };
+        let mut service = Self { child };
 
         let mut stdin = service
             .child
@@ -95,20 +110,6 @@ impl ProcessCommand {
                 Err(Error::Timeout)
             }
         }
-    }
-}
-
-impl ManagedService {
-    /// Checks whether the service leader has exited.
-    pub fn try_wait(&mut self) -> Result<Option<ExitStatus>> {
-        Ok(self.child.try_wait()?)
-    }
-
-    /// Stops the isolated process group and waits for termination.
-    pub async fn stop(&mut self) -> Result<()> {
-        self.child.start_kill()?;
-        self.child.wait().await?;
-        Ok(())
     }
 }
 

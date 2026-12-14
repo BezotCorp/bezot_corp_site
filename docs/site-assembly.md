@@ -48,8 +48,24 @@ executable project:
 - client and SSR composition entrypoints;
 - source, public assets, content, and build configuration materialization, with
   every copied file tracked as an input (build configuration included);
-- incremental output tracking and deletion;
+- incremental output tracking and deletion, with SHA-256 fingerprints;
 - preparing the final site and launching Vite Preview from the prebuild.
+
+Every file the assembler reads or writes goes through the filesystem library
+from a trusted root: paths taken from authored content are validated as plain
+relative paths, symbolic links in the inputs, the prebuild and `dist/` are
+rejected, and each generated file is replaced atomically and only when its
+content changes. These are per-file guarantees: assembling is not a transaction
+over the whole prebuild, and the state is stored last so that an interrupted
+assembly is repaired by the next one. pnpm and the Node.js render process run
+through the communication library, with explicit deadlines.
+
+The state of the previous assembly is kept in two copies, a binary one and a RON
+recovery copy, each replaced atomically but not together. The binary state is
+read first; when it is unreadable the RON one is used. A state written before
+fingerprints became SHA-256 (version 2) is still read, for the outputs it
+recorded, so that no obsolete output is left behind by the migration; the first
+assembly after it reprocesses every input and writes a version 3 state.
 
 The assembler does not own React rendering behavior or final bundling. It
 connects validated content to authored production code, then delegates

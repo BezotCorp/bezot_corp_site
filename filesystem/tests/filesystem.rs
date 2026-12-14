@@ -1,6 +1,4 @@
-use bezotcorp_site_filesystem::{
-    Directory, RelativePath, Sha256Digest, WriteOutcome,
-};
+use bezotcorp_site_filesystem::{Directory, RelativePath, Sha256Digest, WriteOutcome, Binary, File, Json, Ron};
 
 fn path(value: &str) -> RelativePath {
     RelativePath::new(value).unwrap()
@@ -21,21 +19,21 @@ fn replaces_and_preserves_unchanged_files() {
     let target = path("data");
 
     assert_eq!(
-        root.replace_if_changed(&target, b"first").unwrap(),
+        File::replace_if_changed(&root, &target, b"first").unwrap(),
         WriteOutcome::Written,
     );
 
     assert_eq!(
-        root.replace_if_changed(&target, b"first").unwrap(),
+        File::replace_if_changed(&root, &target, b"first").unwrap(),
         WriteOutcome::Unchanged,
     );
 
     assert_eq!(
-        root.replace_if_changed(&target, b"second").unwrap(),
+        File::replace_if_changed(&root, &target, b"second").unwrap(),
         WriteOutcome::Written,
     );
 
-    assert_eq!(root.read(&target).unwrap(), b"second");
+    assert_eq!(File::read(&root, &target).unwrap(), b"second");
 }
 
 #[test]
@@ -43,15 +41,15 @@ fn copy_does_not_overwrite_existing_file() {
     let temporary = tempfile::tempdir().unwrap();
     let root = Directory::open(temporary.path()).unwrap();
 
-    root.replace(&path("source"), b"source").unwrap();
-    root.replace(&path("target"), b"target").unwrap();
+    File::replace(&root, &path("source"), b"source").unwrap();
+    File::replace(&root, &path("target"), b"target").unwrap();
 
     assert!(
-        root.copy_new(&path("source"), &root, &path("target"))
+        File::copy_new(&root, &path("source"), &root, &path("target"))
             .is_err()
     );
 
-    assert_eq!(root.read(&path("target")).unwrap(), b"target");
+    assert_eq!(File::read(&root, &path("target")).unwrap(), b"target");
 }
 
 #[test]
@@ -60,15 +58,15 @@ fn hashes_file_contents() {
     let root = Directory::open(temporary.path()).unwrap();
     let target = path("data");
 
-    root.replace(&target, b"abc").unwrap();
+    File::replace(&root, &target, b"abc").unwrap();
 
     assert_eq!(
-        root.sha256(&target).unwrap(),
+        Sha256Digest::from_file(&root, &target).unwrap(),
         Sha256Digest::from_bytes(b"abc"),
     );
 
     assert_eq!(
-        root.sha256(&target).unwrap().to_string(),
+        Sha256Digest::from_file(&root, &target).unwrap().to_string(),
         concat!(
             "ba7816bf8f01cfea414140de5dae2223",
             "b00361a396177a9cb410ff61f20015ad"
@@ -82,22 +80,22 @@ fn persistence_round_trips() {
     let root = Directory::open(temporary.path()).unwrap();
     let value = vec![1_u32, 2, 3];
 
-    root.write_json(&path("data.json"), &value).unwrap();
-    root.write_ron(&path("data.ron"), &value).unwrap();
-    root.write_binary(&path("data.bin"), &value).unwrap();
+    Json::write(&root, &path("data.json"), &value).unwrap();
+    Ron::write(&root, &path("data.ron"), &value).unwrap();
+    Binary::write(&root, &path("data.bin"), &value).unwrap();
 
     assert_eq!(
-        root.read_json::<Vec<u32>>(&path("data.json")).unwrap(),
+        Json::read::<Vec<u32>>(&root, &path("data.json")).unwrap(),
         value,
     );
 
     assert_eq!(
-        root.read_ron::<Vec<u32>>(&path("data.ron")).unwrap(),
+        Ron::read::<Vec<u32>>(&root, &path("data.ron")).unwrap(),
         value,
     );
 
     assert_eq!(
-        root.read_binary::<Vec<u32>>(&path("data.bin")).unwrap(),
+        Binary::read::<Vec<u32>>(&root, &path("data.bin")).unwrap(),
         value,
     );
 }
@@ -108,14 +106,14 @@ fn rejects_trailing_binary_data() {
     let root = Directory::open(temporary.path()).unwrap();
     let target = path("data.bin");
 
-    root.write_binary(&target, &42_u32).unwrap();
+    Binary::write(&root, &target, &42_u32).unwrap();
 
-    let mut bytes = root.read(&target).unwrap();
+    let mut bytes = File::read(&root, &target).unwrap();
     bytes.push(0);
 
-    root.replace(&target, &bytes).unwrap();
+    File::replace(&root, &target, &bytes).unwrap();
 
-    assert!(root.read_binary::<u32>(&target).is_err());
+    assert!(Binary::read::<u32>(&root, &target).is_err());
 }
 
 #[test]
@@ -127,8 +125,8 @@ fn traverses_and_copies_selected_files() {
     let destination = Directory::open(destination.path()).unwrap();
 
     source.create_directories(&path("nested")).unwrap();
-    source.replace(&path("nested/data"), b"data").unwrap();
-    source.replace(&path("excluded"), b"excluded").unwrap();
+    File::replace(&source, &path("nested/data"), b"data").unwrap();
+    File::replace(&source, &path("excluded"), b"excluded").unwrap();
 
     source.copy_files_to(&destination, |entry| {
         entry != &path("excluded")
@@ -140,7 +138,7 @@ fn traverses_and_copies_selected_files() {
     );
 
     assert_eq!(
-        destination.read(&path("nested/data")).unwrap(),
+        File::read(&destination, &path("nested/data")).unwrap(),
         b"data",
     );
 }
@@ -161,8 +159,8 @@ fn refuses_external_symbolic_link_access() {
 
     let root = Directory::open(temporary.path()).unwrap();
 
-    assert!(root.read(&path("escape/data")).is_err());
-    assert!(root.replace(&path("escape/data"), b"changed").is_err());
+    assert!(File::read(&root, &path("escape/data")).is_err());
+    assert!(File::replace(&root, &path("escape/data"), b"changed").is_err());
 
     assert_eq!(
         std::fs::read(external.path().join("data")).unwrap(),

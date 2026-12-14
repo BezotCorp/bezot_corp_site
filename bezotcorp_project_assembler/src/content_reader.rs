@@ -1,12 +1,9 @@
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{io, path::Path};
 
+use bezotcorp_site_filesystem::{Directory, EntryKind, RelativePath, Json};
 use serde_json::{Map, Value};
 
 use crate::{
-    asserts::assert_file,
     content_validator::validate_section,
     string_operations::{string_at, string_field},
 };
@@ -34,9 +31,9 @@ pub(crate) struct ContentModel {
 
 impl ContentModel {
     pub(crate) fn read_content_model(project_root: &Path) -> io::Result<ContentModel> {
-        let content_dir = project_root.join("content");
+        let content_dir = Directory::open(project_root.join("content"))?;
 
-        let content_index = read_json(&content_dir.join("index.json"))?;
+        let content_index = read_json(&content_dir, &relative("index.json")?)?;
 
         let pages_section = get_required_object(&content_index, &["sections", "pages"])?;
         let blog_section = get_required_object(&content_index, &["sections", "blog"])?;
@@ -48,9 +45,9 @@ impl ContentModel {
         let posts = read_blog_posts(&content_dir, blog_section)?;
 
         Ok(Self {
-            site: read_json(&content_dir.join("website-metadata.json"))?,
-            redirects: read_json(&content_dir.join("redirects.json"))?,
-            gone: read_json(&content_dir.join("gone-routes.json"))?,
+            site: read_json(&content_dir, &relative("website-metadata.json")?)?,
+            redirects: read_json(&content_dir, &relative("redirects.json")?)?,
+            gone: read_json(&content_dir, &relative("gone-routes.json")?)?,
             versions: read_optional_versions(&content_dir)?,
             blog_entry_page_id: string_field(blog_section, "entryPageId")?.to_string(),
             pages,
@@ -59,18 +56,18 @@ impl ContentModel {
     }
 }
 
-fn read_optional_versions(content_dir: &Path) -> io::Result<Value> {
-    let path = content_dir.join("versions.json");
+fn read_optional_versions(content_dir: &Directory) -> io::Result<Value> {
+    let path = relative("versions.json")?;
 
-    if path.is_file() {
-        read_json(&path)
+    if content_dir.entry_kind(&path)? == Some(EntryKind::File) {
+        read_json(content_dir, &path)
     } else {
         Ok(serde_json::json!({ "tools": {} }))
     }
 }
 
 fn read_pages(
-    content_dir: &Path,
+    content_dir: &Directory,
     pages_section: &Map<String, Value>,
     blog_section: &Map<String, Value>,
 ) -> io::Result<Vec<Value>> {
@@ -79,16 +76,11 @@ fn read_pages(
     }
 
     let pages_index_path = safe_content_path(
-        content_dir,
         string_field(pages_section, "indexPath")?,
         "sections.pages.indexPath",
     )?;
 
-    let pages_dir = pages_index_path
-        .parent()
-        .ok_or_else(|| invalid_data_message("pages index has no parent directory"))?;
-
-    let pages_index = read_json(&pages_index_path)?;
+    let pages_index = read_json(content_dir, &pages_index_path)?;
     let page_ids = array_field(
         &pages_index,
         &["pageIds"],
@@ -114,12 +106,8 @@ fn read_pages(
             return Err(invalid_data_message("pageId must be a non-empty string"));
         }
 
-        let page_dir = pages_dir.join(page_id);
-        let page_index_path = page_dir.join("index.json");
-
-        assert_file(&page_index_path)?;
-
-        let page_index = read_json(&page_index_path)?;
+        let page_index_path = beside(&pages_index_path, &format!("{page_id}/index.json"))?;
+        let page_index = read_json(content_dir, &page_index_path)?;
 
         let locales_index = page_index
             .get("locales")
@@ -147,10 +135,8 @@ fn read_pages(
                 &format!("page \"{page_id}\" locale \"{locale}\" updatedAt"),
             )?;
 
-            let locale_path = page_dir.join(format!("{locale}.json"));
-            assert_file(&locale_path)?;
-
-            let locale_content = read_json(&locale_path)?;
+            let locale_path = beside(&pages_index_path, &format!("{page_id}/{locale}.json"))?;
+            let locale_content = read_json(content_dir, &locale_path)?;
 
             assert_no_locale_index_fields(page_id, &locale, &locale_content)?;
 
@@ -184,7 +170,7 @@ fn read_pages(
 }
 
 fn read_blog_posts(
-    content_dir: &Path,
+    content_dir: &Directory,
     blog_section: &Map<String, Value>,
 ) -> io::Result<Vec<Value>> {
     if string_field(blog_section, "status")? != "enabled" {
@@ -192,16 +178,11 @@ fn read_blog_posts(
     }
 
     let blog_index_path = safe_content_path(
-        content_dir,
         string_field(blog_section, "indexPath")?,
         "sections.blog.indexPath",
     )?;
 
-    let blog_dir = blog_index_path
-        .parent()
-        .ok_or_else(|| invalid_data_message("blog index has no parent directory"))?;
-
-    let blog_index = read_json(&blog_index_path)?;
+    let blog_index = read_json(content_dir, &blog_index_path)?;
 
     assert_status(
         blog_index.get("status"),
@@ -243,10 +224,8 @@ fn read_blog_posts(
 
         assert_safe_relative_path(post_path, &format!("blog post path \"{post_path}\""))?;
 
-        let post_file_path = blog_dir.join(post_path);
-        assert_file(&post_file_path)?;
-
-        let post = read_json(&post_file_path)?;
+        let post_file_path = beside(&blog_index_path, post_path)?;
+        let post = read_json(content_dir, &post_file_path)?;
 
         assert_non_empty_string(post.get("id"), &format!("blog post \"{post_path}\" id"))?;
 
@@ -274,11 +253,20 @@ fn read_blog_posts(
     Ok(posts)
 }
 
-fn read_json(path: &Path) -> io::Result<Value> {
-    assert_file(path)?;
+fn read_json(content_dir: &Directory, path: &RelativePath) -> io::Result<Value> {
+    if content_dir.entry_kind(path)? != Some(EntryKind::File) {
+        return Err(invalid_data_message(format!(
+            "Missing file: content/{}",
+            path.as_ref().display()
+        )));
+    }
 
-    let text = fs::read_to_string(path)?;
-    serde_json::from_str(&text).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    Json::read(content_dir, path).map_err(|error| match error {
+        bezotcorp_site_filesystem::Error::Deserialization(message) => invalid_data_message(
+            format!("content/{} is invalid: {message}", path.as_ref().display()),
+        ),
+        error => error.into(),
+    })
 }
 
 fn get_required_object<'a>(value: &'a Value, path: &[&str]) -> io::Result<&'a Map<String, Value>> {
@@ -309,7 +297,24 @@ fn array_field<'a>(value: &'a Value, path: &[&str], label: &str) -> io::Result<&
         .ok_or_else(|| invalid_data_message(format!("{label} must be an array")))
 }
 
-fn safe_content_path(content_dir: &Path, relative_path: &str, label: &str) -> io::Result<PathBuf> {
+fn safe_content_path(relative_path: &str, label: &str) -> io::Result<RelativePath> {
     assert_safe_relative_path(relative_path, label)?;
-    Ok(content_dir.join(relative_path))
+    relative(relative_path)
+}
+
+fn relative(path: &str) -> io::Result<RelativePath> {
+    RelativePath::new(path)
+        .map_err(|_| invalid_data_message(format!("\"{path}\" is not a safe relative path")))
+}
+
+/// The file `name` located in the directory that holds `index`. `name` comes
+/// from authored content: it must stay inside the content directory.
+fn beside(index: &RelativePath, name: &str) -> io::Result<RelativePath> {
+    match index.as_ref().parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => relative(&format!(
+            "{}/{name}",
+            parent.to_string_lossy().replace('\\', "/")
+        )),
+        _ => relative(name),
+    }
 }

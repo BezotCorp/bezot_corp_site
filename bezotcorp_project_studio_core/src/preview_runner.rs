@@ -1,7 +1,8 @@
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Mutex, PoisonError};
+
+use bezotcorp_site_filesystem::{Directory, TemporaryDirectory, UnsupportedEntryPolicy};
 
 use crate::assembler_runner::run_assembler_with_port;
 use crate::command_mode::CommandMode;
@@ -17,29 +18,35 @@ const PREVIEW_PORT: u16 = 4174;
 const PREVIEW_TEMP_PREFIX: &str = "bezotcorp_project_studio_core_preview_";
 const EXCLUDED_DIR_NAMES: &[&str] = &["node_modules", "prebuild", "dist", "dist-ssr"];
 
+/// The isolated copy this process previews. Owning it keeps it protected from
+/// the cleanup of any other studio instance for as long as this process lives.
+static PREVIEW_ROOT: Mutex<Option<TemporaryDirectory>> = Mutex::new(None);
+
 /// Creates an isolated copy of `project_root` under the OS temp directory so
 /// a draft can be temporarily marked published there without ever touching
 /// the real, tracked `content/` — the copy excludes install/build output
 /// directories, which the pipeline regenerates on its own.
 ///
-/// Any leftover copy from a previous preview is removed first. A preview
-/// server that is killed rather than stopped through the studio therefore
-/// leaves at most one stale copy behind, cleaned up the next time a preview
-/// starts — not accumulated indefinitely.
+/// Copies left behind by instances that no longer run are removed first, so a
+/// preview killed rather than stopped through the studio leaves at most one
+/// stale copy until the next preview starts. The copy of an instance that is
+/// still running is never touched.
 pub(crate) fn build_preview_root(project_root: &Path) -> io::Result<PathBuf> {
-    remove_previous_preview_roots()?;
+    TemporaryDirectory::remove_abandoned(PREVIEW_TEMP_PREFIX)?;
 
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let temp_root = std::env::temp_dir().join(format!(
-        "{PREVIEW_TEMP_PREFIX}{}_{stamp}",
-        std::process::id()
-    ));
+    let preview = TemporaryDirectory::create(PREVIEW_TEMP_PREFIX)?;
 
-    copy_tree(project_root, &temp_root)?;
-    Ok(temp_root)
+    Directory::open(project_root)?.copy_tree_to(
+        preview.directory(),
+        |path| !EXCLUDED_DIR_NAMES.iter().any(|excluded| path.file_name() == *excluded),
+        UnsupportedEntryPolicy::Skip,
+    )?;
+
+    let path = preview.path().to_path_buf();
+
+    *PREVIEW_ROOT.lock().unwrap_or_else(PoisonError::into_inner) = Some(preview);
+
+    Ok(path)
 }
 
 /// Starts the same "prepare final site then serve it" pipeline the `dev`
@@ -62,47 +69,4 @@ pub(crate) fn preview_route(locale: &str, slug: &str) -> String {
     } else {
         format!("{path}/")
     }
-}
-
-fn remove_previous_preview_roots() -> io::Result<()> {
-    let temp_dir = std::env::temp_dir();
-    let Ok(entries) = fs::read_dir(&temp_dir) else {
-        return Ok(());
-    };
-
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        if name.to_string_lossy().starts_with(PREVIEW_TEMP_PREFIX) {
-            let _ = fs::remove_dir_all(entry.path());
-        }
-    }
-
-    Ok(())
-}
-
-fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
-    fs::create_dir_all(destination)?;
-
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let file_name = entry.file_name();
-        if EXCLUDED_DIR_NAMES
-            .iter()
-            .any(|excluded| file_name.to_string_lossy() == *excluded)
-        {
-            continue;
-        }
-
-        let source_path = entry.path();
-        let destination_path = destination.join(&file_name);
-        let file_type = entry.file_type()?;
-
-        if file_type.is_dir() {
-            copy_tree(&source_path, &destination_path)?;
-        } else if file_type.is_file() {
-            fs::copy(&source_path, &destination_path)?;
-        }
-    }
-
-    Ok(())
 }

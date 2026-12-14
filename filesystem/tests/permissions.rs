@@ -3,14 +3,14 @@
 fn replacement_preserves_existing_permissions() {
     use std::os::unix::fs::PermissionsExt;
 
-    use bezotcorp_site_filesystem::{Directory, RelativePath};
+    use bezotcorp_site_filesystem::{Directory, RelativePath, File};
 
     let temporary = tempfile::tempdir().unwrap();
     let root = Directory::open(temporary.path()).unwrap();
     let target = RelativePath::new("data").unwrap();
     let absolute = temporary.path().join("data");
 
-    root.replace(&target, b"original").unwrap();
+    File::replace(&root, &target, b"original").unwrap();
 
     std::fs::set_permissions(
         &absolute,
@@ -18,7 +18,7 @@ fn replacement_preserves_existing_permissions() {
     )
     .unwrap();
 
-    root.replace(&target, b"updated").unwrap();
+    File::replace(&root, &target, b"updated").unwrap();
 
     assert_eq!(
         std::fs::metadata(&absolute)

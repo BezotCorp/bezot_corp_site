@@ -1,4 +1,4 @@
-use bezotcorp_site_filesystem::{Directory, RelativePath};
+use bezotcorp_site_filesystem::{Directory, RelativePath, File};
 
 fn path(value: &str) -> RelativePath {
     RelativePath::new(value).unwrap()
@@ -45,15 +45,15 @@ fn rejects_operations_through_external_directory_links() {
     let root = Directory::open(temporary.path()).unwrap();
 
     assert!(root.open_directory(&path("escape")).is_err());
-    assert!(root.read(&path("escape/data")).is_err());
-    assert!(root.replace(&path("escape/data"), b"modified").is_err());
-    assert!(root.remove_file(&path("escape/data")).is_err());
+    assert!(File::read(&root, &path("escape/data")).is_err());
+    assert!(File::replace(&root, &path("escape/data"), b"modified").is_err());
+    assert!(File::remove(&root, &path("escape/data")).is_err());
     assert!(root.create_directories(&path("escape/new")).is_err());
 
-    root.replace(&path("source"), b"source").unwrap();
+    File::replace(&root, &path("source"), b"source").unwrap();
 
     assert!(
-        root.copy_new(&path("source"), &root, &path("escape/new"))
+        File::copy_new(&root, &path("source"), &root, &path("escape/new"))
             .is_err()
     );
 

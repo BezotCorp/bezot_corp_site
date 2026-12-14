@@ -1,10 +1,10 @@
 use std::fs;
 
-use bezotcorp_site_common::{PageEditorState, read_json};
+use bezotcorp_site_common::PageEditorState;
 use serde_json::Value;
 
 use crate::page_writer::save_page;
-use crate::tests::support::temporary_project_root;
+use crate::tests::support::{read_json, temporary_project_root};
 
 #[test]
 fn saves_page_and_registers_it_in_pages_index() {

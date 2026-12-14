@@ -1,10 +1,12 @@
-use std::{io, path::Path};
+use std::io;
 
-use bezotcorp_site_common::{LocalizedContentSummary, invalid_data, read_json};
+use bezotcorp_site_common::{LocalizedContentSummary, invalid_data};
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 pub(crate) fn read_page_locales(
-    page_dir: &Path,
+    project: &Directory,
+    page_dir: &RelativePath,
     page_index: &Value,
 ) -> io::Result<Vec<LocalizedContentSummary>> {
     let locale_index = page_index
@@ -14,7 +16,8 @@ pub(crate) fn read_page_locales(
     let mut locales = Vec::new();
 
     for (locale, metadata) in locale_index {
-        let content = read_json(&page_dir.join(format!("{locale}.json")))?;
+        let content: Value =
+            Json::read(&project, &page_dir.join(&RelativePath::new(format!("{locale}.json"))?))?;
         locales.push(localized_summary(locale, metadata, &content)?);
     }
 

@@ -17,7 +17,7 @@ pub(crate) fn save_post_with_core(project_root: &Path, editor: &PostEditorState)
         &source,
     )?;
 
-    if output.status.success() {
+    if output.is_success() {
         Ok(())
     } else {
         Err(studio_core_failure(&output))
@@ -33,7 +33,7 @@ pub(crate) fn delete_post_with_core(project_root: &Path, post_id: &str) -> io::R
         post_id.into(),
     ])?;
 
-    if output.status.success() {
+    if output.is_success() {
         Ok(())
     } else {
         Err(studio_core_failure(&output))

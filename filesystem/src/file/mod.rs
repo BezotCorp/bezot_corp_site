@@ -1,6 +1,5 @@
-mod atomic_write;
-mod conditional_write;
-mod copy;
-mod read;
+mod file;
+mod write_outcome;
 
-pub use conditional_write::WriteOutcome;
+pub use file::File;
+pub use write_outcome::WriteOutcome;

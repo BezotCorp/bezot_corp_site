@@ -1,26 +1,55 @@
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::ser::{PrettyFormatter, Serializer};
 
-use crate::{Directory, Error, RelativePath, Result, WriteOutcome};
+use crate::{Directory, Error, JsonIndentation, RelativePath, Result, WriteOutcome, File};
 
-impl Directory {
-    pub fn read_json<T: DeserializeOwned>(
-        &self,
+pub struct Json;
+
+impl Json {
+    pub fn read<T: DeserializeOwned>(
+        directory: &Directory,
         path: &RelativePath,
     ) -> Result<T> {
-        serde_json::from_slice(&self.read(path)?)
+        serde_json::from_slice(&File::read(directory, path)?)
             .map_err(|error| Error::Deserialization(error.to_string()))
     }
 
-    pub fn write_json<T: Serialize>(
-        &self,
+    /// Writes pretty-printed JSON indented with two spaces and
+    /// terminated by a newline.
+    pub fn write<T: Serialize>(
+        directory: &Directory,
         path: &RelativePath,
         value: &T,
     ) -> Result<WriteOutcome> {
-        let mut bytes = serde_json::to_vec_pretty(value)
+        Self::write_indented(directory, path, value, JsonIndentation::Spaces(2))
+    }
+
+    /// Writes pretty-printed JSON with an explicit indentation and
+    /// terminated by a newline.
+    ///
+    /// Map keys keep the order produced by the serialized value.
+    pub fn write_indented<T: Serialize>(
+        directory: &Directory,
+        path: &RelativePath,
+        value: &T,
+        indentation: JsonIndentation,
+    ) -> Result<WriteOutcome> {
+        let unit = match indentation {
+            JsonIndentation::Spaces(count) => vec![b' '; usize::from(count)],
+            JsonIndentation::Tab => vec![b'\t'],
+        };
+        let mut bytes = Vec::new();
+        let mut serializer = Serializer::with_formatter(
+            &mut bytes,
+            PrettyFormatter::with_indent(&unit),
+        );
+
+        value
+            .serialize(&mut serializer)
             .map_err(|error| Error::Serialization(error.to_string()))?;
 
         bytes.push(b'\n');
 
-        self.replace_if_changed(path, &bytes)
+        File::replace_if_changed(directory, path, &bytes)
     }
 }

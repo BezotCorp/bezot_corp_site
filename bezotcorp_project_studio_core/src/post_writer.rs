@@ -1,12 +1,12 @@
-use std::fs;
 use std::io;
 use std::path::Path;
 
 use bezotcorp_site_common::{
     PostEditorState,
     block_definition::{BlockDataset, load_block_dataset},
-    invalid_data, invalid_input, read_json, validate_blocks,
+    invalid_data, invalid_input, validate_blocks,
 };
+use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
 use crate::post_document::PostDocument;
@@ -17,11 +17,18 @@ pub(crate) fn save_post(project_root: &Path, editor: &PostEditorState) -> io::Re
     validate_editor(editor)?;
     record_slug_redirects_if_changed(project_root, editor)?;
 
-    let content_dir = project_root.join("content");
+    let project = Directory::open(project_root)?;
     let post_relative_path = format!("posts/{}/{}.json", editor.date, editor.id);
-    let post_path = content_dir.join("blog").join(&post_relative_path);
-    write_post_document(&post_path, editor)?;
-    update_blog_index(&content_dir.join("blog/index.json"), &post_relative_path)
+    let post_path = RelativePath::new(format!("content/blog/{post_relative_path}"))?;
+
+    // The document is written before the index lists it: an interruption
+    // between the two leaves an unlisted document, never a dangling entry.
+    write_post_document(&project, &post_path, editor)?;
+    update_blog_index(
+        &project,
+        &RelativePath::new("content/blog/index.json")?,
+        &post_relative_path,
+    )
 }
 
 fn record_slug_redirects_if_changed(
@@ -131,22 +138,26 @@ fn validate_date(value: &str) -> io::Result<()> {
     }
 }
 
-fn write_post_document(post_path: &Path, editor: &PostEditorState) -> io::Result<()> {
-    let parent = post_path
-        .parent()
-        .ok_or_else(|| invalid_input("post path has no parent directory"))?;
-    fs::create_dir_all(parent)?;
+fn write_post_document(
+    project: &Directory,
+    post_path: &RelativePath,
+    editor: &PostEditorState,
+) -> io::Result<()> {
+    if let Some(parent) = post_path.as_ref().parent() {
+        project.create_directories(&RelativePath::new(parent)?)?;
+    }
 
-    let document = PostDocument::from(editor);
-    let source = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&document).map_err(invalid_data)?
-    );
-    fs::write(post_path, source)
+    Json::write(&project, post_path, &PostDocument::from(editor))?;
+
+    Ok(())
 }
 
-fn update_blog_index(index_path: &Path, post_relative_path: &str) -> io::Result<()> {
-    let mut index = read_json(index_path)?;
+fn update_blog_index(
+    project: &Directory,
+    index_path: &RelativePath,
+    post_relative_path: &str,
+) -> io::Result<()> {
+    let mut index: Value = Json::read(&project, index_path)?;
     let post_paths = index
         .get_mut("postPaths")
         .and_then(Value::as_array_mut)
@@ -158,16 +169,8 @@ fn update_blog_index(index_path: &Path, post_relative_path: &str) -> io::Result<
 
     if !already_indexed {
         post_paths.insert(0, Value::String(post_relative_path.to_string()));
-        write_json(index_path, &index)?;
+        Json::write(&project, index_path, &index)?;
     }
 
     Ok(())
-}
-
-fn write_json(path: &Path, value: &Value) -> io::Result<()> {
-    let source = format!(
-        "{}\n",
-        serde_json::to_string_pretty(value).map_err(invalid_data)?
-    );
-    fs::write(path, source)
 }

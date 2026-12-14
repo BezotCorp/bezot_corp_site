@@ -28,11 +28,11 @@ pub(crate) fn list_media(project_root: &Path) -> io::Result<Vec<MediaAsset>> {
         "json".into(),
     ])?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(studio_core_failure(&output));
     }
 
-    serde_json::from_slice(&output.stdout).map_err(invalid_data)
+    serde_json::from_slice(output.stdout()).map_err(invalid_data)
 }
 
 pub(crate) fn upload_media(project_root: &Path, source_path: &Path) -> io::Result<MediaAsset> {
@@ -44,9 +44,9 @@ pub(crate) fn upload_media(project_root: &Path, source_path: &Path) -> io::Resul
         source_path.as_os_str().to_owned(),
     ])?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(studio_core_failure(&output));
     }
 
-    serde_json::from_slice(&output.stdout).map_err(invalid_data)
+    serde_json::from_slice(output.stdout()).map_err(invalid_data)
 }

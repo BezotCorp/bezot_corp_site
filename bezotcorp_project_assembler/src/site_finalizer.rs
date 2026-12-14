@@ -1,3 +1,4 @@
+use bezotcorp_site_filesystem::File;
 mod document_renderer;
 mod finalized_files;
 mod rewrite_rules_builder;
@@ -6,16 +7,17 @@ mod sitemap_builder;
 mod structured_data;
 
 use std::{
-    fs, io,
+    io,
     path::{Component, Path, PathBuf},
 };
 
 use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_filesystem::RelativePath;
 use time::OffsetDateTime;
 
 use crate::{
-    content_reader::ContentModel, render_manifest::RenderManifest, rendered_route::RenderedRoute,
-    site_context::SiteContext,
+    confined_directory::open_directory_rejecting_links, content_reader::ContentModel,
+    render_manifest::RenderManifest, rendered_route::RenderedRoute, site_context::SiteContext,
 };
 use document_renderer::DocumentRenderer;
 use finalized_files::FinalizedFiles;
@@ -37,7 +39,8 @@ impl SiteFinalizer {
         content: &ContentModel,
     ) -> io::Result<usize> {
         let context = SiteContext::new(content)?;
-        let template = fs::read_to_string(dist_dir.join("index.html"))?;
+        let dist = open_directory_rejecting_links(dist_dir, "production output")?;
+        let template = File::read_string(&dist, &RelativePath::new("index.html")?)?;
         let renderer = DocumentRenderer::new(&context, template)?;
         let mut files = FinalizedFiles::new();
 
@@ -70,7 +73,7 @@ impl SiteFinalizer {
             RewriteRulesBuilder::new(&context).build(&manifest.routes),
         )?;
 
-        files.write_into(dist_dir)?;
+        files.write_into(&dist)?;
 
         Ok(manifest.routes.len())
     }

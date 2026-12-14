@@ -16,7 +16,7 @@ pub(crate) fn save_page_with_core(project_root: &Path, editor: &PageEditorState)
         &source,
     )?;
 
-    if output.status.success() {
+    if output.is_success() {
         Ok(())
     } else {
         Err(studio_core_failure(&output))
@@ -32,7 +32,7 @@ pub(crate) fn delete_page_with_core(project_root: &Path, page_id: &str) -> io::R
         page_id.into(),
     ])?;
 
-    if output.status.success() {
+    if output.is_success() {
         Ok(())
     } else {
         Err(studio_core_failure(&output))

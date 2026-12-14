@@ -1,10 +1,9 @@
 use std::fs;
 
-use bezotcorp_site_common::read_json;
 use serde_json::Value;
 
 use crate::redirect_writer::record_slug_redirect;
-use crate::tests::support::temporary_project_root;
+use crate::tests::support::{read_json, temporary_project_root};
 
 #[test]
 fn records_a_redirect_when_the_slug_changes() {

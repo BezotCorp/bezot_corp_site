@@ -16,11 +16,45 @@ pub struct HttpClient {
 }
 
 impl HttpClient {
+    /// Creates a client that honors the proxy settings of the environment.
     pub fn new(
         user_agent: &str,
         connect_timeout: Duration,
         request_timeout: Duration,
         maximum_response_bytes: usize,
+    ) -> Result<Self> {
+        Self::build(
+            user_agent,
+            connect_timeout,
+            request_timeout,
+            maximum_response_bytes,
+            true,
+        )
+    }
+
+    /// Creates a client that never uses a proxy, for services running
+    /// on the same machine.
+    pub fn direct(
+        user_agent: &str,
+        connect_timeout: Duration,
+        request_timeout: Duration,
+        maximum_response_bytes: usize,
+    ) -> Result<Self> {
+        Self::build(
+            user_agent,
+            connect_timeout,
+            request_timeout,
+            maximum_response_bytes,
+            false,
+        )
+    }
+
+    fn build(
+        user_agent: &str,
+        connect_timeout: Duration,
+        request_timeout: Duration,
+        maximum_response_bytes: usize,
+        use_proxy: bool,
     ) -> Result<Self> {
         if connect_timeout.is_zero()
             || request_timeout.is_zero()
@@ -31,12 +65,17 @@ impl HttpClient {
             ));
         }
 
-        let client = Client::builder()
+        let mut builder = Client::builder()
             .user_agent(user_agent)
             .connect_timeout(connect_timeout)
             .timeout(request_timeout)
-            .redirect(Policy::none())
-            .build()?;
+            .redirect(Policy::none());
+
+        if !use_proxy {
+            builder = builder.no_proxy();
+        }
+
+        let client = builder.build()?;
 
         Ok(Self {
             client,

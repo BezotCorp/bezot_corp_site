@@ -120,14 +120,3 @@ pub(crate) fn assert_no_locale_index_fields(
 
     Ok(())
 }
-
-pub(crate) fn assert_file(path: &Path) -> io::Result<()> {
-    if !path.is_file() {
-        return Err(invalid_data_message(format!(
-            "Missing file: {}",
-            path.display()
-        )));
-    }
-
-    Ok(())
-}

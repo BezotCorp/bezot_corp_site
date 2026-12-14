@@ -66,11 +66,11 @@ pub(crate) fn generate_draft(
 
     let output = run_editorial_ai(&args)?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(editorial_ai_failure(&output));
     }
 
-    serde_json::from_slice(&output.stdout).map_err(invalid_data)
+    serde_json::from_slice(output.stdout()).map_err(invalid_data)
 }
 
 pub(crate) fn run_review(project_root: &Path, model: &str) -> io::Result<Vec<PostReview>> {
@@ -85,11 +85,11 @@ pub(crate) fn run_review(project_root: &Path, model: &str) -> io::Result<Vec<Pos
 
     let output = run_editorial_ai(&args)?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(editorial_ai_failure(&output));
     }
 
-    serde_json::from_slice(&output.stdout).map_err(invalid_data)
+    serde_json::from_slice(output.stdout()).map_err(invalid_data)
 }
 
 pub(crate) fn list_models(project_root: &Path) -> io::Result<Vec<OllamaModel>> {
@@ -97,11 +97,11 @@ pub(crate) fn list_models(project_root: &Path) -> io::Result<Vec<OllamaModel>> {
 
     let output = run_editorial_ai(&args)?;
 
-    if !output.status.success() {
+    if !output.is_success() {
         return Err(editorial_ai_failure(&output));
     }
 
-    serde_json::from_slice(&output.stdout).map_err(invalid_data)
+    serde_json::from_slice(output.stdout()).map_err(invalid_data)
 }
 
 fn invalid_data(error: impl std::error::Error) -> io::Error {

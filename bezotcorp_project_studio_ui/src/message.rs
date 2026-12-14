@@ -190,8 +190,10 @@ impl Message {
             }
             Self::StopPreview => {
                 if let Some(session) = state.preview.take() {
-                    preview_client::stop_preview(session.pid);
-                    state.notice = Some("Aperçu arrêté.".to_string());
+                    match preview_client::stop_preview(&session) {
+                        Ok(()) => state.notice = Some("Aperçu arrêté.".to_string()),
+                        Err(error) => state.error = Some(error.to_string()),
+                    }
                 }
             }
             Self::OpenPreviewUrl(url) => {

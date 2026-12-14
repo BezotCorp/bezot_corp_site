@@ -1,49 +1,38 @@
-use std::{
-    fs,
-    io::{self, Write},
-    path::{Path, PathBuf},
-};
+use std::{io, path::Path};
 
-use bincode_next::config;
-use ron::ser::PrettyConfig;
+use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_filesystem::{Directory, Error, RelativePath, Binary, Ron};
 
-use crate::{assembler_state::AssemblerState, content_validator::invalid_data};
+use crate::{assembler_state::AssemblerState, confined_directory::reject_symbolic_links};
 
+const STATE_DIRECTORY: &str = "prebuild/.assembler";
+const STATE_RON: &str = "prebuild/.assembler/state.ron";
+const STATE_BIN: &str = "prebuild/.assembler/state.bin";
+
+/// Reads the state of the previous assembly: the binary state first, the RON
+/// state when the binary one is unreadable. The RON state is the recovery
+/// copy of the binary one.
 pub(crate) fn load_state(project_root: &Path) -> io::Result<Option<AssemblerState>> {
-    let bin_path = state_bin_path(project_root);
-    let ron_path = state_ron_path(project_root);
+    let project = Directory::open(project_root)?;
+    let bin_path = RelativePath::new(STATE_BIN)?;
+    let ron_path = RelativePath::new(STATE_RON)?;
 
-    reject_symlink(&project_root.join("prebuild"))?;
-    reject_symlink(&state_dir(project_root))?;
-    reject_symlink(&bin_path)?;
-    reject_symlink(&ron_path)?;
+    reject_symbolic_links(&project, &bin_path, "assembler state")?;
+    reject_symbolic_links(&project, &ron_path, "assembler state")?;
 
-    let binary_error = match fs::read(&bin_path) {
-        Ok(bytes) => {
-            match bincode_next::serde::decode_from_slice::<AssemblerState, _>(
-                &bytes,
-                config::standard(),
-            ) {
-                Ok((state, bytes_read))
-                    if bytes_read == bytes.len() && state.has_supported_version() =>
-                {
-                    return Ok(Some(state));
-                }
-                Ok(_) => Some(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "unsupported or incomplete binary state",
-                )),
-                Err(error) => Some(invalid_data(error)),
-            }
-        }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(error),
+    let binary_error = match Binary::read::<AssemblerState>(&project, &bin_path) {
+        Ok(state) if state.has_supported_version() => return Ok(Some(state)),
+        Ok(_) => Some(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "unsupported or incomplete binary state",
+        )),
+        Err(Error::Io(error)) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(Error::Io(error)) => return Err(error),
+        Err(error) => Some(error.into()),
     };
 
-    match fs::read_to_string(&ron_path) {
-        Ok(text) => {
-            let state = ron::from_str::<AssemblerState>(&text).map_err(invalid_data)?;
-
+    match Ron::read::<AssemblerState>(&project, &ron_path) {
+        Ok(state) => {
             if !state.has_supported_version() {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -57,93 +46,32 @@ pub(crate) fn load_state(project_root: &Path) -> io::Result<Option<AssemblerStat
 
             Ok(Some(state))
         }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => match binary_error {
+        Err(Error::Io(error)) if error.kind() == io::ErrorKind::NotFound => match binary_error {
             Some(error) => Err(error),
             None => Ok(None),
         },
-        Err(error) => Err(error),
+        Err(Error::Deserialization(message)) => Err(invalid_data(message)),
+        Err(error) => Err(error.into()),
     }
 }
 
+/// Writes both copies of the state. The two writes are individually atomic,
+/// but they are not one transaction: an interruption between them leaves a
+/// binary state and a RON state of different assemblies, and the binary one
+/// is read first.
 pub(crate) fn store_state(state: &AssemblerState) -> io::Result<()> {
-    let dir = state_dir(&state.project_root);
+    let project = Directory::open(&state.project_root)?;
+    let directory = RelativePath::new(STATE_DIRECTORY)?;
+    let ron_path = RelativePath::new(STATE_RON)?;
+    let bin_path = RelativePath::new(STATE_BIN)?;
 
-    reject_symlink(&state.project_root.join("prebuild"))?;
-    reject_symlink(&dir)?;
+    reject_symbolic_links(&project, &directory, "assembler state")?;
+    project.create_directories(&directory)?;
+    reject_symbolic_links(&project, &ron_path, "assembler state")?;
+    reject_symbolic_links(&project, &bin_path, "assembler state")?;
 
-    fs::create_dir_all(&dir)?;
-
-    let ron_path = state_ron_path(&state.project_root);
-    let bin_path = state_bin_path(&state.project_root);
-
-    let pretty = PrettyConfig::new()
-        .depth_limit(8)
-        .separate_tuple_members(true)
-        .enumerate_arrays(true);
-
-    let ron_text = ron::ser::to_string_pretty(state, pretty).map_err(invalid_data)?;
-
-    let bin_bytes =
-        bincode_next::serde::encode_to_vec(state, config::standard()).map_err(invalid_data)?;
-
-    write_if_changed(&ron_path, ron_text.as_bytes())?;
-    write_if_changed(&bin_path, &bin_bytes)?;
+    Ron::write(&project, &ron_path, state)?;
+    Binary::write(&project, &bin_path, state)?;
 
     Ok(())
-}
-
-fn state_dir(project_root: &Path) -> PathBuf {
-    project_root.join("prebuild").join(".assembler")
-}
-
-fn state_ron_path(project_root: &Path) -> PathBuf {
-    state_dir(project_root).join("state.ron")
-}
-
-fn state_bin_path(project_root: &Path) -> PathBuf {
-    state_dir(project_root).join("state.bin")
-}
-
-fn write_if_changed(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    reject_symlink(path)?;
-
-    match fs::read(path) {
-        Ok(existing) if existing == bytes => return Ok(()),
-        Ok(_) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error),
-    }
-
-    let parent = path.parent().ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            "state file has no parent directory",
-        )
-    })?;
-
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-
-    if let Ok(metadata) = fs::metadata(path) {
-        temporary
-            .as_file()
-            .set_permissions(metadata.permissions())?;
-    }
-
-    temporary.write_all(bytes)?;
-    temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| error.error)?;
-
-    Ok(())
-}
-
-fn reject_symlink(path: &Path) -> io::Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("symbolic link in assembler state: {}", path.display()),
-        )),
-        Ok(_) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
-    }
 }
