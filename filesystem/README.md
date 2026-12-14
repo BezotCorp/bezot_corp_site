@@ -43,3 +43,17 @@ Application-level schema versioning belongs to the consumer.
 ## Validation
 
 Linux, Windows and macOS are covered by the CI matrix.
+
+## Entry inspection and traversal
+
+Entry inspection distinguishes regular files, directories,
+symbolic links and other filesystem entries.
+
+Traversal rejects unsupported entries by default. Callers may
+explicitly choose to skip them when copying a selected tree.
+
+Symbolic-link validation is not a transactional guarantee against
+concurrent changes to the filesystem.
+
+Trusted file locations can be resolved into a parent directory
+capability and a relative filename.

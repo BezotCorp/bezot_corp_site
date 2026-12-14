@@ -48,6 +48,18 @@ impl ProcessOutput {
 }
 
 impl ProcessCommand {
+    /// Runs an interactive command or persistent service until exit.
+    pub async fn run_until_exit(&self) -> Result<()> {
+        let mut child = self.build().spawn()?;
+        let status = child.wait().await?;
+
+        if status.success() {
+            Ok(())
+        } else {
+            Err(Error::ProcessFailed(status))
+        }
+    }
+
     /// Executes a process with inherited terminal streams.
     pub async fn run(&self, deadline: Duration) -> Result<()> {
         if deadline.is_zero() {
@@ -61,7 +73,7 @@ impl ProcessCommand {
         let status = match timeout(deadline, child.wait()).await {
             Ok(result) => result?,
             Err(_) => {
-                child.kill().await?;
+                let _ = child.kill().await;
                 return Err(Error::Timeout);
             }
         };
@@ -128,11 +140,11 @@ impl ProcessCommand {
         match timeout(deadline, operation).await {
             Ok(Ok(output)) => Ok(output),
             Ok(Err(error)) => {
-                child.kill().await?;
+                let _ = child.kill().await;
                 Err(error)
             }
             Err(_) => {
-                child.kill().await?;
+                let _ = child.kill().await;
                 Err(Error::Timeout)
             }
         }

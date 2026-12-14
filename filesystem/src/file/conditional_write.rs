@@ -1,6 +1,6 @@
 use std::io::{ErrorKind, Read};
 
-use crate::{Directory, RelativePath, Result};
+use crate::{Directory, Error, RelativePath, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WriteOutcome {
@@ -18,6 +18,17 @@ impl Directory {
         path: &RelativePath,
         contents: &[u8],
     ) -> Result<WriteOutcome> {
+        match self.handle().symlink_metadata(path) {
+            Ok(metadata) if !metadata.is_file() => {
+                return Err(Error::UnsupportedEntry(
+                    path.as_ref().to_path_buf(),
+                ));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+
         match self.handle().open(path) {
             Ok(mut file) => {
                 if file.metadata()?.len() == contents.len() as u64 {

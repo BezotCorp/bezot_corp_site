@@ -9,3 +9,9 @@ pub use error::{Error, Result};
 pub use http::{HttpClient, HttpResponse};
 pub use ipc::JsonSession;
 pub use process::{ProcessCommand, ProcessOutput, locate_executable};
+
+mod runtime;
+
+pub use runtime::block_on;
+
+pub use process::ManagedService;

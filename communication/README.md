@@ -66,3 +66,21 @@ authentication, authorization and protocol semantics.
 
 Native Linux, Windows and macOS CI validates the production API.
 HTTP integration tests use a local server and require no external service.
+
+## Persistent services
+
+Ordinary commands inherit their existing process group.
+
+Managed services explicitly create an isolated process group
+on Unix or a Job Object on Windows. The service handle owns
+the corresponding process lifecycle.
+
+Explicit shutdown terminates the group and waits for completion.
+Dropping the handle requests termination without waiting.
+
+Processes that deliberately escape their operating-system group
+are outside this guarantee.
+
+Synchronous applications can reuse the library runtime through
+`block_on`. Asynchronous applications should use the asynchronous
+API directly.

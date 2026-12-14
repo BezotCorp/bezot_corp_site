@@ -22,3 +22,15 @@ pub enum Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+impl From<Error> for std::io::Error {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Io(error) => error,
+            error @ Error::InvalidPath(_) => {
+                Self::new(std::io::ErrorKind::InvalidInput, error)
+            }
+            error => Self::new(std::io::ErrorKind::InvalidData, error),
+        }
+    }
+}
