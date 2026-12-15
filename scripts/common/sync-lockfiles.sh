@@ -8,6 +8,7 @@ crates=(
     common
     filesystem
     communication
+    ollama
     bezotcorp_project_assembler
     bezotcorp_project_editorial_ai
     bezotcorp_project_studio_core

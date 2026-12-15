@@ -10,3 +10,4 @@ serde_json = "1"
 
 bezotcorp_site_common = { path = "../common" }
 bezotcorp_site_communication = { path = "../communication" }
+bezotcorp_ollama = { path = "../ollama" }

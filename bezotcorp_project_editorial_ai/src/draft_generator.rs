@@ -5,7 +5,7 @@ use bezotcorp_site_common::{PostEditorState, new_uuid, today_yyyy_mm_dd};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::ollama_client::generate_json;
+use bezotcorp_ollama::generate_json;
 use crate::post_bridge::save_post_via_core;
 
 const FR_TITLE_PREFIX: &str = "Édito IA : ";

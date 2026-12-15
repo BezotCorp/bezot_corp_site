@@ -2,7 +2,6 @@ mod content_loader;
 mod draft_generator;
 mod editorial_audit;
 mod editorial_review;
-mod ollama_client;
 mod post_bridge;
 mod project_paths;
 
@@ -15,7 +14,7 @@ use bezotcorp_site_common::invalid_data;
 use draft_generator::generate_draft;
 use editorial_audit::audit_editorial_content;
 use editorial_review::review_editorial_content;
-use ollama_client::list_models;
+use bezotcorp_ollama::list_models;
 use project_paths::resolve_project_root;
 
 fn main() -> ExitCode {
