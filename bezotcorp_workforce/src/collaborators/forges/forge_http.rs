@@ -34,7 +34,7 @@ impl ForgeHttp {
         authorization: &str,
     ) -> io::Result<Value> {
         let headers = self.headers(authorization)?;
-        let client = Self::client()?;
+        let client = self.client()?;
 
         block_on(async {
             client
@@ -53,7 +53,7 @@ impl ForgeHttp {
         body: &Value,
     ) -> io::Result<Value> {
         let headers = self.headers(authorization)?;
-        let client = Self::client()?;
+        let client = self.client()?;
 
         block_on(async {
             client
@@ -88,13 +88,23 @@ impl ForgeHttp {
         Ok(headers)
     }
 
-    fn client() -> io::Result<HttpClient> {
-        HttpClient::new(
-            "bezotcorp_workforce",
-            CONNECT_TIMEOUT,
-            REQUEST_TIMEOUT,
-            MAXIMUM_RESPONSE_BYTES,
-        )
-        .map_err(io::Error::other)
+    fn client(&self) -> io::Result<HttpClient> {
+        let client = if self.configuration.uses_loopback_http() {
+            HttpClient::direct(
+                "bezotcorp_workforce",
+                CONNECT_TIMEOUT,
+                REQUEST_TIMEOUT,
+                MAXIMUM_RESPONSE_BYTES,
+            )
+        } else {
+            HttpClient::new(
+                "bezotcorp_workforce",
+                CONNECT_TIMEOUT,
+                REQUEST_TIMEOUT,
+                MAXIMUM_RESPONSE_BYTES,
+            )
+        };
+
+        client.map_err(io::Error::other)
     }
 }

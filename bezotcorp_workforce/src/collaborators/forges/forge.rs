@@ -119,10 +119,13 @@ impl Forge {
 
         let remote_url = Url::parse(remote).map_err(io::Error::other)?;
 
-        if remote_url.scheme() != "https" {
+        if !self
+            .configuration
+            .allows_authenticated_git_transport(&remote_url)
+        {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "Authenticated Git transport requires HTTPS",
+                "Authenticated Git transport requires HTTPS outside loopback",
             ));
         }
 

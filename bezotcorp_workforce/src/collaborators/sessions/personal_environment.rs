@@ -4,8 +4,8 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use crate::collaborators::{
-    Assignment, Environment, LongTermMemory, Mailbox, Message, MessageKind, Registry, DirectoryLock,
-    ToolState, WorkingMemory,
+    DirectoryLock, Environment, LongTermMemory, Mailbox, Message, MessageKind, Registry, ToolState,
+    WorkingMemory,
 };
 use crate::invalid_input::invalid_input;
 use crate::tools::{ToolCatalog, WebPage, WebQuery};
@@ -132,9 +132,8 @@ impl<E: Environment> Environment for PersonalEnvironment<'_, E> {
 
         let professional_workspace = self.inner.context()?;
         let working_memory = self.memory.context()?;
-        let assignment = Assignment::load(self.directory)?;
 
-        let tool_requests = ToolState::load(self.directory, &assignment)?.context();
+        let tool_requests = ToolState::load(self.directory)?.context();
 
         let tasks = match (self.registry, self.key) {
             (Some(team), Some(key)) => team.tasks(
@@ -200,18 +199,12 @@ impl<E: Environment> Environment for PersonalEnvironment<'_, E> {
                 self.save_memory(result)
             }
 
-            "list_tool_requests" => {
-                let assignment = Assignment::load(self.directory)?;
-
-                Ok(ToolState::load(self.directory, &assignment)?.context())
-            }
+            "list_tool_requests" => Ok(ToolState::load(self.directory)?.context()),
 
             "request_tool" => {
                 let _lock = DirectoryLock::tool_administration(self.directory)?;
 
-                let assignment = Assignment::load(self.directory)?;
-
-                let mut state = ToolState::load(self.directory, &assignment)?;
+                let mut state = ToolState::load(self.directory)?;
 
                 state.request(
                     self.directory,

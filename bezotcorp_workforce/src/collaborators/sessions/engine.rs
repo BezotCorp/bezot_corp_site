@@ -59,7 +59,8 @@ impl<'a> Engine<'a> {
                 "recent_results": recent_results,
             });
 
-            let decision = Decision::request(self.model, self.persona, &context, &available_actions)?;
+            let decision =
+                Decision::request(self.model, self.persona, &context, &available_actions)?;
 
             let (_, action) = decision.into_parts();
 
@@ -114,7 +115,7 @@ impl<'a> Engine<'a> {
     fn current_registry(&self) -> io::Result<(Assignment, ToolRegistry)> {
         let assignment = Assignment::load(self.directory)?;
 
-        let state = ToolState::load(self.directory, &assignment)?;
+        let state = ToolState::load(self.directory)?;
 
         let definitions = self
             .catalog

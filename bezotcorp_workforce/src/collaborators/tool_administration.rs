@@ -5,7 +5,7 @@ use std::{
 
 use serde_json::{json, Value};
 
-use crate::collaborators::{Assignment, Attention, DirectoryLock, Registry, ToolState};
+use crate::collaborators::{Attention, DirectoryLock, Registry, ToolState};
 
 pub(crate) struct ToolAdministration<'a> {
     team: &'a Registry,
@@ -18,8 +18,7 @@ impl<'a> ToolAdministration<'a> {
 
     pub(crate) fn describe(&self, key: &str) -> io::Result<Value> {
         let directory = self.team.directory(key)?;
-        let assignment = Assignment::load(&directory)?;
-        let state = ToolState::load(&directory, &assignment)?;
+        let state = ToolState::load(&directory)?;
 
         Ok(json!({
             "collaborator": key,
@@ -81,9 +80,7 @@ impl<'a> ToolAdministration<'a> {
     }
 
     fn state(directory: &Path) -> io::Result<ToolState> {
-        let assignment = Assignment::load(directory)?;
-
-        ToolState::load(directory, &assignment)
+        ToolState::load(directory)
     }
 
     fn notify(directory: &Path, operation: &str, name: &str) {

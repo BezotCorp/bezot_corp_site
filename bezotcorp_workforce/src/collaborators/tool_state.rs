@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{Assignment, ToolRequest};
+use crate::collaborators::ToolRequest;
 use crate::invalid_input::invalid_input;
 use crate::tools::{ToolCatalog, ToolRegistry};
 
@@ -20,52 +20,32 @@ pub(crate) struct ToolState {
 }
 
 impl ToolState {
-    pub(crate) fn initialize(
-        directory: &Path,
-        assignment: &Assignment,
-        initial_permissions: &[String],
-    ) -> io::Result<()> {
+    pub(crate) fn initialize(directory: &Path, initial_permissions: &[String]) -> io::Result<()> {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new("tool-state.json")?;
 
         if storage.entry_kind(&path)?.is_some() {
-            Self::load(directory, assignment)?;
+            Self::load(directory)?;
             return Ok(());
         }
 
-        let granted = if assignment.legacy_tools().is_empty() {
-            initial_permissions.to_vec()
-        } else {
-            assignment.legacy_tools().to_vec()
+        let state = Self {
+            granted: initial_permissions.to_vec(),
+            requests: Vec::new(),
         };
-
-        let requests = Self::load_legacy_requests(directory)?;
-
-        let state = Self { granted, requests };
 
         state.validate()?;
         state.save(directory)
     }
 
-    pub(crate) fn load(directory: &Path, assignment: &Assignment) -> io::Result<Self> {
+    pub(crate) fn load(directory: &Path) -> io::Result<Self> {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new("tool-state.json")?;
 
-        if storage.entry_kind(&path)?.is_some() {
-            let content = File::read(&storage, &path)?;
-            let state: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
-
-            state.validate()?;
-            return Ok(state);
-        }
-
-        let state = Self {
-            granted: assignment.legacy_tools().to_vec(),
-            requests: Self::load_legacy_requests(directory)?,
-        };
+        let content = File::read(&storage, &path)?;
+        let state: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
         state.validate()?;
-        state.save(directory)?;
 
         Ok(state)
     }
@@ -224,18 +204,5 @@ impl ToolState {
         let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
         File::replace(&storage, &path, &content).map_err(io::Error::from)
-    }
-
-    fn load_legacy_requests(directory: &Path) -> io::Result<Vec<ToolRequest>> {
-        let storage = Directory::open(directory)?;
-        let path = RelativePath::new("tool-requests.json")?;
-
-        if storage.entry_kind(&path)?.is_none() {
-            return Ok(Vec::new());
-        }
-
-        let content = File::read(&storage, &path)?;
-
-        serde_json::from_slice(&content).map_err(invalid_data)
     }
 }

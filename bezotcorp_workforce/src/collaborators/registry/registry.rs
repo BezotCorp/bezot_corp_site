@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{Assignment, CollaboratorRecord, Identity, DirectoryLock, ToolState};
+use crate::collaborators::{Assignment, CollaboratorRecord, DirectoryLock, Identity, ToolState};
 use crate::invalid_input::invalid_input;
 
 #[derive(Debug)]
@@ -127,7 +127,7 @@ impl Registry {
 
             result["role"] = json!(assignment.role());
 
-            let tool_state = ToolState::load(&directory, &assignment)?;
+            let tool_state = ToolState::load(&directory)?;
 
             result["tools"] = json!(tool_state.granted());
         } else {

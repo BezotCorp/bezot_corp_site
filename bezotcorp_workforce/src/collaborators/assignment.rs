@@ -11,9 +11,6 @@ use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 pub(crate) struct Assignment {
     organization: String,
     role: String,
-
-    #[serde(default, rename = "tools", skip_serializing)]
-    legacy_tools: Vec<String>,
 }
 
 impl Assignment {
@@ -21,7 +18,6 @@ impl Assignment {
         let assignment = Self {
             organization: organization.trim().to_string(),
             role: role.trim().to_string(),
-            legacy_tools: Vec::new(),
         };
 
         assignment.validate()?;
@@ -73,10 +69,6 @@ impl Assignment {
         &self.role
     }
 
-    pub(crate) fn legacy_tools(&self) -> &[String] {
-        &self.legacy_tools
-    }
-
     fn validate(&self) -> io::Result<()> {
         if self.organization.trim().is_empty() {
             return Err(invalid_data("Missing collaborator organization"));
@@ -84,10 +76,6 @@ impl Assignment {
 
         if self.role.trim().is_empty() {
             return Err(invalid_data("Missing collaborator role"));
-        }
-
-        if self.legacy_tools.iter().any(|tool| tool.trim().is_empty()) {
-            return Err(invalid_data("Empty legacy collaborator tool permission"));
         }
 
         Ok(())

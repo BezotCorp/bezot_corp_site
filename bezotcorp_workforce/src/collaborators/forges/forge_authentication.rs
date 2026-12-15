@@ -17,10 +17,6 @@ pub(crate) enum ForgeAuthentication {
 }
 
 impl ForgeAuthentication {
-    pub(crate) fn is_github_cli(&self) -> bool {
-        matches!(self, Self::GitHubCli)
-    }
-
     pub(crate) fn validate_for(&self, kind: ForgeKind) -> io::Result<()> {
         if kind == ForgeKind::Gitea && !matches!(self, Self::TokenEnvironment { .. }) {
             return Err(invalid_input("Gitea requires token authentication"));

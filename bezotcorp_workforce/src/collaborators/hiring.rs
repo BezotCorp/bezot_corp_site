@@ -60,7 +60,7 @@ impl<'a> Hiring<'a> {
 
         assignment.initialize(self.directory)?;
 
-        ToolState::initialize(self.directory, &assignment, &permissions)?;
+        ToolState::initialize(self.directory, &permissions)?;
 
         let identity = match Identity::load(self.directory)? {
             Some(identity) => identity,

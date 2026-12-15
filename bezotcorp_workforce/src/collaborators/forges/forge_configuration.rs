@@ -54,6 +54,14 @@ impl ForgeConfiguration {
         &self.authentication
     }
 
+    pub(crate) fn allows_authenticated_git_transport(&self, url: &Url) -> bool {
+        url.scheme() == "https" || (url.scheme() == "http" && self.uses_loopback_http())
+    }
+
+    pub(crate) fn uses_loopback_http(&self) -> bool {
+        self.base_url.scheme() == "http" && Self::is_loopback(&self.base_url)
+    }
+
     fn is_loopback(url: &Url) -> bool {
         let Some(host) = url.host_str() else {
             return false;

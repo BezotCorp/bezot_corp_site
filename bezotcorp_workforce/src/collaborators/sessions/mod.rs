@@ -16,5 +16,4 @@ pub(crate) use editorial_session::EditorialSession;
 pub(crate) use engine::Engine;
 pub(crate) use environment::Environment;
 pub(crate) use personal_environment::PersonalEnvironment;
-pub(crate) use result_history::ResultHistory;
 pub(crate) use scheduler::Scheduler;
