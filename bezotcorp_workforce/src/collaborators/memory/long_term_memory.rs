@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, io, path::Path};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use bezotcorp_ollama::generate_json;
@@ -18,8 +18,10 @@ const CONSOLIDATION_THRESHOLD: usize = 4;
 const MAXIMUM_CONSOLIDATION_MEMORY_BYTES: usize = 24 * 1024;
 const MAXIMUM_CONSOLIDATION_OBSERVATION_BYTES: usize = 48 * 1024;
 const MAXIMUM_CONSOLIDATION_NOTE_BYTES: usize = 24 * 1024;
+const STORAGE_FILE: &str = "long-term-memory.json";
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct LongTermMemory {
     entries: Vec<MemoryEntry>,
     observations: Vec<MemoryObservation>,
@@ -27,10 +29,24 @@ pub(crate) struct LongTermMemory {
 
 impl LongTermMemory {
     pub(crate) fn load(directory: &Path) -> io::Result<Self> {
-        Ok(Self {
-            entries: Self::load_file(directory, "long-term-memory.json")?,
-            observations: Self::load_file(directory, "memory-observations.json")?,
-        })
+        let directory = Directory::open(directory)?;
+        let path = RelativePath::new(STORAGE_FILE)?;
+
+        if directory.entry_kind(&path)?.is_none() {
+            return Ok(Self::default());
+        }
+
+        let content = File::read(&directory, &path)?;
+
+        if content.len() > MAXIMUM_STORAGE_BYTES {
+            return Err(invalid_data("Memory storage limit exceeded"));
+        }
+
+        let memory: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
+
+        memory.validate()?;
+
+        Ok(memory)
     }
 
     pub(crate) fn context(&self, query: &Value) -> io::Result<Value> {
@@ -129,7 +145,7 @@ impl LongTermMemory {
             self.observations.drain(0..remove);
         }
 
-        Self::save_file(directory, "memory-observations.json", &self.observations)
+        self.save(directory)
     }
 
     pub(crate) fn consolidate(
@@ -227,53 +243,68 @@ Réponds uniquement en JSON :
                 .get("topic")
                 .and_then(Value::as_str)
                 .ok_or_else(|| invalid_data("Missing consolidated memory topic"))?;
+
             let content = memory
                 .get("content")
                 .and_then(Value::as_str)
                 .ok_or_else(|| invalid_data("Missing consolidated memory content"))?;
+
             let key = topic.trim().to_ascii_lowercase();
 
-            if !seen.insert(key.clone()) {
+            if !seen.insert(key) {
                 return Err(invalid_data("Duplicate consolidated memory topic"));
             }
+
             entries.push(MemoryEntry::new(topic, content)?);
         }
 
-        Self::save_file(directory, "long-term-memory.json", &entries)?;
+        let next = Self {
+            entries,
+            observations: Vec::new(),
+        };
 
-        self.entries = entries;
-        self.observations.clear();
+        next.save(directory)?;
 
-        Self::save_file(directory, "memory-observations.json", &self.observations)
+        *self = next;
+
+        Ok(())
     }
 
-    fn load_file<T>(directory: &Path, name: &str) -> io::Result<Vec<T>>
-    where
-        T: for<'de> Deserialize<'de>,
-    {
-        let directory = Directory::open(directory)?;
-        let path = RelativePath::new(name)?;
-
-        if directory.entry_kind(&path)?.is_none() {
-            return Ok(Vec::new());
+    fn validate(&self) -> io::Result<()> {
+        if self.entries.len() > MAXIMUM_ENTRIES {
+            return Err(invalid_data("Too many durable memories"));
         }
 
-        let content = File::read(&directory, &path)?;
-
-        if content.len() > MAXIMUM_STORAGE_BYTES {
-            return Err(invalid_data("Memory storage limit exceeded"));
+        if self.observations.len() > MAXIMUM_OBSERVATIONS {
+            return Err(invalid_data("Too many memory observations"));
         }
 
-        serde_json::from_slice(&content).map_err(invalid_data)
+        let mut topics = BTreeSet::new();
+
+        for entry in &self.entries {
+            let context = entry.context();
+
+            let topic = context["topic"]
+                .as_str()
+                .ok_or_else(|| invalid_data("Missing memory topic"))?
+                .trim()
+                .to_ascii_lowercase();
+
+            if !topics.insert(topic) {
+                return Err(invalid_data("Duplicate memory topic"));
+            }
+        }
+
+        Ok(())
     }
 
-    fn save_file<T>(directory: &Path, name: &str, value: &T) -> io::Result<()>
-    where
-        T: serde::Serialize + ?Sized,
-    {
+    fn save(&self, directory: &Path) -> io::Result<()> {
+        self.validate()?;
+
         let directory = Directory::open(directory)?;
-        let path = RelativePath::new(name)?;
-        let content = serde_json::to_vec_pretty(value).map_err(invalid_data)?;
+        let path = RelativePath::new(STORAGE_FILE)?;
+
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
         if content.len() > MAXIMUM_STORAGE_BYTES {
             return Err(invalid_data("Memory storage limit exceeded"));

@@ -134,19 +134,33 @@ impl Forge {
             &self.access.token()?,
         )
         .header_line();
-        let scoped_header = format!("http.{remote}.extraHeader");
 
-        let command = ProcessCommand::new(locate_executable("BEZOTCORP_GIT", "git")?)
+        let scoped_header = format!("http.{remote}.extraHeader");
+        let loopback_http =
+            remote_url.scheme() == "http" && self.configuration.uses_loopback_http();
+
+        let mut command = ProcessCommand::new(locate_executable("BEZOTCORP_GIT", "git")?)
             .args(args)
             .current_dir(&self.root)
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("GIT_CONFIG_COUNT", "3")
+            .env(
+                "GIT_CONFIG_COUNT",
+                if loopback_http { "4" } else { "3" },
+            )
             .env("GIT_CONFIG_KEY_0", "credential.helper")
             .env("GIT_CONFIG_VALUE_0", "")
             .env("GIT_CONFIG_KEY_1", &scoped_header)
             .env("GIT_CONFIG_VALUE_1", &authorization)
             .env("GIT_CONFIG_KEY_2", "http.followRedirects")
             .env("GIT_CONFIG_VALUE_2", "false");
+
+        if loopback_http {
+            let scoped_proxy = format!("http.{remote}.proxy");
+
+            command = command
+                .env("GIT_CONFIG_KEY_3", scoped_proxy)
+                .env("GIT_CONFIG_VALUE_3", "");
+        }
 
         ProcessText::new(command, "git").run()
     }

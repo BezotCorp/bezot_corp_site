@@ -184,6 +184,25 @@ impl ToolState {
             return Err(invalid_data("Too many tool requests"));
         }
 
+        let mut pending = BTreeSet::new();
+
+        for request in &self.requests {
+            request.validate()?;
+            Self::validate_tool_name(request.name())?;
+
+            if request.status() == "pending" {
+                if self.granted.iter().any(|tool| tool == request.name()) {
+                    return Err(invalid_data(
+                        "Granted tool cannot have a pending request",
+                    ));
+                }
+
+                if !pending.insert(request.name()) {
+                    return Err(invalid_data("Duplicate pending tool request"));
+                }
+            }
+        }
+
         Ok(())
     }
 

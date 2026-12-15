@@ -49,3 +49,33 @@ fn https_remains_allowed_for_authenticated_git_transport() {
     assert!(!configuration.uses_loopback_http());
     assert!(configuration.allows_authenticated_git_transport(&remote));
 }
+
+#[test]
+fn loopback_configuration_does_not_allow_non_loopback_http_remote() {
+    let configuration = ForgeConfiguration::new(
+        ForgeKind::Gitea,
+        "http://127.0.0.1:3000",
+        token_authentication(),
+    )
+    .expect("loopback HTTP forge must be accepted");
+
+    let remote = Url::parse("http://192.168.1.10:3000/owner/repository.git")
+        .expect("test remote must be valid");
+
+    assert!(!configuration.allows_authenticated_git_transport(&remote));
+}
+
+#[test]
+fn localhost_http_remote_is_allowed() {
+    let configuration = ForgeConfiguration::new(
+        ForgeKind::Gitea,
+        "http://localhost:3000",
+        token_authentication(),
+    )
+    .expect("localhost forge must be accepted");
+
+    let remote = Url::parse("http://localhost:3000/owner/repository.git")
+        .expect("test remote must be valid");
+
+    assert!(configuration.allows_authenticated_git_transport(&remote));
+}
