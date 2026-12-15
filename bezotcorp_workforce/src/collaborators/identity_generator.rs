@@ -3,8 +3,7 @@ use std::io;
 use bezotcorp_ollama::generate_json;
 use bezotcorp_site_common::invalid_data;
 
-use crate::collaborators::assignment::Assignment;
-use crate::collaborators::identity::Identity;
+use crate::collaborators::{Assignment, Identity};
 
 const IDENTITY_PROMPT: &str = r#"
 Tu es un nouveau collaborateur IA.
@@ -65,25 +64,30 @@ Réponds uniquement avec cet objet JSON :
 }
 "#;
 
-pub(crate) fn generate_identity(
-    model: &str,
-    assignment: &Assignment,
-) -> io::Result<Identity> {
-    let context = serde_json::json!({
-        "organization": assignment.organization(),
-        "role": assignment.role(),
-    });
+pub(crate) struct IdentityGenerator<'a> {
+    model: &'a str,
+    assignment: &'a Assignment,
+}
 
-    let prompt = format!(
-        "Affectation professionnelle :\n{context}\n\n{IDENTITY_PROMPT}",
-    );
+impl<'a> IdentityGenerator<'a> {
+    pub(crate) fn new(model: &'a str, assignment: &'a Assignment) -> Self {
+        Self { model, assignment }
+    }
 
-    let value = generate_json(model, &prompt)?;
+    pub(crate) fn generate(&self) -> io::Result<Identity> {
+        let context = serde_json::json!({
+            "organization": self.assignment.organization(),
+            "role": self.assignment.role(),
+        });
 
-    let identity: Identity =
-        serde_json::from_value(value).map_err(invalid_data)?;
+        let prompt = format!("Affectation professionnelle :\n{context}\n\n{IDENTITY_PROMPT}",);
 
-    identity.validate()?;
+        let value = generate_json(self.model, &prompt)?;
 
-    Ok(identity)
+        let identity: Identity = serde_json::from_value(value).map_err(invalid_data)?;
+
+        identity.validate()?;
+
+        Ok(identity)
+    }
 }

@@ -1,7 +1,7 @@
 use std::io;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 
@@ -10,15 +10,10 @@ pub(crate) struct MemoryEntry {
     topic: String,
     content: String,
     updated_at: String,
-    evidence_count: u32,
 }
 
 impl MemoryEntry {
-    pub(crate) fn new(
-        topic: &str,
-        content: &str,
-        evidence_count: u32,
-    ) -> io::Result<Self> {
+    pub(crate) fn new(topic: &str, content: &str) -> io::Result<Self> {
         let topic = topic.trim();
         let content = content.trim();
 
@@ -34,16 +29,7 @@ impl MemoryEntry {
             topic: topic.to_string(),
             content: content.to_string(),
             updated_at: today_yyyy_mm_dd(),
-            evidence_count: evidence_count.max(1),
         })
-    }
-
-    pub(crate) fn topic(&self) -> &str {
-        &self.topic
-    }
-
-    pub(crate) fn evidence_count(&self) -> u32 {
-        self.evidence_count
     }
 
     pub(crate) fn context(&self) -> Value {
@@ -51,7 +37,6 @@ impl MemoryEntry {
             "topic": self.topic,
             "content": self.content,
             "updated_at": self.updated_at,
-            "evidence_count": self.evidence_count,
         })
     }
 }

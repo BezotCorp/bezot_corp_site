@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{
-    new_uuid, today_yyyy_mm_dd,
-};
+use bezotcorp_site_common::{new_uuid, today_yyyy_mm_dd};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct CollaboratorRecord {

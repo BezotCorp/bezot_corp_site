@@ -1,6 +1,9 @@
-use std::io;
+use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
+
+use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Identity {
@@ -14,6 +17,32 @@ pub(crate) struct Identity {
 }
 
 impl Identity {
+    pub(crate) fn load(directory: &Path) -> io::Result<Option<Self>> {
+        let directory = Directory::open(directory)?;
+        let path = RelativePath::new("identity.json")?;
+
+        if directory.entry_kind(&path)?.is_none() {
+            return Ok(None);
+        }
+
+        let content = File::read(&directory, &path)?;
+        let identity: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
+
+        identity.validate()?;
+
+        Ok(Some(identity))
+    }
+
+    pub(crate) fn save(&self, directory: &Path) -> io::Result<()> {
+        self.validate()?;
+
+        let directory = Directory::open(directory)?;
+        let path = RelativePath::new("identity.json")?;
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+
+        File::replace(&directory, &path, &content).map_err(io::Error::from)
+    }
+
     pub(crate) fn full_name(&self) -> String {
         format!("{} {}", self.first_name, self.last_name)
     }

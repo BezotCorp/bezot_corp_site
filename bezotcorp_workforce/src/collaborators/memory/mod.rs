@@ -4,6 +4,9 @@ mod memory_observation;
 mod note;
 mod working_memory;
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) use long_term_memory::LongTermMemory;
 pub(crate) use memory_entry::MemoryEntry;
 pub(crate) use memory_observation::MemoryObservation;

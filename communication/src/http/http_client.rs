@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use reqwest::{
@@ -30,6 +31,42 @@ impl HttpClient {
             maximum_response_bytes,
             true,
         )
+    }
+
+    /// Creates a client whose hostname is bound to an already
+    /// validated socket address. Proxies are disabled so that the
+    /// validated destination is also the destination actually used.
+    pub fn resolved(
+        user_agent: &str,
+        connect_timeout: Duration,
+        request_timeout: Duration,
+        maximum_response_bytes: usize,
+        host: &str,
+        address: SocketAddr,
+    ) -> Result<Self> {
+        if connect_timeout.is_zero()
+            || request_timeout.is_zero()
+            || maximum_response_bytes == 0
+            || host.trim().is_empty()
+        {
+            return Err(Error::InvalidConfiguration(
+                "resolved HTTP client configuration is invalid",
+            ));
+        }
+
+        let client = Client::builder()
+            .user_agent(user_agent)
+            .connect_timeout(connect_timeout)
+            .timeout(request_timeout)
+            .redirect(Policy::none())
+            .no_proxy()
+            .resolve(host, address)
+            .build()?;
+
+        Ok(Self {
+            client,
+            maximum_response_bytes,
+        })
     }
 
     /// Creates a client that never uses a proxy, for services running

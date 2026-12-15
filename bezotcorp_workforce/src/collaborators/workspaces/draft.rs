@@ -40,38 +40,29 @@ impl Draft {
         &self.article
     }
 
-    pub(crate) fn require_submittable(
-        &self,
-        today: &str,
-    ) -> io::Result<()> {
+    pub(crate) fn require_submittable(&self, today: &str) -> io::Result<()> {
         self.require_editable()?;
 
-        if self.scheduled_date.as_deref()
+        if self
+            .scheduled_date
+            .as_deref()
             .is_some_and(|date| date > today)
         {
-            return Err(io::Error::other(
-                "Draft is scheduled for a future date",
-            ));
+            return Err(io::Error::other("Draft is scheduled for a future date"));
         }
 
         Ok(())
     }
 
-    pub(crate) fn submitted_pull_request(
-        &self,
-    ) -> Option<&str> {
+    pub(crate) fn submitted_pull_request(&self) -> Option<&str> {
         self.submitted_pull_request.as_deref()
     }
 
     pub(crate) fn is_editable(&self) -> bool {
-        !self.abandoned
-            && self.submitted_pull_request.is_none()
+        !self.abandoned && self.submitted_pull_request.is_none()
     }
 
-    pub(crate) fn revise(
-        &mut self,
-        mut article: PostEditorState,
-    ) -> io::Result<()> {
+    pub(crate) fn revise(&mut self, mut article: PostEditorState) -> io::Result<()> {
         self.require_editable()?;
 
         article.id = self.article.id.clone();
@@ -84,10 +75,7 @@ impl Draft {
         Ok(())
     }
 
-    pub(crate) fn schedule(
-        &mut self,
-        date: String,
-    ) -> io::Result<()> {
+    pub(crate) fn schedule(&mut self, date: String) -> io::Result<()> {
         self.require_editable()?;
         self.scheduled_date = Some(date);
 
@@ -109,14 +97,9 @@ impl Draft {
         Ok(())
     }
 
-    pub(crate) fn record_submission(
-        &mut self,
-        pull_request: String,
-    ) -> io::Result<()> {
+    pub(crate) fn record_submission(&mut self, pull_request: String) -> io::Result<()> {
         if pull_request.trim().is_empty() {
-            return Err(io::Error::other(
-                "Missing editorial pull request URL",
-            ));
+            return Err(io::Error::other("Missing editorial pull request URL"));
         }
 
         if let Some(previous) = self.submitted_pull_request() {
@@ -137,59 +120,9 @@ impl Draft {
 
     fn require_editable(&self) -> io::Result<()> {
         if !self.is_editable() {
-            return Err(io::Error::other(
-                "Draft is no longer editable",
-            ));
+            return Err(io::Error::other("Draft is no longer editable"));
         }
 
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use bezotcorp_site_common::PostEditorState;
-
-    use crate::collaborators::workspaces::Draft;
-
-    #[test]
-    fn repeated_submission_is_idempotent() {
-        let mut draft = Draft::new(PostEditorState::default());
-
-        let url = "https://github.com/example/site/pull/42";
-
-        draft.record_submission(url.to_string()).unwrap();
-        draft.record_submission(url.to_string()).unwrap();
-
-        assert_eq!(draft.submitted_pull_request(), Some(url));
-        assert!(!draft.is_editable());
-    }
-
-    #[test]
-    fn conflicting_submission_is_rejected() {
-        let mut draft = Draft::new(PostEditorState::default());
-
-        let original = "https://github.com/example/site/pull/42";
-
-        draft.record_submission(original.to_string()).unwrap();
-
-        assert!(
-            draft.record_submission(
-                "https://github.com/example/site/pull/43".to_string(),
-            ).is_err()
-        );
-
-        assert_eq!(
-            draft.submitted_pull_request(),
-            Some(original),
-        );
-    }
-
-    #[test]
-    fn empty_submission_is_rejected() {
-        let mut draft = Draft::new(PostEditorState::default());
-
-        assert!(draft.record_submission(String::new()).is_err());
-        assert!(draft.is_editable());
     }
 }

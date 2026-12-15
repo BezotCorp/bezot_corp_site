@@ -1,6 +1,9 @@
+use std::{io, path::Path};
+
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::PostEditorState;
+use bezotcorp_site_common::{invalid_data, PostEditorState};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Mission {
@@ -19,6 +22,29 @@ pub(crate) struct Mission {
 }
 
 impl Mission {
+    pub(crate) fn load(directory: &Path) -> io::Result<Option<Self>> {
+        let directory = Directory::open(directory)?;
+        let path = RelativePath::new("mission.json")?;
+
+        if directory.entry_kind(&path)?.is_none() {
+            return Ok(None);
+        }
+
+        let content = File::read(&directory, &path)?;
+
+        serde_json::from_slice(&content)
+            .map(Some)
+            .map_err(invalid_data)
+    }
+
+    pub(crate) fn save(&self, directory: &Path) -> io::Result<()> {
+        let directory = Directory::open(directory)?;
+        let path = RelativePath::new("mission.json")?;
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+
+        File::replace(&directory, &path, &content).map_err(io::Error::from)
+    }
+
     pub(crate) fn new(
         date: String,
         branch: String,
@@ -73,17 +99,11 @@ impl Mission {
         self.prepared_tree.as_deref()
     }
 
-    pub(crate) fn record_base_commit(
-        &mut self,
-        commit: String,
-    ) {
+    pub(crate) fn record_base_commit(&mut self, commit: String) {
         self.base_commit = Some(commit);
     }
 
-    pub(crate) fn record_prepared_tree(
-        &mut self,
-        tree: String,
-    ) {
+    pub(crate) fn record_prepared_tree(&mut self, tree: String) {
         self.prepared_tree = Some(tree);
     }
 

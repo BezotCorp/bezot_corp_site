@@ -3,7 +3,7 @@ use std::io;
 use serde::Deserialize;
 
 use bezotcorp_ollama::generate_json;
-use bezotcorp_site_common::{PostEditorState, invalid_data};
+use bezotcorp_site_common::{invalid_data, PostEditorState};
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct ContributionMessage {
@@ -20,8 +20,7 @@ impl ContributionMessage {
         template: &str,
         article: &PostEditorState,
     ) -> io::Result<Self> {
-        let article =
-            serde_json::to_string(article).map_err(invalid_data)?;
+        let article = serde_json::to_string(article).map_err(invalid_data)?;
 
         let prompt = format!(
             r#"Tu es un collaborateur éditorial de BezotCorp.
@@ -57,26 +56,19 @@ Réponds uniquement avec cet objet JSON :
         );
 
         let value = generate_json(model, &prompt)?;
-        let message: Self =
-            serde_json::from_value(value).map_err(invalid_data)?;
+        let message: Self = serde_json::from_value(value).map_err(invalid_data)?;
 
         if message.commit_title.trim().is_empty()
             || message.commit_body.trim().is_empty()
             || message.pull_request_body.trim().is_empty()
         {
-            return Err(io::Error::other(
-                "Incomplete contribution message",
-            ));
+            return Err(io::Error::other("Incomplete contribution message"));
         }
 
         Ok(message)
     }
 
     pub(crate) fn into_parts(self) -> (String, String, String) {
-        (
-            self.commit_title,
-            self.commit_body,
-            self.pull_request_body,
-        )
+        (self.commit_title, self.commit_body, self.pull_request_body)
     }
 }

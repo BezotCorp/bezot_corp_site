@@ -12,11 +12,7 @@ pub(crate) struct MemoryObservation {
 }
 
 impl MemoryObservation {
-    pub(crate) fn new(
-        action: String,
-        success: bool,
-        result: Value,
-    ) -> Self {
+    pub(crate) fn new(action: String, success: bool, result: Value) -> Self {
         Self {
             date: today_yyyy_mm_dd(),
             action,

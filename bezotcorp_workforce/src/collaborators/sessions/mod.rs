@@ -1,10 +1,20 @@
 mod editorial_environment;
+mod editorial_session;
+mod empty_environment;
+mod engine;
 mod environment;
-mod worker;
-pub(crate) use worker::work;
+mod error_summary;
 mod personal_environment;
-mod execute_action;
-mod run_engine;
-mod run_session;
+mod result_history;
+mod scheduler;
 
-pub(crate) use run_session::run_session;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use editorial_environment::EditorialEnvironment;
+pub(crate) use editorial_session::EditorialSession;
+pub(crate) use engine::Engine;
+pub(crate) use environment::Environment;
+pub(crate) use personal_environment::PersonalEnvironment;
+pub(crate) use result_history::ResultHistory;
+pub(crate) use scheduler::Scheduler;

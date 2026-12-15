@@ -40,9 +40,8 @@ impl AttentionListener {
             return Ok(());
         }
 
-        self.socket.set_read_timeout(Some(
-            maximum.min(CROSS_PROCESS_RESCAN),
-        ))?;
+        self.socket
+            .set_read_timeout(Some(maximum.min(CROSS_PROCESS_RESCAN)))?;
 
         let mut buffer = [0_u8; 1];
 
@@ -52,7 +51,10 @@ impl AttentionListener {
                 if matches!(
                     error.kind(),
                     io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-                ) => Ok(()),
+                ) =>
+            {
+                Ok(())
+            }
             Err(error) => Err(error),
         }
     }
@@ -60,9 +62,7 @@ impl AttentionListener {
 
 impl Drop for AttentionListener {
     fn drop(&mut self) {
-        if fs::read_to_string(&self.path)
-            .is_ok_and(|value| value.trim() == self.address)
-        {
+        if fs::read_to_string(&self.path).is_ok_and(|value| value.trim() == self.address) {
             let _ = fs::remove_file(&self.path);
         }
     }

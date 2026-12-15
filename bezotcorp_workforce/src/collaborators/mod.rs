@@ -1,45 +1,66 @@
+mod assignment;
 mod attention;
 mod attention_event;
 mod attention_listener;
 mod attention_state;
-mod assignment;
-mod tool_request;
-mod tool_request_store;
-mod tool_administration;
-mod tasks;
-mod registry;
-mod memory;
 mod communication;
 mod contribution_message;
-mod session_lock;
-mod recover_submission;
-mod mission;
-mod mission_store;
-mod forges;
-mod repositories;
-mod run_mission;
+mod contribution_run;
+mod decisions;
+mod directory_lock;
 mod experience;
-mod experience_store;
+mod forges;
+mod hiring;
 mod identity;
 mod identity_generator;
-mod identity_store;
-mod initialize;
-mod decisions;
+mod memory;
+mod mission;
+mod mission_start;
+mod registry;
+mod repositories;
 mod resources;
 mod sessions;
+mod task;
+mod task_board;
+mod tasks;
+mod tool_administration;
+mod tool_request;
+mod tool_state;
 mod workspaces;
 
-pub(crate) use communication::Mailbox;
-pub(crate) use memory::WorkingMemory;
-pub(crate) use tool_administration::{
-    decline_tool, describe_tools, grant_tool, revoke_tool,
-};
-pub(crate) use sessions::work;
-pub(crate) use registry::Registry;
-pub(crate) use initialize::{hire, initialize};
-pub(crate) use repositories::ContributionTarget;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use assignment::Assignment;
+pub(crate) use attention::Attention;
+pub(crate) use attention_event::AttentionEvent;
+pub(crate) use attention_listener::AttentionListener;
+pub(crate) use attention_state::AttentionState;
+pub(crate) use communication::{Mailbox, Message, MessageKind};
+pub(crate) use contribution_message::ContributionMessage;
+pub(crate) use contribution_run::ContributionRun;
+pub(crate) use decisions::{Action, Decision};
+pub(crate) use directory_lock::DirectoryLock;
+pub(crate) use experience::Experience;
 pub(crate) use forges::{
-    ForgeAuthentication, ForgeConfiguration, ForgeIdentity, ForgeKind,
-    ForgeRegistry,
+    Forge, ForgeAuthentication, ForgeConfiguration, ForgeIdentity, ForgeKind, ForgeRegistry,
+    GitHubAppCredentials, RepositoryName, BASE_BRANCH,
 };
-pub(crate) use sessions::run_session;
+pub(crate) use hiring::Hiring;
+pub(crate) use identity::Identity;
+pub(crate) use identity_generator::IdentityGenerator;
+pub(crate) use memory::{LongTermMemory, Note, WorkingMemory};
+pub(crate) use mission::Mission;
+pub(crate) use mission_start::MissionStart;
+pub(crate) use registry::{CollaboratorRecord, Registry};
+pub(crate) use repositories::{ContributionTarget, GitCommand, Repository};
+pub(crate) use resources::{ResourcePolicy, SessionBudget};
+pub(crate) use sessions::{
+    EditorialEnvironment, EditorialSession, Engine, Environment, PersonalEnvironment, Scheduler,
+};
+pub(crate) use task::Task;
+pub(crate) use task_board::TaskBoard;
+pub(crate) use tool_administration::ToolAdministration;
+pub(crate) use tool_request::ToolRequest;
+pub(crate) use tool_state::ToolState;
+pub(crate) use workspaces::{CalendarDate, Draft, EditorialInstructions, Workspace};

@@ -1,17 +1,13 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::io;
-use std::path::Path;
+use std::{collections::BTreeSet, io, path::Path};
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use bezotcorp_ollama::generate_json;
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::memory::{
-    MemoryEntry, MemoryObservation, WorkingMemory,
-};
+use crate::collaborators::memory::{MemoryEntry, MemoryObservation, WorkingMemory};
 
 const MAXIMUM_ENTRIES: usize = 64;
 const MAXIMUM_CONTEXT_BYTES: usize = 8 * 1024;
@@ -19,6 +15,9 @@ const MAXIMUM_OBSERVATIONS: usize = 256;
 const MAXIMUM_OBSERVATION_BYTES: usize = 8 * 1024;
 const MAXIMUM_STORAGE_BYTES: usize = 2 * 1024 * 1024;
 const CONSOLIDATION_THRESHOLD: usize = 4;
+const MAXIMUM_CONSOLIDATION_MEMORY_BYTES: usize = 24 * 1024;
+const MAXIMUM_CONSOLIDATION_OBSERVATION_BYTES: usize = 48 * 1024;
+const MAXIMUM_CONSOLIDATION_NOTE_BYTES: usize = 24 * 1024;
 
 #[derive(Debug, Default)]
 pub(crate) struct LongTermMemory {
@@ -29,21 +28,12 @@ pub(crate) struct LongTermMemory {
 impl LongTermMemory {
     pub(crate) fn load(directory: &Path) -> io::Result<Self> {
         Ok(Self {
-            entries: Self::load_file(
-                directory,
-                "long-term-memory.json",
-            )?,
-            observations: Self::load_file(
-                directory,
-                "memory-observations.json",
-            )?,
+            entries: Self::load_file(directory, "long-term-memory.json")?,
+            observations: Self::load_file(directory, "memory-observations.json")?,
         })
     }
 
-    pub(crate) fn context(
-        &self,
-        query: &Value,
-    ) -> io::Result<Value> {
+    pub(crate) fn context(&self, query: &Value) -> io::Result<Value> {
         let query = serde_json::to_string(query)
             .map_err(invalid_data)?
             .to_lowercase();
@@ -74,23 +64,14 @@ impl LongTermMemory {
             })
             .collect::<Vec<_>>();
 
-        ranked.sort_by(|left, right| {
-            right
-                .0
-                .cmp(&left.0)
-                .then_with(|| right.1.cmp(&left.1))
-        });
+        ranked.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| right.1.cmp(&left.1)));
 
         let mut selected = Vec::new();
 
         for (_, _, memory) in ranked {
             selected.push(memory);
 
-            if serde_json::to_vec(&selected)
-                .map_err(invalid_data)?
-                .len()
-                > MAXIMUM_CONTEXT_BYTES
-            {
+            if serde_json::to_vec(&selected).map_err(invalid_data)?.len() > MAXIMUM_CONTEXT_BYTES {
                 selected.pop();
                 break;
             }
@@ -102,11 +83,7 @@ impl LongTermMemory {
         }))
     }
 
-    pub(crate) fn observe(
-        &mut self,
-        result: &Value,
-        directory: &Path,
-    ) -> io::Result<()> {
+    pub(crate) fn observe(&mut self, result: &Value, directory: &Path) -> io::Result<()> {
         let action = result
             .get("action")
             .and_then(Value::as_str)
@@ -133,9 +110,7 @@ impl LongTermMemory {
             .unwrap_or(false);
 
         let mut compact = result.clone();
-        let size = serde_json::to_vec(&compact)
-            .map_err(invalid_data)?
-            .len();
+        let size = serde_json::to_vec(&compact).map_err(invalid_data)?.len();
 
         if size > MAXIMUM_OBSERVATION_BYTES {
             compact = json!({
@@ -146,22 +121,15 @@ impl LongTermMemory {
             });
         }
 
-        self.observations.push(MemoryObservation::new(
-            action,
-            success,
-            compact,
-        ));
+        self.observations
+            .push(MemoryObservation::new(action, success, compact));
 
         if self.observations.len() > MAXIMUM_OBSERVATIONS {
             let remove = self.observations.len() - MAXIMUM_OBSERVATIONS;
             self.observations.drain(0..remove);
         }
 
-        Self::save_file(
-            directory,
-            "memory-observations.json",
-            &self.observations,
-        )
+        Self::save_file(directory, "memory-observations.json", &self.observations)
     }
 
     pub(crate) fn consolidate(
@@ -175,13 +143,39 @@ impl LongTermMemory {
             return Ok(());
         }
 
-        let current: Vec<_> = self
-            .entries
-            .iter()
-            .map(MemoryEntry::context)
-            .collect();
+        let mut current = Vec::new();
 
-        let notes = working_memory.snapshot(32 * 1024)?;
+        for entry in self.entries.iter().rev() {
+            current.push(entry.context());
+
+            if serde_json::to_vec(&current).map_err(invalid_data)?.len()
+                > MAXIMUM_CONSOLIDATION_MEMORY_BYTES
+            {
+                current.pop();
+                break;
+            }
+        }
+
+        current.reverse();
+
+        let mut observations = Vec::new();
+
+        for observation in self.observations.iter().rev() {
+            observations.push(serde_json::to_value(observation).map_err(invalid_data)?);
+
+            if serde_json::to_vec(&observations)
+                .map_err(invalid_data)?
+                .len()
+                > MAXIMUM_CONSOLIDATION_OBSERVATION_BYTES
+            {
+                observations.pop();
+                break;
+            }
+        }
+
+        observations.reverse();
+
+        let notes = working_memory.snapshot(MAXIMUM_CONSOLIDATION_NOTE_BYTES)?;
 
         let prompt = format!(
             r#"Tu consolides la mémoire durable d'un collaborateur IA.
@@ -210,12 +204,9 @@ Réponds uniquement en JSON :
     {{"topic": "...", "content": "..."}}
   ]
 }}"#,
-            current = serde_json::to_string(&current)
-                .map_err(invalid_data)?,
-            observations = serde_json::to_string(&self.observations)
-                .map_err(invalid_data)?,
-            notes = serde_json::to_string(&notes)
-                .map_err(invalid_data)?,
+            current = serde_json::to_string(&current).map_err(invalid_data)?,
+            observations = serde_json::to_string(&observations).map_err(invalid_data)?,
+            notes = serde_json::to_string(&notes).map_err(invalid_data)?,
         );
 
         let value = generate_json(model, &prompt)?;
@@ -228,74 +219,35 @@ Réponds uniquement en JSON :
             return Err(invalid_data("Too many consolidated memories"));
         }
 
-        let previous = self
-            .entries
-            .iter()
-            .map(|entry| {
-                (
-                    entry.topic().trim().to_ascii_lowercase(),
-                    entry.evidence_count(),
-                )
-            })
-            .collect::<BTreeMap<_, _>>();
-
         let mut entries = Vec::new();
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = BTreeSet::new();
 
         for memory in memories {
             let topic = memory
                 .get("topic")
                 .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    invalid_data("Missing consolidated memory topic")
-                })?;
+                .ok_or_else(|| invalid_data("Missing consolidated memory topic"))?;
             let content = memory
                 .get("content")
                 .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    invalid_data("Missing consolidated memory content")
-                })?;
+                .ok_or_else(|| invalid_data("Missing consolidated memory content"))?;
             let key = topic.trim().to_ascii_lowercase();
 
             if !seen.insert(key.clone()) {
-                return Err(invalid_data(
-                    "Duplicate consolidated memory topic",
-                ));
+                return Err(invalid_data("Duplicate consolidated memory topic"));
             }
-
-            let evidence = previous
-                .get(&key)
-                .copied()
-                .unwrap_or(0)
-                .saturating_add(1);
-
-            entries.push(MemoryEntry::new(
-                topic,
-                content,
-                evidence,
-            )?);
+            entries.push(MemoryEntry::new(topic, content)?);
         }
 
-        Self::save_file(
-            directory,
-            "long-term-memory.json",
-            &entries,
-        )?;
+        Self::save_file(directory, "long-term-memory.json", &entries)?;
 
         self.entries = entries;
         self.observations.clear();
 
-        Self::save_file(
-            directory,
-            "memory-observations.json",
-            &self.observations,
-        )
+        Self::save_file(directory, "memory-observations.json", &self.observations)
     }
 
-    fn load_file<T>(
-        directory: &Path,
-        name: &str,
-    ) -> io::Result<Vec<T>>
+    fn load_file<T>(directory: &Path, name: &str) -> io::Result<Vec<T>>
     where
         T: for<'de> Deserialize<'de>,
     {
@@ -315,24 +267,18 @@ Réponds uniquement en JSON :
         serde_json::from_slice(&content).map_err(invalid_data)
     }
 
-    fn save_file<T>(
-        directory: &Path,
-        name: &str,
-        value: &T,
-    ) -> io::Result<()>
+    fn save_file<T>(directory: &Path, name: &str, value: &T) -> io::Result<()>
     where
         T: serde::Serialize + ?Sized,
     {
         let directory = Directory::open(directory)?;
         let path = RelativePath::new(name)?;
-        let content = serde_json::to_vec_pretty(value)
-            .map_err(invalid_data)?;
+        let content = serde_json::to_vec_pretty(value).map_err(invalid_data)?;
 
         if content.len() > MAXIMUM_STORAGE_BYTES {
             return Err(invalid_data("Memory storage limit exceeded"));
         }
 
-        File::replace(&directory, &path, &content)
-            .map_err(io::Error::from)
+        File::replace(&directory, &path, &content).map_err(io::Error::from)
     }
 }

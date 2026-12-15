@@ -9,12 +9,7 @@ pub(crate) struct AttentionEvent {
 }
 
 impl AttentionEvent {
-    pub(crate) fn new(
-        sequence: u64,
-        kind: &str,
-        id: &str,
-        created_at: String,
-    ) -> Self {
+    pub(crate) fn new(sequence: u64, kind: &str, id: &str, created_at: String) -> Self {
         Self {
             sequence,
             kind: kind.to_string(),

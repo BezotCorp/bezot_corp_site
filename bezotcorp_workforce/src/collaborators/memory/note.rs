@@ -1,11 +1,9 @@
 use std::io;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
-use bezotcorp_site_common::{
-    invalid_data, new_uuid, today_yyyy_mm_dd,
-};
+use bezotcorp_site_common::{invalid_data, new_uuid, today_yyyy_mm_dd};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Note {
@@ -17,10 +15,7 @@ pub(crate) struct Note {
 }
 
 impl Note {
-    pub(crate) fn new(
-        title: &str,
-        content: &str,
-    ) -> io::Result<Self> {
+    pub(crate) fn new(title: &str, content: &str) -> io::Result<Self> {
         Self::validate(title, content)?;
 
         let today = today_yyyy_mm_dd();
@@ -38,11 +33,7 @@ impl Note {
         &self.id
     }
 
-    pub(crate) fn update(
-        &mut self,
-        title: &str,
-        content: &str,
-    ) -> io::Result<()> {
+    pub(crate) fn update(&mut self, title: &str, content: &str) -> io::Result<()> {
         Self::validate(title, content)?;
 
         self.title = title.trim().to_string();
@@ -60,10 +51,7 @@ impl Note {
         })
     }
 
-    fn validate(
-        title: &str,
-        content: &str,
-    ) -> io::Result<()> {
+    fn validate(title: &str, content: &str) -> io::Result<()> {
         if title.trim().is_empty() || title.len() > 160 {
             return Err(invalid_data("Invalid note title"));
         }

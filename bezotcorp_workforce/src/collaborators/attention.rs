@@ -6,19 +6,14 @@ use std::path::Path;
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::attention_state::AttentionState;
-use crate::collaborators::session_lock::SessionLock;
+use crate::collaborators::{AttentionState, DirectoryLock};
 
 const MAXIMUM_EVENTS: usize = 4096;
 
 pub(crate) struct Attention;
 
 impl Attention {
-    pub(crate) fn notify(
-        directory: &Path,
-        kind: &str,
-        id: &str,
-    ) -> io::Result<()> {
+    pub(crate) fn notify(directory: &Path, kind: &str, id: &str) -> io::Result<()> {
         if kind.trim().is_empty() || id.trim().is_empty() {
             return Err(invalid_data("Invalid attention event"));
         }
@@ -26,7 +21,7 @@ impl Attention {
         let root = directory.join("attention");
         fs::create_dir_all(&root)?;
 
-        let _lock = SessionLock::acquire(&root)?;
+        let _lock = DirectoryLock::session(&root)?;
         let mut state = Self::load(&root)?;
 
         if state.has_event(kind, id) {
@@ -41,9 +36,7 @@ impl Attention {
         }
 
         if state.event_count() > MAXIMUM_EVENTS {
-            return Err(io::Error::other(
-                "Too many unacknowledged attention events",
-            ));
+            return Err(io::Error::other("Too many unacknowledged attention events"));
         }
 
         Self::save(&root, &state)?;
@@ -74,17 +67,14 @@ impl Attention {
         Ok(state.next_sequence() > state.acknowledged())
     }
 
-    pub(crate) fn acknowledge_through(
-        directory: &Path,
-        checkpoint: u64,
-    ) -> io::Result<()> {
+    pub(crate) fn acknowledge_through(directory: &Path, checkpoint: u64) -> io::Result<()> {
         let root = directory.join("attention");
 
         if !root.try_exists()? {
             return Ok(());
         }
 
-        let _lock = SessionLock::acquire(&root)?;
+        let _lock = DirectoryLock::session(&root)?;
         let mut state = Self::load(&root)?;
         let acknowledged = checkpoint.min(state.next_sequence());
 
@@ -97,10 +87,7 @@ impl Attention {
     }
 
     fn notify_worker(directory: &Path) {
-        let Some(root) = directory
-            .parent()
-            .and_then(Path::parent)
-        else {
+        let Some(root) = directory.parent().and_then(Path::parent) else {
             return;
         };
 
@@ -137,48 +124,8 @@ impl Attention {
     fn save(root: &Path, state: &AttentionState) -> io::Result<()> {
         let directory = Directory::open(root)?;
         let path = RelativePath::new("state.json")?;
-        let content = serde_json::to_vec_pretty(state)
-            .map_err(invalid_data)?;
+        let content = serde_json::to_vec_pretty(state).map_err(invalid_data)?;
 
-        File::replace(&directory, &path, &content)
-            .map_err(io::Error::from)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::fs;
-    use std::io;
-
-    use bezotcorp_site_common::new_uuid;
-
-    use crate::collaborators::attention::Attention;
-
-    #[test]
-    fn acknowledgement_does_not_consume_newer_events() -> io::Result<()> {
-        let root = std::env::temp_dir().join(
-            format!("workforce-attention-{}", new_uuid()),
-        );
-
-        fs::create_dir_all(&root)?;
-
-        let result = (|| -> io::Result<()> {
-            Attention::notify(&root, "message", "first")?;
-            let checkpoint = Attention::checkpoint(&root)?;
-            Attention::notify(&root, "message", "second")?;
-            Attention::acknowledge_through(&root, checkpoint)?;
-
-            assert!(Attention::has_pending(&root)?);
-
-            let latest = Attention::checkpoint(&root)?;
-            Attention::acknowledge_through(&root, latest)?;
-
-            assert!(!Attention::has_pending(&root)?);
-
-            Ok(())
-        })();
-
-        fs::remove_dir_all(&root)?;
-        result
+        File::replace(&directory, &path, &content).map_err(io::Error::from)
     }
 }

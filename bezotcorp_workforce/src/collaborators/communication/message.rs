@@ -1,11 +1,9 @@
 use std::io;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
-use bezotcorp_site_common::{
-    invalid_data, new_uuid, today_yyyy_mm_dd,
-};
+use bezotcorp_site_common::{invalid_data, new_uuid, today_yyyy_mm_dd};
 
 use crate::collaborators::communication::MessageKind;
 
@@ -31,13 +29,8 @@ impl Message {
         kind: MessageKind,
         reply_to: Option<String>,
     ) -> io::Result<Self> {
-        if sender.is_empty()
-            || recipient.is_empty()
-            || sender == recipient
-        {
-            return Err(invalid_data(
-                "Invalid message participants",
-            ));
+        if sender.is_empty() || recipient.is_empty() || sender == recipient {
+            return Err(invalid_data("Invalid message participants"));
         }
 
         if subject.trim().is_empty() || subject.len() > 160 {

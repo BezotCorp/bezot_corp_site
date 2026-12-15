@@ -1,5 +1,4 @@
-use std::io;
-use std::time::Duration;
+use std::{io, time::Duration};
 
 #[derive(Debug)]
 pub(crate) struct ResourcePolicy {
@@ -21,11 +20,7 @@ impl Default for ResourcePolicy {
 }
 
 impl ResourcePolicy {
-    pub(crate) fn validate_workspace(
-        &self,
-        bytes: usize,
-        active_drafts: usize,
-    ) -> io::Result<()> {
+    pub(crate) fn validate_workspace(&self, bytes: usize, active_drafts: usize) -> io::Result<()> {
         if bytes > self.maximum_workspace_bytes {
             return Err(io::Error::other(
                 "Editorial workspace storage limit reached",
@@ -33,22 +28,15 @@ impl ResourcePolicy {
         }
 
         if active_drafts > self.maximum_active_drafts {
-            return Err(io::Error::other(
-                "Active editorial draft limit reached",
-            ));
+            return Err(io::Error::other("Active editorial draft limit reached"));
         }
 
         Ok(())
     }
 
-    pub(crate) fn validate_article(
-        &self,
-        bytes: usize,
-    ) -> io::Result<()> {
+    pub(crate) fn validate_article(&self, bytes: usize) -> io::Result<()> {
         if bytes > self.maximum_article_bytes {
-            return Err(io::Error::other(
-                "Editorial article size limit exceeded",
-            ));
+            return Err(io::Error::other("Editorial article size limit exceeded"));
         }
 
         Ok(())

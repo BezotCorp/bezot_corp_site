@@ -1,11 +1,10 @@
-use std::io;
+use std::{io, net::IpAddr};
 
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::collaborators::forges::{
-    ForgeAuthentication, ForgeKind,
-};
+use crate::collaborators::forges::{ForgeAuthentication, ForgeKind};
+use crate::invalid_input::invalid_input;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub(crate) struct ForgeConfiguration {
@@ -27,73 +26,20 @@ impl ForgeConfiguration {
             || base_url.username() != ""
             || base_url.password().is_some()
         {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Invalid forge base URL",
-            ));
+            return Err(invalid_input("Invalid forge base URL"));
         }
 
-        if kind == ForgeKind::Gitea
-            && !matches!(
-                &authentication,
-                ForgeAuthentication::TokenEnvironment { .. }
-            )
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Gitea requires token authentication",
-            ));
+        if base_url.scheme() == "http" && !Self::is_loopback(&base_url) {
+            return Err(invalid_input("Forge HTTP is allowed only on loopback"));
         }
 
-        if kind != ForgeKind::GitHub
-            && matches!(&authentication, ForgeAuthentication::GitHubApp { .. })
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "GitHub App authentication is only valid for GitHub",
-            ));
-        }
-
-        match &authentication {
-            ForgeAuthentication::GitHubCli => {}
-            ForgeAuthentication::TokenEnvironment { variable } => {
-                if variable.trim().is_empty() {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        "Empty forge token environment variable",
-                    ));
-                }
-            }
-            ForgeAuthentication::GitHubApp {
-                app_id_environment,
-                private_key_environment,
-                installation_id,
-            } => {
-                if app_id_environment.trim().is_empty()
-                    || private_key_environment.trim().is_empty()
-                    || *installation_id == 0
-                {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        "Invalid GitHub App configuration",
-                    ));
-                }
-            }
-        }
+        authentication.validate_for(kind)?;
 
         Ok(Self {
             kind,
             base_url,
             authentication,
         })
-    }
-
-    pub(crate) fn github_default() -> io::Result<Self> {
-        Self::new(
-            ForgeKind::GitHub,
-            "https://github.com",
-            ForgeAuthentication::GitHubCli,
-        )
     }
 
     pub(crate) fn kind(&self) -> ForgeKind {
@@ -106,5 +52,18 @@ impl ForgeConfiguration {
 
     pub(crate) fn authentication(&self) -> &ForgeAuthentication {
         &self.authentication
+    }
+
+    fn is_loopback(url: &Url) -> bool {
+        let Some(host) = url.host_str() else {
+            return false;
+        };
+
+        if host.eq_ignore_ascii_case("localhost") {
+            return true;
+        }
+
+        host.parse::<IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
     }
 }

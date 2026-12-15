@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::collaborators::attention_event::AttentionEvent;
+use crate::collaborators::AttentionEvent;
 
 #[derive(Debug, Default, Deserialize, Serialize)]
 pub(crate) struct AttentionState {
@@ -19,10 +19,9 @@ impl AttentionState {
     }
 
     pub(crate) fn has_event(&self, kind: &str, id: &str) -> bool {
-        self.events.iter().any(|event| {
-            event.sequence() > self.acknowledged
-                && event.matches(kind, id)
-        })
+        self.events
+            .iter()
+            .any(|event| event.sequence() > self.acknowledged && event.matches(kind, id))
     }
 
     pub(crate) fn append(
@@ -34,11 +33,7 @@ impl AttentionState {
         self.next_sequence = self
             .next_sequence
             .checked_add(1)
-            .ok_or_else(|| {
-                std::io::Error::other(
-                    "Attention sequence exhausted",
-                )
-            })?;
+            .ok_or_else(|| std::io::Error::other("Attention sequence exhausted"))?;
 
         self.events.push(AttentionEvent::new(
             self.next_sequence,
@@ -51,9 +46,8 @@ impl AttentionState {
     }
 
     pub(crate) fn retain_unacknowledged(&mut self) {
-        self.events.retain(|event| {
-            event.sequence() > self.acknowledged
-        });
+        self.events
+            .retain(|event| event.sequence() > self.acknowledged);
     }
 
     pub(crate) fn event_count(&self) -> usize {

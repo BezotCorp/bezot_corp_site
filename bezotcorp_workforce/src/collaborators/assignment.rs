@@ -4,28 +4,24 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{
-    Directory, File, RelativePath,
-};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Assignment {
     organization: String,
     role: String,
-    tools: Vec<String>,
+
+    #[serde(default, rename = "tools", skip_serializing)]
+    legacy_tools: Vec<String>,
 }
 
 impl Assignment {
-    pub(crate) fn new(
-        organization: String,
-        role: String,
-        tools: Vec<String>,
-    ) -> io::Result<Self> {
+    pub(crate) fn new(organization: String, role: String) -> io::Result<Self> {
         let assignment = Self {
             organization: organization.trim().to_string(),
             role: role.trim().to_string(),
-            tools,
+            legacy_tools: Vec::new(),
         };
 
         assignment.validate()?;
@@ -33,10 +29,7 @@ impl Assignment {
         Ok(assignment)
     }
 
-    pub(crate) fn initialize(
-        &self,
-        directory: &Path,
-    ) -> io::Result<()> {
+    pub(crate) fn initialize(&self, directory: &Path) -> io::Result<()> {
         self.validate()?;
 
         let storage = Directory::open(directory)?;
@@ -45,7 +38,7 @@ impl Assignment {
         if storage.entry_kind(&path)?.is_some() {
             let existing = Self::load(directory)?;
 
-            if existing != *self {
+            if existing.organization != self.organization || existing.role != self.role {
                 return Err(io::Error::other(
                     "A different assignment already exists for this collaborator",
                 ));
@@ -54,11 +47,9 @@ impl Assignment {
             return Ok(());
         }
 
-        let content = serde_json::to_vec_pretty(self)
-            .map_err(invalid_data)?;
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
-        File::replace(&storage, &path, &content)
-            .map_err(io::Error::from)
+        File::replace(&storage, &path, &content).map_err(io::Error::from)
     }
 
     pub(crate) fn load(directory: &Path) -> io::Result<Self> {
@@ -67,47 +58,11 @@ impl Assignment {
 
         let content = File::read(&directory, &path)?;
 
-        let assignment: Self = serde_json::from_slice(&content)
-            .map_err(invalid_data)?;
+        let assignment: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
         assignment.validate()?;
 
         Ok(assignment)
-    }
-
-    pub(crate) fn save(&self, directory: &Path) -> io::Result<()> {
-        self.validate()?;
-
-        let storage = Directory::open(directory)?;
-        let path = RelativePath::new("assignment.json")?;
-        let content = serde_json::to_vec_pretty(self)
-            .map_err(invalid_data)?;
-
-        File::replace(&storage, &path, &content)
-            .map_err(io::Error::from)
-    }
-
-    pub(crate) fn grant_tool(&mut self, name: &str) -> io::Result<bool> {
-        let name = name.trim();
-
-        if name.is_empty() {
-            return Err(invalid_data("Empty collaborator tool permission"));
-        }
-
-        if self.tools.iter().any(|tool| tool == name) {
-            return Ok(false);
-        }
-
-        self.tools.push(name.to_string());
-        self.validate()?;
-
-        Ok(true)
-    }
-
-    pub(crate) fn revoke_tool(&mut self, name: &str) -> bool {
-        let length = self.tools.len();
-        self.tools.retain(|tool| tool != name);
-        self.tools.len() != length
     }
 
     pub(crate) fn organization(&self) -> &str {
@@ -118,35 +73,21 @@ impl Assignment {
         &self.role
     }
 
-    pub(crate) fn tools(&self) -> &[String] {
-        &self.tools
+    pub(crate) fn legacy_tools(&self) -> &[String] {
+        &self.legacy_tools
     }
 
     fn validate(&self) -> io::Result<()> {
         if self.organization.trim().is_empty() {
-            return Err(invalid_data(
-                "Missing collaborator organization",
-            ));
+            return Err(invalid_data("Missing collaborator organization"));
         }
 
         if self.role.trim().is_empty() {
-            return Err(invalid_data(
-                "Missing collaborator role",
-            ));
+            return Err(invalid_data("Missing collaborator role"));
         }
 
-        if self.tools.iter().any(|tool| tool.trim().is_empty()) {
-            return Err(invalid_data(
-                "Empty collaborator tool permission",
-            ));
-        }
-
-        let unique = self.tools.iter().collect::<std::collections::BTreeSet<_>>();
-
-        if unique.len() != self.tools.len() {
-            return Err(invalid_data(
-                "Duplicate collaborator tool permission",
-            ));
+        if self.legacy_tools.iter().any(|tool| tool.trim().is_empty()) {
+            return Err(invalid_data("Empty legacy collaborator tool permission"));
         }
 
         Ok(())
