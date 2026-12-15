@@ -6,8 +6,7 @@ use bezotcorp_site_communication::block_on;
 use crate::project_paths::studio_core_command;
 
 const GET_DEADLINE: Duration = Duration::from_secs(2 * 60);
-/// Saving a published post pushes a branch and opens and merges a pull
-/// request.
+/// Maximum duration of a Studio Core content save.
 const SAVE_DEADLINE: Duration = Duration::from_secs(15 * 60);
 const MAXIMUM_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 

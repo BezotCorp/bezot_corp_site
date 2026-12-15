@@ -6,6 +6,8 @@ mod content_media_command;
 mod content_page_command;
 mod content_post_command;
 mod content_reader;
+#[cfg(feature = "legacy-git-publication")]
+#[allow(dead_code)]
 mod git_publisher;
 mod gone_route_writer;
 mod launcher;

@@ -1,6 +1,9 @@
 use serde_json::json;
 
-use super::{editor_from_value, unescape_html_entities};
+use crate::draft_generator::{
+    build_editor, build_editorial_prompt, editor_from_value,
+    unescape_html_entities,
+};
 
 #[test]
 fn builds_an_editor_state_from_a_well_formed_model_reply() {
@@ -94,4 +97,51 @@ fn rejects_a_reply_missing_a_locale() {
     });
 
     assert!(editor_from_value(value).is_err());
+}
+
+
+#[test]
+fn assisted_draft_has_no_editorial_branding() {
+    let value = json!({
+        "fr": {
+            "title": "Titre FR",
+            "slug": "blog/titre-fr",
+            "description": "Description FR",
+            "paragraphs": ["Paragraphe FR"]
+        },
+        "en": {
+            "title": "Title EN",
+            "slug": "blog/title-en",
+            "description": "Description EN",
+            "paragraphs": ["Paragraph EN"]
+        }
+    });
+
+    let editor = build_editor(value, false).unwrap();
+
+    assert!(!editor.id.starts_with("ai-editorial-"));
+    assert_eq!(editor.status, "draft");
+    assert_eq!(editor.fr.title, "Titre FR");
+    assert_eq!(editor.en.title, "Title EN");
+}
+
+#[test]
+fn editorial_prompt_allows_free_subject_selection() {
+    let prompt = build_editorial_prompt(
+        Some("Une identité éditoriale personnelle."),
+        None,
+    );
+
+    assert!(prompt.contains("Une identité éditoriale personnelle."));
+    assert!(prompt.contains("Choisis librement ton sujet"));
+}
+
+#[test]
+fn editorial_prompt_accepts_a_proposed_subject() {
+    let prompt = build_editorial_prompt(
+        None,
+        Some("La pérennité des logiciels libres"),
+    );
+
+    assert!(prompt.contains("La pérennité des logiciels libres"));
 }

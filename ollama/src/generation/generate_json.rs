@@ -6,11 +6,14 @@ use serde_json::{Value, json};
 use crate::{
     client::client,
     generation::ollama_generate_response::OllamaGenerateResponse,
+    inference_gate::InferenceGate,
 };
 
 const OLLAMA_GENERATE_ENDPOINT: &str = "http://localhost:11434/api/generate";
 
 pub fn generate_json(model: &str, prompt: &str) -> io::Result<Value> {
+    let _gate = InferenceGate::acquire()?;
+
     let request_body = json!({
         "model": model,
         "prompt": prompt,

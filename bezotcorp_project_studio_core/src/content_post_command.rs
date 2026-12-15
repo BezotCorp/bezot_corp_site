@@ -46,11 +46,6 @@ fn save_post_from_stdin(project_root: &Path) -> io::Result<()> {
     let editor = serde_json::from_str::<PostEditorState>(&source).map_err(invalid_data)?;
     save_post(project_root, &editor)?;
 
-    if editor.status == "published" {
-        let summary = format!("chore: publish \"{}\"", editor.fr.title);
-        crate::git_publisher::publish_content_change(project_root, &editor.id, &summary)?;
-    }
-
     Ok(())
 }
 

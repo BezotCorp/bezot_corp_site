@@ -12,6 +12,7 @@ for crate in \
     ollama \
     bezotcorp_project_assembler \
     bezotcorp_project_editorial_ai \
+    bezotcorp_workforce \
     bezotcorp_project_studio_core \
     bezotcorp_project_studio_ui
 do
