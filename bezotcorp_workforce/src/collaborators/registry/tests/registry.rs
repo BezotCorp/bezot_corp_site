@@ -73,3 +73,118 @@ fn invalid_collaborator_keys_are_rejected() -> io::Result<()> {
 
     result
 }
+
+
+#[test]
+fn collaborator_kind_is_persisted() {
+    use crate::collaborators::{CollaboratorKind, Registry};
+
+    let directory = std::env::temp_dir().join(format!(
+        "workforce-kind-{}",
+        bezotcorp_site_common::new_uuid(),
+    ));
+
+    let registry = Registry::open(&directory).unwrap();
+
+    let human_id = registry
+        .register_kind("human", CollaboratorKind::Human)
+        .unwrap();
+
+    let ai_id = registry.register("assistant").unwrap();
+
+    assert_ne!(human_id, ai_id);
+
+    let reopened = Registry::open(&directory).unwrap();
+
+    assert_eq!(
+        reopened.show("human").unwrap()["kind"],
+        "human",
+    );
+
+    assert_eq!(
+        reopened.show("assistant").unwrap()["kind"],
+        "artificial_intelligence",
+    );
+
+    let listing = reopened.list().unwrap();
+
+    assert_eq!(listing["count"], 2);
+    assert_eq!(listing["counts_by_kind"]["human"], 1);
+    assert_eq!(
+        listing["counts_by_kind"]["artificial_intelligence"],
+        1,
+    );
+
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn registration_cannot_change_collaborator_kind() {
+    use crate::collaborators::{CollaboratorKind, Registry};
+
+    let directory = std::env::temp_dir().join(format!(
+        "workforce-kind-conflict-{}",
+        bezotcorp_site_common::new_uuid(),
+    ));
+
+    let registry = Registry::open(&directory).unwrap();
+
+    let id = registry
+        .register_kind("human", CollaboratorKind::Human)
+        .unwrap();
+
+    assert!(registry.register("human").is_err());
+
+    assert_eq!(
+        registry
+            .register_kind("human", CollaboratorKind::Human)
+            .unwrap(),
+        id,
+    );
+
+    assert_eq!(
+        registry.show("human").unwrap()["kind"],
+        "human",
+    );
+
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn legacy_registry_records_are_artificial_intelligences() {
+    use crate::collaborators::Registry;
+
+    let directory = std::env::temp_dir().join(format!(
+        "workforce-kind-legacy-{}",
+        bezotcorp_site_common::new_uuid(),
+    ));
+
+    let registry = Registry::open(&directory).unwrap();
+
+    let id = bezotcorp_site_common::new_uuid();
+
+    let legacy = serde_json::json!({
+        "assistant": {
+            "id": id,
+            "created_at": "2026-01-01",
+        },
+    });
+
+    std::fs::write(
+        directory.join("registry.json"),
+        serde_json::to_vec(&legacy).unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(
+        registry.show("assistant").unwrap()["kind"],
+        "artificial_intelligence",
+    );
+
+    assert_eq!(
+        registry.register("assistant").unwrap(),
+        id,
+    );
+
+    std::fs::remove_dir_all(directory).unwrap();
+}

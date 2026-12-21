@@ -52,3 +52,38 @@ fn general_role_does_not_require_editorial_tools() {
             .any(|name| name == "create_draft")
     );
 }
+
+
+#[test]
+fn general_role_preserves_existing_permissions() {
+    use crate::tools::ToolCatalog;
+
+    let expected = ToolCatalog::merge(vec![
+        ToolCatalog::personal(),
+        ToolCatalog::communication(),
+    ])
+    .permission_names();
+
+    assert_eq!(
+        RoleProfile::General.permissions().unwrap(),
+        expected,
+    );
+}
+
+#[test]
+fn editorial_role_preserves_existing_permissions() {
+    use crate::tools::ToolCatalog;
+
+    let expected = ToolCatalog::merge(vec![
+        ToolCatalog::personal(),
+        ToolCatalog::communication(),
+        ToolCatalog::editorial(),
+        ToolCatalog::web(),
+    ])
+    .permission_names();
+
+    assert_eq!(
+        RoleProfile::Editorial.permissions().unwrap(),
+        expected,
+    );
+}

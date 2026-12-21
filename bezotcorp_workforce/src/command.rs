@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::cli_options::CliOptions;
 use crate::collaborators::{
-    ContributionTarget, EditorialSession, ForgeIdentity, ForgeRegistry, Hiring,
+    AssignmentTarget, Responsibility, ContractRegistry, ContractStatus, ContributionTarget, EditorialSession, ForgeIdentity, ForgeRegistry, Hiring,
     HumanResources, Mailbox, RoleProfile, Scheduler, ToolAdministration,
     WorkingMemory,
 };
@@ -19,6 +19,13 @@ bezotcorp_workforce tasks --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce hr --collaborator <key> [--id <id>] [--accept | --decline] [--response <text>] [--offset <n>]\n\
 bezotcorp_workforce assign --collaborator <key> --organization <name> --role <role> --profile <profile>\n\
 bezotcorp_workforce hire --collaborator <key> --organization <name> --role <role> --profile <profile> --model <name>\n\
+bezotcorp_workforce contracts --collaborator <key> [--date <YYYY-MM-DD>] [--organization-id <id>]\n\
+bezotcorp_workforce contracts --collaborator <key> --propose --organization-id <id> --starts-at <YYYY-MM-DD> [--ends-at <YYYY-MM-DD>] --terms <text>\n\
+bezotcorp_workforce contracts --collaborator <key> --id <id> [--decision <accepted|refused|suspended|terminated> --reason <text>]\n\
+bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id>\n\
+bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id> --position <profile> [--starts-at <YYYY-MM-DD>] [--ends-at <YYYY-MM-DD>]\n\
+bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id> --responsibility <name> [--starts-at <YYYY-MM-DD>] [--ends-at <YYYY-MM-DD>]\n\
+bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id> --revoke <assignment-id> --reason <text>\n\
 bezotcorp_workforce list\n\
 bezotcorp_workforce notes --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce inbox --collaborator <key> [--id <id>] [--offset <n>]\n\
@@ -31,6 +38,8 @@ Optional registry directory: --root <path>";
 
 pub(crate) enum Command {
     Work,
+    Contracts,
+    ContractAssignments,
     Forges,
     Tools,
     Tasks,
@@ -50,6 +59,8 @@ impl Command {
     pub(crate) fn parse(value: &str) -> io::Result<Self> {
         match value {
             "work" => Ok(Self::Work),
+            "contracts" => Ok(Self::Contracts),
+            "contract-assignments" => Ok(Self::ContractAssignments),
             "forges" => Ok(Self::Forges),
             "tools" => Ok(Self::Tools),
             "tasks" => Ok(Self::Tasks),
@@ -77,6 +88,10 @@ impl Command {
     pub(crate) fn run(self, options: &CliOptions) -> io::Result<()> {
         match self {
             Self::Work => Self::work(options),
+            Self::Contracts => Self::contracts(options),
+            Self::ContractAssignments => {
+                Self::contract_assignments(options)
+            },
             Self::Forges => Self::forges(options),
             Self::Tools => Self::tools(options),
             Self::Tasks => Self::tasks(options),
@@ -94,6 +109,190 @@ impl Command {
                 Ok(())
             }
         }
+    }
+
+    fn contract_assignments(
+        options: &CliOptions,
+    ) -> io::Result<()> {
+        let directory = options.collaborator_directory(false)?;
+        let today = bezotcorp_site_common::today_yyyy_mm_dd();
+
+        let contract_id = options.required("--contract-id")?;
+        let position = options.optional("--position");
+        let responsibility = options.optional("--responsibility");
+        let revoke = options.optional("--revoke");
+
+        let operations = usize::from(position.is_some())
+            + usize::from(responsibility.is_some())
+            + usize::from(revoke.is_some());
+
+        if operations > 1 {
+            return Err(invalid_input(
+                "Choose one assignment operation",
+            ));
+        }
+
+        let result = if let Some(id) = revoke {
+            ContractRegistry::revoke_assignment(
+                &directory,
+                &contract_id,
+                &id,
+                &today,
+                &options.required("--reason")?,
+            )?;
+
+            ContractRegistry::read(
+                &directory,
+                &contract_id,
+            )?
+        } else if operations == 1 {
+            let target = match (position, responsibility) {
+                (Some(profile), None) => {
+                    AssignmentTarget::Position(
+                        RoleProfile::parse(&profile)?,
+                    )
+                }
+
+                (None, Some(responsibility)) => {
+                    AssignmentTarget::Responsibility(
+                        Responsibility::parse(&responsibility)?,
+                    )
+                }
+
+                _ => {
+                    return Err(invalid_input(
+                        "Invalid assignment target",
+                    ));
+                }
+            };
+
+            let starts_at = options.optional("--starts-at")
+                .unwrap_or_else(|| today.clone());
+
+            let ends_at = options.optional("--ends-at");
+
+            let id = ContractRegistry::assign(
+                &directory,
+                &contract_id,
+                target,
+                &starts_at,
+                ends_at.as_deref(),
+                &today,
+            )?;
+
+            serde_json::json!({
+                "assignment_id": id,
+                "contract": ContractRegistry::read(
+                    &directory,
+                    &contract_id,
+                )?,
+            })
+        } else {
+            ContractRegistry::read(
+                &directory,
+                &contract_id,
+            )?
+        };
+
+        Self::print(&result)
+    }
+
+    fn contracts(options: &CliOptions) -> io::Result<()> {
+        let directory = options.collaborator_directory(false)?;
+
+        let today = bezotcorp_site_common::today_yyyy_mm_dd();
+
+        let propose = options.has("--propose");
+        let decision = options.optional("--decision");
+        let id = options.optional("--id");
+        let organization = options.optional("--organization-id");
+
+        if propose && (decision.is_some() || id.is_some()) {
+            return Err(invalid_input(
+                "Contract proposal cannot be combined with a decision or identifier",
+            ));
+        }
+
+        if decision.is_some() && id.is_none() {
+            return Err(invalid_input(
+                "Contract decision requires --id",
+            ));
+        }
+
+        if options.has("--decision") && decision.is_none() {
+            return Err(invalid_input(
+                "Missing contract decision",
+            ));
+        }
+
+        if !propose && (id.is_some() || decision.is_some())
+            && organization.is_some()
+        {
+            return Err(invalid_input(
+                "Choose a contract identifier or an organization",
+            ));
+        }
+
+        let result = if propose {
+            let organization =
+                options.required("--organization-id")?;
+
+            let starts_at =
+                options.required("--starts-at")?;
+
+            let ends_at = options.optional("--ends-at");
+
+            let terms = options.required("--terms")?;
+
+            let id = ContractRegistry::propose(
+                &directory,
+                &organization,
+                &starts_at,
+                ends_at.as_deref(),
+                &terms,
+                &today,
+            )?;
+
+            ContractRegistry::read(&directory, &id)?
+        } else if let Some(id) = id {
+            if let Some(decision) = decision {
+                ContractRegistry::transition(
+                    &directory,
+                    &id,
+                    ContractStatus::parse(&decision)?,
+                    &today,
+                    &options.required("--reason")?,
+                )?;
+            }
+
+            ContractRegistry::read(&directory, &id)?
+        } else {
+            let date = options.optional("--date")
+                .unwrap_or(today);
+
+            if let Some(organization) = organization {
+                serde_json::json!({
+                    "organization_id": organization,
+                    "date": date,
+                    "effective_contracts":
+                        ContractRegistry::effective_contracts(
+                            &directory,
+                            &organization,
+                            &date,
+                        )?,
+                    "effective_permissions":
+                        ContractRegistry::effective_permissions(
+                            &directory,
+                            &organization,
+                            &date,
+                        )?,
+                })
+            } else {
+                ContractRegistry::context(&directory, &date)?
+            }
+        };
+
+        Self::print(&result)
     }
 
     fn work(options: &CliOptions) -> io::Result<()> {

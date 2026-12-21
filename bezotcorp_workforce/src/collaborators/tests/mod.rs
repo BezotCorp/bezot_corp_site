@@ -9,3 +9,5 @@ mod role_profile;
 mod task_board;
 mod tasks;
 mod tool_state;
+mod contract_registry;
+mod contract_assignment;

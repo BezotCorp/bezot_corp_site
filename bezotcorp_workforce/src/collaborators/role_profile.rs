@@ -2,6 +2,7 @@ use std::io;
 
 use serde::{Deserialize, Serialize};
 
+use crate::collaborators::responsibility::Responsibility;
 use crate::invalid_input::invalid_input;
 use crate::tools::{ToolCatalog, ToolRegistry};
 
@@ -31,18 +32,33 @@ impl RoleProfile {
         }
     }
 
-    pub(crate) fn permissions(self) -> io::Result<Vec<String>> {
-        let mut parts = vec![
-            ToolCatalog::personal(),
-            ToolCatalog::communication(),
-        ];
-
-        if self == Self::Editorial {
-            parts.push(ToolCatalog::editorial());
-            parts.push(ToolCatalog::web());
+    pub(crate) fn assigned_responsibilities(
+        self,
+    ) -> &'static [Responsibility] {
+        match self {
+            Self::General => &[
+                Responsibility::PersonalOrganization,
+                Responsibility::Communication,
+            ],
+            Self::Editorial => &[
+                Responsibility::PersonalOrganization,
+                Responsibility::Communication,
+                Responsibility::EditorialManagement,
+                Responsibility::Research,
+            ],
         }
+    }
 
-        let permissions = ToolCatalog::merge(parts).permission_names();
+    pub(crate) fn permissions(self) -> io::Result<Vec<String>> {
+        let catalogs: Vec<ToolCatalog> = self
+            .assigned_responsibilities()
+            .iter()
+            .copied()
+            .map(Responsibility::catalog)
+            .collect();
+
+        let permissions =
+            ToolCatalog::merge(catalogs).permission_names();
 
         ToolRegistry::new(
             ToolCatalog::combined().into_value(),
@@ -53,27 +69,10 @@ impl RoleProfile {
     }
 
     pub(crate) fn responsibilities(self) -> Vec<String> {
-        match self {
-            Self::Editorial => [
-                "Piloter l'activité éditoriale",
-                "Créer et réviser les contenus éditoriaux",
-                "Planifier les publications",
-                "Soumettre les contributions éditoriales",
-                "Coordonner le travail éditorial avec les autres collaborateurs",
-            ]
-            .into_iter()
-            .map(str::to_string)
-            .collect(),
-
-            Self::General => [
-                "Organiser son activité professionnelle",
-                "Communiquer avec les autres collaborateurs",
-                "Gérer les tâches reçues et déléguées",
-                "Utiliser les ressources autorisées nécessaires à son travail",
-            ]
-            .into_iter()
-            .map(str::to_string)
-            .collect(),
-        }
+        self.assigned_responsibilities()
+            .iter()
+            .flat_map(|responsibility| responsibility.descriptions())
+            .map(|description| (*description).to_string())
+            .collect()
     }
 }

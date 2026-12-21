@@ -10,9 +10,11 @@ use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{
-    Assignment, CollaboratorRecord, DirectoryLock, EmploymentState, Identity,
+    Assignment, CollaboratorKind, CollaboratorRecord,
+    DirectoryLock, EmploymentState, Identity,
     Persona, ToolState,
 };
+use crate::collaborators::contract_registry::ContractRegistry;
 use crate::invalid_input::invalid_input;
 use crate::collaborators::assignment_transition::AssignmentTransition;
 
@@ -37,16 +39,33 @@ impl Registry {
     }
 
     pub(crate) fn register(&self, key: &str) -> io::Result<String> {
+        self.register_kind(
+            key,
+            CollaboratorKind::ArtificialIntelligence,
+        )
+    }
+
+    pub(crate) fn register_kind(
+        &self,
+        key: &str,
+        kind: CollaboratorKind,
+    ) -> io::Result<String> {
         Self::validate_key(key)?;
 
         let _lock = DirectoryLock::session(&self.root)?;
         let mut records = self.load()?;
 
         if let Some(record) = records.get(key) {
+            if record.kind() != kind {
+                return Err(invalid_input(
+                    "Collaborator kind cannot be changed",
+                ));
+            }
+
             return Ok(record.id().to_string());
         }
 
-        let record = CollaboratorRecord::new();
+        let record = CollaboratorRecord::new(kind);
         let id = record.id().to_string();
 
         Self::validate_id(&id)?;
@@ -81,13 +100,26 @@ impl Registry {
         let records = self.load()?;
 
         let mut collaborators = Vec::new();
+        let mut humans = 0;
+        let mut artificial_intelligences = 0;
 
         for (key, record) in records {
+            match record.kind() {
+                CollaboratorKind::Human => humans += 1,
+                CollaboratorKind::ArtificialIntelligence => {
+                    artificial_intelligences += 1;
+                }
+            }
+
             collaborators.push(self.describe(&key, &record)?);
         }
 
         Ok(json!({
             "count": collaborators.len(),
+            "counts_by_kind": {
+                "human": humans,
+                "artificial_intelligence": artificial_intelligences,
+            },
             "collaborators": collaborators,
         }))
     }
@@ -113,6 +145,7 @@ impl Registry {
         let mut result = json!({
             "id": record.id(),
             "key": key,
+            "kind": record.kind(),
             "created_at": record.created_at(),
             "status": "initializing",
         });
@@ -125,6 +158,11 @@ impl Registry {
             DirectoryLock::tool_administration(&directory)?;
 
         AssignmentTransition::recover(&directory)?;
+
+        result["contract_registry"] = ContractRegistry::context(
+            &directory,
+            &bezotcorp_site_common::today_yyyy_mm_dd(),
+        )?;
 
         let storage = Directory::open(&directory)?;
         let assignment_path = RelativePath::new("assignment.json")?;
