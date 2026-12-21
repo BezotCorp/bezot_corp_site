@@ -96,7 +96,7 @@ impl Persona {
             .collect()
     }
 
-    fn validate(&self) -> io::Result<()> {
+    pub(in crate::collaborators) fn validate(&self) -> io::Result<()> {
         for value in [
             &self.personality,
             &self.work_style,
