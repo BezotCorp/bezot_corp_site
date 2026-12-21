@@ -13,6 +13,7 @@ mod employment_state;
 mod experience;
 mod forges;
 mod hiring;
+mod recruitment;
 mod hr_request;
 mod human_resources;
 mod identity;
