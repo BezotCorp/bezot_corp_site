@@ -145,6 +145,8 @@ impl<'a> Hiring<'a> {
             }
         };
 
+        recruitment.identity.validate()?;
+        recruitment.persona.validate()?;
         CalendarDate::parse(&recruitment.date)?;
         if recruitment.model.trim().is_empty() {
             return Err(invalid_data("Missing recruitment model"));
