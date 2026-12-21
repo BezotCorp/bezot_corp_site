@@ -69,7 +69,7 @@ impl Identity {
         format!("{} {}", self.first_name, self.last_name)
     }
 
-    fn validate(&self) -> io::Result<()> {
+    pub(in crate::collaborators) fn validate(&self) -> io::Result<()> {
         if self.first_name.is_empty()
             || self.first_name.len() > 160
             || self.last_name.is_empty()
