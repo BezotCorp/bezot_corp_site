@@ -13,6 +13,7 @@ use crate::tools::EditorialGenerator;
 pub(crate) struct EditorialEnvironment<'a> {
     workspace: Workspace,
     identity: &'a Identity,
+    persona: &'a str,
     model: &'a str,
     state_directory: &'a Path,
     target: &'a ContributionTarget,
@@ -21,6 +22,7 @@ pub(crate) struct EditorialEnvironment<'a> {
 impl<'a> EditorialEnvironment<'a> {
     pub(crate) fn open(
         identity: &'a Identity,
+        persona: &'a str,
         model: &'a str,
         state_directory: &'a Path,
         target: &'a ContributionTarget,
@@ -32,6 +34,7 @@ impl<'a> EditorialEnvironment<'a> {
         Ok(Self {
             workspace,
             identity,
+            persona,
             model,
             state_directory,
             target,
@@ -89,7 +92,7 @@ impl<'a> EditorialEnvironment<'a> {
             self.target.project_root(),
             self.model,
             &self.identity.full_name(),
-            Some(self.identity.persona()),
+            Some(self.persona),
         )
         .generate(Some(instructions))
     }

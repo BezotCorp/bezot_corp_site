@@ -2,8 +2,8 @@ use std::io;
 use std::path::Path;
 
 use crate::collaborators::{
-    ContributionTarget, EditorialEnvironment, Engine, Identity, PersonalEnvironment, Registry,
-    DirectoryLock,
+    ContributionTarget, DirectoryLock, EditorialEnvironment, Engine, Identity,
+    Persona, PersonalEnvironment, Registry,
 };
 use crate::tools::ToolCatalog;
 
@@ -59,6 +59,11 @@ impl<'a> EditorialSession<'a> {
         let identity = Identity::load(state_directory)?
             .ok_or_else(|| io::Error::other("Collaborator is not initialized"))?;
 
+        let persona = Persona::load(state_directory)?
+            .ok_or_else(|| io::Error::other("Collaborator persona is missing"))?;
+
+        let persona = persona.prompt()?;
+
         let mut catalog = ToolCatalog::combined();
 
         if self.team.is_none() {
@@ -67,8 +72,13 @@ impl<'a> EditorialSession<'a> {
 
         let catalog = catalog.into_value();
 
-        let editorial =
-            EditorialEnvironment::open(&identity, self.model, state_directory, self.target)?;
+        let editorial = EditorialEnvironment::open(
+            &identity,
+            &persona,
+            self.model,
+            state_directory,
+            self.target,
+        )?;
 
         let mut environment = PersonalEnvironment::open(
             editorial,
@@ -77,6 +87,12 @@ impl<'a> EditorialSession<'a> {
             self.collaborator_key,
         )?;
 
-        Engine::new(self.model, identity.persona(), state_directory, &catalog).run(&mut environment)
+        Engine::new(
+            self.model,
+            &persona,
+            state_directory,
+            &catalog,
+        )
+        .run(&mut environment)
     }
 }

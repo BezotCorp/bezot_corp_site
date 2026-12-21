@@ -9,7 +9,10 @@ use serde_json::{json, Value};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{Assignment, CollaboratorRecord, DirectoryLock, Identity, ToolState};
+use crate::collaborators::{
+    Assignment, CollaboratorRecord, DirectoryLock, EmploymentState, Identity,
+    Persona, ToolState,
+};
 use crate::invalid_input::invalid_input;
 
 #[derive(Debug)]
@@ -127,16 +130,37 @@ impl Registry {
 
             result["role"] = json!(assignment.role());
 
-            let tool_state = ToolState::load(&directory)?;
+            result["profile"] =
+                json!(assignment.profile().as_str());
 
-            result["tools"] = json!(tool_state.granted());
+            result["responsibilities"] =
+                json!(assignment.profile().responsibilities());
+
+            let tool_state = ToolState::load(
+                &directory,
+                assignment.profile(),
+            )?;
+
+            result["tools"] = json!(
+                tool_state.effective_permissions(
+                    assignment.profile(),
+                )?
+            );
+
+            let employment =
+                EmploymentState::load(&directory)?;
+
+            result["work_status"] =
+                json!(employment.status());
         } else {
             return Ok(result);
         }
 
         if let Some(identity) = Identity::load(&directory)? {
-            result["name"] = json!(identity.full_name());
-            result["status"] = json!("initialized");
+            if Persona::load(&directory)?.is_some() {
+                result["name"] = json!(identity.full_name());
+                result["status"] = json!("initialized");
+            }
         }
 
         Ok(result)

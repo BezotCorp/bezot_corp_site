@@ -27,6 +27,14 @@ impl DirectoryLock {
         )
     }
 
+    pub(crate) fn human_resources(directory: &Path) -> io::Result<Self> {
+        Self::acquire(
+            directory,
+            "human-resources.lock",
+            "Human resources operation is already in progress".to_string(),
+        )
+    }
+
     fn acquire(directory: &Path, name: &str, busy_message: String) -> io::Result<Self> {
         let file = OpenOptions::new()
             .read(true)

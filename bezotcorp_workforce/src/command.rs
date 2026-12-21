@@ -5,17 +5,19 @@ use serde_json::Value;
 
 use crate::cli_options::CliOptions;
 use crate::collaborators::{
-    ContributionTarget, EditorialSession, ForgeIdentity, ForgeRegistry, Hiring, Mailbox, Scheduler,
-    ToolAdministration, WorkingMemory,
+    ContributionTarget, EditorialSession, ForgeIdentity, ForgeRegistry, Hiring,
+    HumanResources, Mailbox, RoleProfile, Scheduler, ToolAdministration,
+    WorkingMemory,
 };
 use crate::invalid_input::invalid_input;
-use crate::tools::Profile;
 
 const USAGE: &str = "bezotcorp_workforce work --team <key,key> --model <model> [--interval <seconds>]\n\
 bezotcorp_workforce tools --collaborator <key> [--grant <tool> | --revoke <tool> | --decline <tool>]\n\
 bezotcorp_workforce forges --collaborator <key> [--name <name>] [--remove]\n\
 bezotcorp_workforce forges --collaborator <key> --name <name> --provider <github|gitea> --account <name> --git-email <email> --git-signing-key-env <name> [forge authentication options]\n\
 bezotcorp_workforce tasks --collaborator <key> [--id <id>] [--offset <n>]\n\
+bezotcorp_workforce hr --collaborator <key> [--id <id>] [--accept | --decline] [--response <text>] [--offset <n>]\n\
+bezotcorp_workforce assign --collaborator <key> --organization <name> --role <role> --profile <profile>\n\
 bezotcorp_workforce hire --collaborator <key> --organization <name> --role <role> --profile <profile> --model <name>\n\
 bezotcorp_workforce list\n\
 bezotcorp_workforce notes --collaborator <key> [--id <id>] [--offset <n>]\n\
@@ -32,6 +34,8 @@ pub(crate) enum Command {
     Forges,
     Tools,
     Tasks,
+    Hr,
+    Assign,
     Hire,
     List,
     Show,
@@ -49,6 +53,8 @@ impl Command {
             "forges" => Ok(Self::Forges),
             "tools" => Ok(Self::Tools),
             "tasks" => Ok(Self::Tasks),
+            "hr" => Ok(Self::Hr),
+            "assign" => Ok(Self::Assign),
             "hire" => Ok(Self::Hire),
             "list" => Ok(Self::List),
             "show" => Ok(Self::Show),
@@ -74,6 +80,8 @@ impl Command {
             Self::Forges => Self::forges(options),
             Self::Tools => Self::tools(options),
             Self::Tasks => Self::tasks(options),
+            Self::Hr => Self::hr(options),
+            Self::Assign => Self::assign(options),
             Self::Hire => Self::hire(options),
             Self::List => Self::list(options),
             Self::Show => Self::show(options),
@@ -200,11 +208,72 @@ impl Command {
         Ok(())
     }
 
+    fn hr(options: &CliOptions) -> io::Result<()> {
+        let directory =
+            options.collaborator_directory(false)?;
+
+        let human_resources =
+            HumanResources::open(&directory)?;
+
+        let result = match options.optional("--id") {
+            Some(id) if options.has("--accept") => {
+                human_resources.resolve(
+                    &id,
+                    "accepted",
+                    &options.required("--response")?,
+                )?
+            }
+
+            Some(id) if options.has("--decline") => {
+                human_resources.resolve(
+                    &id,
+                    "declined",
+                    &options.required("--response")?,
+                )?
+            }
+
+            Some(id) => human_resources.read(&id)?,
+
+            None => {
+                human_resources.list(options.page_offset()?)?
+            }
+        };
+
+        Self::print(&result)?;
+
+        Ok(())
+    }
+
+    fn assign(options: &CliOptions) -> io::Result<()> {
+        let team = options.registry()?;
+        let key = options.required("--collaborator")?;
+        let organization =
+            options.required("--organization")?;
+        let role = options.required("--role")?;
+
+        let profile = RoleProfile::parse(
+            &options.required("--profile")?,
+        )?;
+
+        let result = team.change_assignment(
+            &key,
+            &organization,
+            &role,
+            profile,
+        )?;
+
+        Self::print(&result)?;
+
+        Ok(())
+    }
+
     fn hire(options: &CliOptions) -> io::Result<()> {
         let model = options.required("--model")?;
         let organization = options.required("--organization")?;
         let role = options.required("--role")?;
-        let profile = Profile::parse(&options.required("--profile")?)?;
+        let profile = RoleProfile::parse(
+            &options.required("--profile")?,
+        )?;
 
         if organization.trim().is_empty() || role.trim().is_empty() || model.trim().is_empty() {
             return Err(invalid_input("Missing hiring information"));

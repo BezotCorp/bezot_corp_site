@@ -7,7 +7,8 @@ use std::{
 use crate::collaborators::sessions::empty_environment::EmptyEnvironment;
 use crate::collaborators::sessions::engine::Engine;
 use crate::collaborators::{
-    Attention, AttentionListener, Identity, PersonalEnvironment, Registry, DirectoryLock,
+    Attention, AttentionListener, DirectoryLock, Identity, Persona,
+    PersonalEnvironment, Registry,
 };
 use crate::tools::ToolCatalog;
 
@@ -160,8 +161,13 @@ impl<'a> Scheduler<'a> {
         let directory = self.team.directory(key)?;
         let _lock = DirectoryLock::session(&directory)?;
 
-        let identity =
-            Identity::load(&directory)?.ok_or_else(|| io::Error::other("Missing identity"))?;
+        Identity::load(&directory)?
+            .ok_or_else(|| io::Error::other("Missing identity"))?;
+
+        let persona = Persona::load(&directory)?
+            .ok_or_else(|| io::Error::other("Missing persona"))?;
+
+        let persona = persona.prompt()?;
 
         let catalog = ToolCatalog::merge([
             ToolCatalog::personal(),
@@ -177,6 +183,12 @@ impl<'a> Scheduler<'a> {
             Some(key),
         )?;
 
-        Engine::new(self.model, identity.persona(), &directory, &catalog).run(&mut environment)
+        Engine::new(
+            self.model,
+            &persona,
+            &directory,
+            &catalog,
+        )
+        .run(&mut environment)
     }
 }

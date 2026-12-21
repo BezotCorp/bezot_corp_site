@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::ToolRequest;
+use crate::collaborators::{RoleProfile, ToolRequest};
 use crate::invalid_input::invalid_input;
 use crate::tools::{ToolCatalog, ToolRegistry};
 
@@ -15,54 +15,80 @@ const MAXIMUM_REQUESTS: usize = 256;
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ToolState {
-    granted: Vec<String>,
+    individual_grants: Vec<String>,
     requests: Vec<ToolRequest>,
 }
 
 impl ToolState {
-    pub(crate) fn initialize(directory: &Path, initial_permissions: &[String]) -> io::Result<()> {
+    pub(crate) fn initialize(directory: &Path) -> io::Result<()> {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new("tool-state.json")?;
 
         if storage.entry_kind(&path)?.is_some() {
-            Self::load(directory)?;
             return Ok(());
         }
 
         let state = Self {
-            granted: initial_permissions.to_vec(),
+            individual_grants: Vec::new(),
             requests: Vec::new(),
         };
 
-        state.validate()?;
+        state.validate(RoleProfile::General)?;
         state.save(directory)
     }
 
-    pub(crate) fn load(directory: &Path) -> io::Result<Self> {
+    pub(crate) fn load(
+        directory: &Path,
+        profile: RoleProfile,
+    ) -> io::Result<Self> {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new("tool-state.json")?;
 
         let content = File::read(&storage, &path)?;
-        let state: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
-        state.validate()?;
+        let state: Self =
+            serde_json::from_slice(&content).map_err(invalid_data)?;
+
+        state.validate(profile)?;
 
         Ok(state)
     }
 
-    pub(crate) fn granted(&self) -> &[String] {
-        &self.granted
+    pub(crate) fn effective_permissions(
+        &self,
+        profile: RoleProfile,
+    ) -> io::Result<Vec<String>> {
+        let mut permissions = profile.permissions()?;
+
+        permissions.extend(self.individual_grants.iter().cloned());
+
+        permissions.sort();
+        permissions.dedup();
+
+        ToolRegistry::new(
+            ToolCatalog::combined().into_value(),
+            &permissions,
+        )?;
+
+        Ok(permissions)
     }
 
-    pub(crate) fn context(&self) -> Value {
-        json!({
+    pub(crate) fn context(
+        &self,
+        profile: RoleProfile,
+    ) -> io::Result<Value> {
+        Ok(json!({
+            "required_by_role": profile.permissions()?,
+            "individual_grants": self.individual_grants,
+            "effective": self.effective_permissions(profile)?,
             "requests": self.requests,
-        })
+        }))
     }
 
     pub(crate) fn request(
         &mut self,
         directory: &Path,
+        profile: RoleProfile,
         name: &str,
         reason: &str,
     ) -> io::Result<Value> {
@@ -72,10 +98,16 @@ impl ToolState {
         Self::validate_tool_name(name)?;
 
         if reason.is_empty() || reason.len() > 1024 {
-            return Err(invalid_data("Invalid tool request reason"));
+            return Err(invalid_data(
+                "Invalid tool request reason",
+            ));
         }
 
-        if self.granted.iter().any(|tool| tool == name) {
+        if self
+            .effective_permissions(profile)?
+            .iter()
+            .any(|tool| tool == name)
+        {
             return Ok(json!({
                 "tool": name,
                 "status": "already_granted",
@@ -86,7 +118,10 @@ impl ToolState {
             .requests
             .iter()
             .rev()
-            .find(|request| request.name() == name && request.status() == "pending")
+            .find(|request| {
+                request.name() == name
+                    && request.status() == "pending"
+            })
         {
             return Ok(json!({
                 "tool": request.name(),
@@ -95,11 +130,14 @@ impl ToolState {
         }
 
         if self.requests.len() >= MAXIMUM_REQUESTS {
-            return Err(io::Error::other("Tool request storage limit reached"));
+            return Err(io::Error::other(
+                "Tool request storage limit reached",
+            ));
         }
 
         self.requests.push(ToolRequest::new(name, reason));
 
+        self.validate(profile)?;
         self.save(directory)?;
 
         Ok(json!({
@@ -108,54 +146,111 @@ impl ToolState {
         }))
     }
 
-    pub(crate) fn grant(&mut self, directory: &Path, name: &str) -> io::Result<bool> {
+    pub(crate) fn grant(
+        &mut self,
+        directory: &Path,
+        profile: RoleProfile,
+        name: &str,
+    ) -> io::Result<bool> {
         Self::validate_tool_name(name)?;
 
-        let changed = !self.granted.iter().any(|tool| tool == name);
+        if profile
+            .permissions()?
+            .iter()
+            .any(|tool| tool == name)
+        {
+            self.resolve_request(name, "granted")?;
+            self.validate(profile)?;
+            self.save(directory)?;
+
+            return Ok(false);
+        }
+
+        let changed = !self
+            .individual_grants
+            .iter()
+            .any(|tool| tool == name);
 
         if changed {
-            self.granted.push(name.to_string());
+            self.individual_grants.push(name.to_string());
         }
 
         self.resolve_request(name, "granted")?;
-        self.validate()?;
+        self.validate(profile)?;
         self.save(directory)?;
 
         Ok(changed)
     }
 
-    pub(crate) fn revoke(&mut self, directory: &Path, name: &str) -> io::Result<bool> {
+    pub(crate) fn revoke(
+        &mut self,
+        directory: &Path,
+        profile: RoleProfile,
+        name: &str,
+    ) -> io::Result<bool> {
         Self::validate_tool_name(name)?;
 
-        let previous = self.granted.len();
-        self.granted.retain(|tool| tool != name);
-        let changed = self.granted.len() != previous;
+        if profile
+            .permissions()?
+            .iter()
+            .any(|tool| tool == name)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Tool permission is required by the collaborator role",
+            ));
+        }
+
+        let previous = self.individual_grants.len();
+
+        self.individual_grants
+            .retain(|tool| tool != name);
+
+        let changed =
+            self.individual_grants.len() != previous;
 
         self.resolve_request(name, "revoked")?;
-        self.validate()?;
+        self.validate(profile)?;
         self.save(directory)?;
 
         Ok(changed)
     }
 
-    pub(crate) fn decline(&mut self, directory: &Path, name: &str) -> io::Result<()> {
+    pub(crate) fn decline(
+        &mut self,
+        directory: &Path,
+        profile: RoleProfile,
+        name: &str,
+    ) -> io::Result<()> {
         Self::validate_tool_name(name)?;
 
         self.resolve_request(name, "declined")?;
-        self.validate()?;
+        self.validate(profile)?;
         self.save(directory)
     }
 
-    fn resolve_request(&mut self, name: &str, status: &str) -> io::Result<()> {
-        if !matches!(status, "granted" | "declined" | "revoked") {
-            return Err(invalid_data("Invalid tool request status"));
+    fn resolve_request(
+        &mut self,
+        name: &str,
+        status: &str,
+    ) -> io::Result<()> {
+        if !matches!(
+            status,
+            "granted" | "declined" | "revoked"
+        ) {
+            return Err(invalid_data(
+                "Invalid tool request status",
+            ));
         }
 
         if let Some(request) = self
             .requests
             .iter_mut()
             .rev()
-            .find(|request| request.name() == name && request.status() == "pending")
+            .find(|request| {
+                request.name() == name
+                    && request.status() == "pending"
+            })
         {
             request.resolve(status);
         }
@@ -163,27 +258,35 @@ impl ToolState {
         Ok(())
     }
 
-    fn validate(&self) -> io::Result<()> {
-        if self
-            .granted
-            .iter()
-            .any(|name| name.trim().is_empty() || name == "finish_session")
-        {
-            return Err(invalid_data("Invalid granted tool"));
+    fn validate(&self, profile: RoleProfile) -> io::Result<()> {
+        if self.individual_grants.iter().any(|name| {
+            name.trim().is_empty()
+                || name == "finish_session"
+        }) {
+            return Err(invalid_data(
+                "Invalid individual tool grant",
+            ));
         }
 
-        let unique = self.granted.iter().collect::<BTreeSet<_>>();
+        let unique =
+            self.individual_grants.iter().collect::<BTreeSet<_>>();
 
-        if unique.len() != self.granted.len() {
-            return Err(invalid_data("Duplicate granted tool"));
+        if unique.len() != self.individual_grants.len() {
+            return Err(invalid_data(
+                "Duplicate individual tool grant",
+            ));
         }
 
-        ToolRegistry::new(ToolCatalog::combined().into_value(), &self.granted)?;
+        ToolRegistry::new(
+            ToolCatalog::combined().into_value(),
+            &self.individual_grants,
+        )?;
 
         if self.requests.len() > MAXIMUM_REQUESTS {
             return Err(invalid_data("Too many tool requests"));
         }
 
+        let effective = self.effective_permissions(profile)?;
         let mut pending = BTreeSet::new();
 
         for request in &self.requests {
@@ -191,14 +294,19 @@ impl ToolState {
             Self::validate_tool_name(request.name())?;
 
             if request.status() == "pending" {
-                if self.granted.iter().any(|tool| tool == request.name()) {
+                if effective
+                    .iter()
+                    .any(|tool| tool == request.name())
+                {
                     return Err(invalid_data(
                         "Granted tool cannot have a pending request",
                     ));
                 }
 
                 if !pending.insert(request.name()) {
-                    return Err(invalid_data("Duplicate pending tool request"));
+                    return Err(invalid_data(
+                        "Duplicate pending tool request",
+                    ));
                 }
             }
         }
@@ -208,10 +316,15 @@ impl ToolState {
 
     fn validate_tool_name(name: &str) -> io::Result<()> {
         if name.is_empty() || name == "finish_session" {
-            return Err(invalid_input("Invalid tool permission"));
+            return Err(invalid_input(
+                "Invalid tool permission",
+            ));
         }
 
-        ToolRegistry::new(ToolCatalog::combined().into_value(), &[name.to_string()])?;
+        ToolRegistry::new(
+            ToolCatalog::combined().into_value(),
+            &[name.to_string()],
+        )?;
 
         Ok(())
     }
@@ -220,8 +333,10 @@ impl ToolState {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new("tool-state.json")?;
 
-        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+        let content =
+            serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
-        File::replace(&storage, &path, &content).map_err(io::Error::from)
+        File::replace(&storage, &path, &content)
+            .map_err(io::Error::from)
     }
 }

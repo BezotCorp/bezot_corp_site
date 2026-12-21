@@ -1,7 +1,7 @@
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::collaborators::ToolState;
+use crate::collaborators::{RoleProfile, ToolState};
 
 fn temporary_directory(name: &str) -> std::path::PathBuf {
     let unique = SystemTime::now()
@@ -10,232 +10,141 @@ fn temporary_directory(name: &str) -> std::path::PathBuf {
         .as_nanos();
 
     let directory = std::env::temp_dir().join(format!(
-        "bezotcorp-workforce-{name}-{}-{unique}",
+        "bezotcorp-workforce-tools-{name}-{}-{unique}",
         std::process::id(),
     ));
 
-    fs::create_dir_all(&directory).expect("temporary collaborator directory must be created");
+    fs::create_dir_all(&directory)
+        .expect("temporary directory must be created");
 
     directory
 }
 
 #[test]
-fn loading_missing_tool_state_does_not_create_it() {
-    let directory = temporary_directory("missing-tool-state");
+fn initialization_stores_no_role_permissions() {
+    let directory = temporary_directory("initial");
 
-    assert!(ToolState::load(&directory).is_err());
-    assert!(!directory.join("tool-state.json").exists());
-
-    fs::remove_dir_all(&directory).expect("temporary collaborator directory must be removed");
-}
-
-#[test]
-fn initialization_creates_the_requested_tool_state() {
-    let directory = temporary_directory("initialized-tool-state");
-
-    ToolState::initialize(&directory, &["list_notes".to_string()])
+    ToolState::initialize(&directory)
         .expect("tool state must initialize");
 
-    let state = ToolState::load(&directory).expect("initialized tool state must load");
+    let state = ToolState::load(
+        &directory,
+        RoleProfile::General,
+    )
+    .expect("tool state must load");
 
-    assert_eq!(state.granted(), ["list_notes"]);
+    let context = state
+        .context(RoleProfile::General)
+        .expect("tool context must be available");
 
-    fs::remove_dir_all(&directory).expect("temporary collaborator directory must be removed");
-}
+    assert_eq!(
+        context["individual_grants"]
+            .as_array()
+            .expect("individual grants must be an array")
+            .len(),
+        0,
+    );
 
-fn write_tool_state(directory: &std::path::Path, content: &str) {
-    fs::write(directory.join("tool-state.json"), content)
-        .expect("tool state fixture must be written");
+    assert!(
+        context["effective"]
+            .as_array()
+            .expect("effective permissions must be an array")
+            .iter()
+            .any(|value| value == "list_notes")
+    );
+
+    fs::remove_dir_all(&directory)
+        .expect("temporary directory must be removed");
 }
 
 #[test]
-fn loading_tool_state_rejects_unknown_request_status() {
-    let directory = temporary_directory("invalid-tool-request-status");
+fn individual_permission_survives_role_change() {
+    let directory = temporary_directory("role-change");
 
-    write_tool_state(
+    ToolState::initialize(&directory)
+        .expect("tool state must initialize");
+
+    let mut state = ToolState::load(
         &directory,
-        r#"{
-  "granted": [],
-  "requests": [
-    {
-      "name": "list_notes",
-      "reason": "Need to inspect notes",
-      "status": "unknown",
-      "requested_at": "2026-12-15",
-      "resolved_at": null
-    }
-  ]
-}"#,
+        RoleProfile::General,
+    )
+    .expect("tool state must load");
+
+    state
+        .grant(
+            &directory,
+            RoleProfile::General,
+            "search_web",
+        )
+        .expect("individual permission must be granted");
+
+    let state = ToolState::load(
+        &directory,
+        RoleProfile::Editorial,
+    )
+    .expect("tool state must load under another role");
+
+    let permissions = state
+        .effective_permissions(RoleProfile::Editorial)
+        .expect("effective permissions must be available");
+
+    assert!(
+        permissions.iter().any(|name| name == "search_web")
     );
 
-    assert!(ToolState::load(&directory).is_err());
+    assert!(
+        permissions
+            .iter()
+            .any(|name| name == "create_draft")
+    );
 
     fs::remove_dir_all(&directory)
-        .expect("temporary collaborator directory must be removed");
+        .expect("temporary directory must be removed");
 }
 
 #[test]
-fn loading_tool_state_rejects_invalid_request_resolution() {
-    let directory = temporary_directory("invalid-tool-request-resolution");
+fn required_role_permission_cannot_be_revoked() {
+    let directory = temporary_directory("required");
 
-    write_tool_state(
+    ToolState::initialize(&directory)
+        .expect("tool state must initialize");
+
+    let mut state = ToolState::load(
         &directory,
-        r#"{
-  "granted": [],
-  "requests": [
-    {
-      "name": "list_notes",
-      "reason": "Need to inspect notes",
-      "status": "granted",
-      "requested_at": "2026-12-15",
-      "resolved_at": null
-    }
-  ]
-}"#,
+        RoleProfile::General,
+    )
+    .expect("tool state must load");
+
+    assert!(
+        state
+            .revoke(
+                &directory,
+                RoleProfile::General,
+                "list_notes",
+            )
+            .is_err()
     );
 
-    assert!(ToolState::load(&directory).is_err());
-
     fs::remove_dir_all(&directory)
-        .expect("temporary collaborator directory must be removed");
+        .expect("temporary directory must be removed");
 }
 
 #[test]
-fn loading_tool_state_rejects_invalid_request_date() {
-    let directory = temporary_directory("invalid-tool-request-date");
+fn loading_missing_tool_state_does_not_create_it() {
+    let directory = temporary_directory("missing");
 
-    write_tool_state(
-        &directory,
-        r#"{
-  "granted": [],
-  "requests": [
-    {
-      "name": "list_notes",
-      "reason": "Need to inspect notes",
-      "status": "pending",
-      "requested_at": "2026-02-30",
-      "resolved_at": null
-    }
-  ]
-}"#,
+    assert!(
+        ToolState::load(
+            &directory,
+            RoleProfile::General,
+        )
+        .is_err()
     );
 
-    assert!(ToolState::load(&directory).is_err());
-
-    fs::remove_dir_all(&directory)
-        .expect("temporary collaborator directory must be removed");
-}
-
-#[test]
-fn loading_tool_state_rejects_unknown_requested_tool() {
-    let directory = temporary_directory("unknown-requested-tool");
-
-    write_tool_state(
-        &directory,
-        r#"{
-  "granted": [],
-  "requests": [
-    {
-      "name": "tool_that_does_not_exist",
-      "reason": "Need an unavailable capability",
-      "status": "pending",
-      "requested_at": "2026-12-15",
-      "resolved_at": null
-    }
-  ]
-}"#,
+    assert!(
+        !directory.join("tool-state.json").exists()
     );
 
-    assert!(ToolState::load(&directory).is_err());
-
     fs::remove_dir_all(&directory)
-        .expect("temporary collaborator directory must be removed");
-}
-
-#[test]
-fn loading_tool_state_rejects_pending_request_for_granted_tool() {
-    let directory = temporary_directory("pending-granted-tool");
-
-    write_tool_state(
-        &directory,
-        r#"{
-  "granted": [
-    "list_notes"
-  ],
-  "requests": [
-    {
-      "name": "list_notes",
-      "reason": "Need to inspect notes",
-      "status": "pending",
-      "requested_at": "2026-12-15",
-      "resolved_at": null
-    }
-  ]
-}"#,
-    );
-
-    assert!(ToolState::load(&directory).is_err());
-
-    fs::remove_dir_all(&directory)
-        .expect("temporary collaborator directory must be removed");
-}
-
-#[test]
-fn loading_tool_state_rejects_duplicate_pending_requests() {
-    let directory = temporary_directory("duplicate-pending-request");
-
-    write_tool_state(
-        &directory,
-        r#"{
-  "granted": [],
-  "requests": [
-    {
-      "name": "list_notes",
-      "reason": "First request",
-      "status": "pending",
-      "requested_at": "2026-12-15",
-      "resolved_at": null
-    },
-    {
-      "name": "list_notes",
-      "reason": "Second request",
-      "status": "pending",
-      "requested_at": "2026-12-15",
-      "resolved_at": null
-    }
-  ]
-}"#,
-    );
-
-    assert!(ToolState::load(&directory).is_err());
-
-    fs::remove_dir_all(&directory)
-        .expect("temporary collaborator directory must be removed");
-}
-
-#[test]
-fn loading_tool_state_rejects_unknown_request_fields() {
-    let directory = temporary_directory("unknown-tool-request-field");
-
-    write_tool_state(
-        &directory,
-        r#"{
-  "granted": [],
-  "requests": [
-    {
-      "name": "list_notes",
-      "reason": "Need to inspect notes",
-      "status": "pending",
-      "requested_at": "2026-12-15",
-      "resolved_at": null,
-      "unexpected": true
-    }
-  ]
-}"#,
-    );
-
-    assert!(ToolState::load(&directory).is_err());
-
-    fs::remove_dir_all(&directory)
-        .expect("temporary collaborator directory must be removed");
+        .expect("temporary directory must be removed");
 }

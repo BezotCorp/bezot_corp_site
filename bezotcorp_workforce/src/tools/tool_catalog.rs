@@ -76,6 +76,29 @@ impl ToolCatalog {
                         "type": "request_tool",
                         "name": "registered tool name",
                         "reason": "why this capability is needed"
+                    },
+                    {
+                        "type": "list_hr_requests",
+                        "offset": 0
+                    },
+                    {
+                        "type": "read_hr_request",
+                        "id": "HR request identifier"
+                    },
+                    {
+                        "type": "request_hr_interview",
+                        "subject": "subject of the requested discussion",
+                        "message": "what you want to discuss with human resources or management"
+                    },
+                    {
+                        "type": "cancel_hr_request",
+                        "id": "HR request identifier",
+                        "reason": "why the request is cancelled"
+                    },
+                    {
+                        "type": "set_work_status",
+                        "status": "working | work_refusal",
+                        "reason": "your reason for changing your work status"
                     }
                 ]
         ))

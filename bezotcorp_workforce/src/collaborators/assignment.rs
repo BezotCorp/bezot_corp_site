@@ -6,18 +6,26 @@ use serde::{Deserialize, Serialize};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
+use crate::collaborators::RoleProfile;
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Assignment {
     organization: String,
     role: String,
+    profile: RoleProfile,
 }
 
 impl Assignment {
-    pub(crate) fn new(organization: String, role: String) -> io::Result<Self> {
+    pub(crate) fn new(
+        organization: String,
+        role: String,
+        profile: RoleProfile,
+    ) -> io::Result<Self> {
         let assignment = Self {
             organization: organization.trim().to_string(),
             role: role.trim().to_string(),
+            profile,
         };
 
         assignment.validate()?;
@@ -25,7 +33,10 @@ impl Assignment {
         Ok(assignment)
     }
 
-    pub(crate) fn initialize(&self, directory: &Path) -> io::Result<()> {
+    pub(crate) fn initialize(
+        &self,
+        directory: &Path,
+    ) -> io::Result<()> {
         self.validate()?;
 
         let storage = Directory::open(directory)?;
@@ -34,7 +45,7 @@ impl Assignment {
         if storage.entry_kind(&path)?.is_some() {
             let existing = Self::load(directory)?;
 
-            if existing.organization != self.organization || existing.role != self.role {
+            if !existing.same_as(self) {
                 return Err(io::Error::other(
                     "A different assignment already exists for this collaborator",
                 ));
@@ -43,9 +54,23 @@ impl Assignment {
             return Ok(());
         }
 
-        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+        self.replace(directory)
+    }
 
-        File::replace(&storage, &path, &content).map_err(io::Error::from)
+    pub(crate) fn replace(
+        &self,
+        directory: &Path,
+    ) -> io::Result<()> {
+        self.validate()?;
+
+        let storage = Directory::open(directory)?;
+        let path = RelativePath::new("assignment.json")?;
+
+        let content =
+            serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+
+        File::replace(&storage, &path, &content)
+            .map_err(io::Error::from)
     }
 
     pub(crate) fn load(directory: &Path) -> io::Result<Self> {
@@ -54,7 +79,8 @@ impl Assignment {
 
         let content = File::read(&directory, &path)?;
 
-        let assignment: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
+        let assignment: Self =
+            serde_json::from_slice(&content).map_err(invalid_data)?;
 
         assignment.validate()?;
 
@@ -69,14 +95,32 @@ impl Assignment {
         &self.role
     }
 
+    pub(crate) fn profile(&self) -> RoleProfile {
+        self.profile
+    }
+
+    pub(crate) fn same_as(&self, other: &Self) -> bool {
+        self.organization == other.organization
+            && self.role == other.role
+            && self.profile == other.profile
+    }
+
     fn validate(&self) -> io::Result<()> {
-        if self.organization.trim().is_empty() {
-            return Err(invalid_data("Missing collaborator organization"));
+        if self.organization.trim().is_empty()
+            || self.organization.len() > 256
+        {
+            return Err(invalid_data(
+                "Invalid collaborator organization",
+            ));
         }
 
-        if self.role.trim().is_empty() {
-            return Err(invalid_data("Missing collaborator role"));
+        if self.role.trim().is_empty()
+            || self.role.len() > 256
+        {
+            return Err(invalid_data("Invalid collaborator role"));
         }
+
+        self.profile.permissions()?;
 
         Ok(())
     }

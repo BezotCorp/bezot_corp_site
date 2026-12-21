@@ -8,7 +8,8 @@ use bezotcorp_site_common::today_yyyy_mm_dd;
 use crate::collaborators::sessions::error_summary::ErrorSummary;
 use crate::collaborators::sessions::result_history::ResultHistory;
 use crate::collaborators::{
-    Assignment, Decision, Environment, ResourcePolicy, SessionBudget, ToolState,
+    Assignment, Decision, EmploymentState, Environment, Experience,
+    ResourcePolicy, RoleProfile, SessionBudget, ToolState,
 };
 use crate::tools::ToolRegistry;
 
@@ -36,7 +37,10 @@ impl<'a> Engine<'a> {
         }
     }
 
-    pub(crate) fn run(&self, environment: &mut impl Environment) -> io::Result<()> {
+    pub(crate) fn run(
+        &self,
+        environment: &mut impl Environment,
+    ) -> io::Result<()> {
         let policy = ResourcePolicy::default();
         let budget = SessionBudget::new(&policy);
         let mut recent_results = ResultHistory::default();
@@ -46,21 +50,33 @@ impl<'a> Engine<'a> {
                 break;
             }
 
-            let (assignment, registry) = self.current_registry()?;
+            let (assignment, employment, registry) =
+                self.current_registry()?;
 
-            let available_actions = registry.descriptions();
+            let available_actions =
+                registry.descriptions();
 
             let context = json!({
                 "date": today_yyyy_mm_dd(),
                 "organization": assignment.organization(),
                 "role": assignment.role(),
-                "remaining_seconds": budget.remaining().as_secs(),
+                "role_profile": assignment.profile().as_str(),
+                "responsibilities":
+                    assignment.profile().responsibilities(),
+                "employment": employment.context(),
+                "experience": Experience::context(self.directory)?,
+                "remaining_seconds":
+                    budget.remaining().as_secs(),
                 "workspace": environment.context()?,
                 "recent_results": recent_results,
             });
 
-            let decision =
-                Decision::request(self.model, self.persona, &context, &available_actions)?;
+            let decision = Decision::request(
+                self.model,
+                self.persona,
+                &context,
+                &available_actions,
+            )?;
 
             let (_, action) = decision.into_parts();
 
@@ -68,13 +84,19 @@ impl<'a> Engine<'a> {
                 break;
             }
 
-            // Permissions may have changed while inference was running.
-            // Never authorize from the registry used to build the prompt.
-            let (_, registry) = self.current_registry()?;
+            // Permissions or work status may have changed while
+            // inference was running. Never authorize from the
+            // registry used to build the prompt.
+            let (_, _, registry) =
+                self.current_registry()?;
 
             let result = match registry.authorize(&action) {
                 Ok("finish_session") => {
-                    environment.finish(self.model, self.persona)?;
+                    environment.finish(
+                        self.model,
+                        self.persona,
+                    )?;
+
                     return Ok(());
                 }
 
@@ -91,19 +113,29 @@ impl<'a> Engine<'a> {
                         Err(error) => json!({
                             "action": name,
                             "success": false,
-                            "error": ErrorSummary::new(&error.to_string()).into_string(),
+                            "error": ErrorSummary::new(
+                                &error.to_string(),
+                            )
+                            .into_string(),
                         }),
                     }
                 }
 
                 Err(error) => json!({
                     "success": false,
-                    "error": ErrorSummary::new(&error.to_string()).into_string(),
+                    "error": ErrorSummary::new(
+                        &error.to_string(),
+                    )
+                    .into_string(),
                 }),
             };
 
-            if let Err(error) = environment.observe(&result) {
-                eprintln!("memory observation failed: {error}");
+            if let Err(error) =
+                environment.observe(&result)
+            {
+                eprintln!(
+                    "memory observation failed: {error}"
+                );
             }
 
             recent_results.remember(result)?;
@@ -112,29 +144,56 @@ impl<'a> Engine<'a> {
         environment.finish(self.model, self.persona)
     }
 
-    fn current_registry(&self) -> io::Result<(Assignment, ToolRegistry)> {
+    fn current_registry(
+        &self,
+    ) -> io::Result<(
+        Assignment,
+        EmploymentState,
+        ToolRegistry,
+    )> {
         let assignment = Assignment::load(self.directory)?;
 
-        let state = ToolState::load(self.directory)?;
+        let employment =
+            EmploymentState::load(self.directory)?;
+
+        let state = ToolState::load(
+            self.directory,
+            assignment.profile(),
+        )?;
+
+        let permissions = if employment.is_working() {
+            state.effective_permissions(
+                assignment.profile(),
+            )?
+        } else {
+            // A collaborator who has chosen not to work keeps
+            // personal, communication and HR capabilities so
+            // they can discuss the situation or resume work.
+            RoleProfile::General.permissions()?
+        };
 
         let definitions = self
             .catalog
             .as_array()
-            .ok_or_else(|| io::Error::other("Invalid tool catalog"))?;
+            .ok_or_else(|| {
+                io::Error::other(
+                    "Invalid tool catalog",
+                )
+            })?;
 
-        let grants = state
-            .granted()
-            .iter()
+        let grants = permissions
+            .into_iter()
             .filter(|name| {
-                definitions
-                    .iter()
-                    .any(|definition| definition["type"].as_str() == Some(name.as_str()))
+                definitions.iter().any(|definition| {
+                    definition["type"].as_str()
+                        == Some(name.as_str())
+                })
             })
-            .cloned()
             .collect::<Vec<_>>();
 
-        let registry = ToolRegistry::new(self.catalog.clone(), &grants)?;
+        let registry =
+            ToolRegistry::new(self.catalog.clone(), &grants)?;
 
-        Ok((assignment, registry))
+        Ok((assignment, employment, registry))
     }
 }

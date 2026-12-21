@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use bezotcorp_site_common::{new_uuid, today_yyyy_mm_dd, PostEditorState};
 
 use crate::collaborators::{
-    ContributionMessage, ContributionTarget, Experience, Identity, Mission, MissionStart,
-    Repository,
+    ContributionMessage, ContributionTarget, Experience, Identity, Mission,
+    MissionStart, Persona, Repository,
 };
 use crate::tools::StudioCore;
 
@@ -16,6 +16,7 @@ pub(crate) struct ContributionRun<'a> {
     project_root: PathBuf,
     repository_root: PathBuf,
     identity: Identity,
+    persona: String,
     repository: Repository,
 }
 
@@ -40,6 +41,10 @@ impl<'a> ContributionRun<'a> {
         let identity = Identity::load(&state_directory)?
             .ok_or_else(|| io::Error::other("Collaborator is not initialized"))?;
 
+        let persona = Persona::load(&state_directory)?
+            .ok_or_else(|| io::Error::other("Collaborator persona is missing"))?
+            .prompt()?;
+
         let repository = Repository::open(
             &repository_root,
             target.upstream(),
@@ -57,6 +62,7 @@ impl<'a> ContributionRun<'a> {
             project_root,
             repository_root,
             identity,
+            persona,
             repository,
         })
     }
@@ -125,7 +131,7 @@ impl<'a> ContributionRun<'a> {
 
         let message = ContributionMessage::generate(
             self.model,
-            self.identity.persona(),
+            &self.persona,
             &conventions,
             &template,
             &article,

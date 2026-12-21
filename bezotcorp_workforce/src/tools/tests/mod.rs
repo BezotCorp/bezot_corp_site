@@ -1,2 +1,1 @@
-mod profile;
 mod registry;

@@ -1,5 +1,4 @@
 mod editorial_generator;
-mod profile;
 mod registry;
 mod search_provider;
 mod studio_core;
@@ -13,7 +12,6 @@ mod web_query;
 mod tests;
 
 pub(crate) use editorial_generator::EditorialGenerator;
-pub(crate) use profile::Profile;
 pub(crate) use registry::ToolRegistry;
 pub(crate) use search_provider::SearchProvider;
 pub(crate) use studio_core::StudioCore;
