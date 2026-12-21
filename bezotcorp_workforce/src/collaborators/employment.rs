@@ -19,6 +19,7 @@ impl Registry {
     ) -> io::Result<Value> {
         let directory = self.directory(key)?;
         let _lock = DirectoryLock::session(&directory)?;
+        let _tool_lock = DirectoryLock::tool_administration(&directory)?;
 
         let previous = Assignment::load(&directory)?;
 
