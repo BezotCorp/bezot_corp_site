@@ -14,6 +14,7 @@ use crate::collaborators::{
     Persona, ToolState,
 };
 use crate::invalid_input::invalid_input;
+use crate::collaborators::assignment_transition::AssignmentTransition;
 
 #[derive(Debug)]
 pub(crate) struct Registry {
@@ -119,6 +120,11 @@ impl Registry {
         if !directory.try_exists()? {
             return Ok(result);
         }
+
+        let _tool_lock =
+            DirectoryLock::tool_administration(&directory)?;
+
+        AssignmentTransition::recover(&directory)?;
 
         let storage = Directory::open(&directory)?;
         let assignment_path = RelativePath::new("assignment.json")?;

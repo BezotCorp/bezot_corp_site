@@ -11,6 +11,7 @@ use crate::collaborators::{
     MessageKind, Registry, ToolState, WorkingMemory,
 };
 use crate::invalid_input::invalid_input;
+use crate::collaborators::assignment_transition::AssignmentTransition;
 use crate::tools::{ToolCatalog, WebPage, WebQuery};
 
 pub(crate) struct PersonalEnvironment<'a, E> {
@@ -189,6 +190,8 @@ impl<E: Environment> Environment
 
         let working_memory = self.memory.context()?;
 
+        let _tool_lock = DirectoryLock::tool_administration(self.directory)?;
+        AssignmentTransition::recover(self.directory)?;
         let assignment = Assignment::load(self.directory)?;
 
         let tool_requests = ToolState::load(

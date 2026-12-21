@@ -14,6 +14,8 @@ const CONTEXT_EXPERIENCES: usize = 16;
 #[serde(tag = "event", rename_all = "snake_case")]
 pub(crate) enum Experience {
     AssignmentChanged {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        operation_id: Option<String>,
         date: String,
         previous_organization: String,
         previous_role: String,
@@ -170,6 +172,19 @@ impl Experience {
     fn duplicates(&self, previous: &Self) -> bool {
         match (self, previous) {
             (
+                Self::AssignmentChanged {
+                    operation_id: Some(id),
+                    ..
+                },
+                Self::AssignmentChanged {
+                    operation_id: Some(previous_id),
+                    ..
+                },
+            ) => id == previous_id
+                && serde_json::to_value(self).ok()
+                    == serde_json::to_value(previous).ok(),
+
+            (
                 Self::ContributionSubmitted {
                     article_id,
                     pull_request,
@@ -223,6 +238,17 @@ impl Experience {
 
     fn conflicts_with(&self, previous: &Self) -> bool {
         match (self, previous) {
+            (
+                Self::AssignmentChanged {
+                    operation_id: Some(id),
+                    ..
+                },
+                Self::AssignmentChanged {
+                    operation_id: Some(previous_id),
+                    ..
+                },
+            ) => id == previous_id && !self.duplicates(previous),
+
             (
                 Self::ContributionSubmitted {
                     article_id,

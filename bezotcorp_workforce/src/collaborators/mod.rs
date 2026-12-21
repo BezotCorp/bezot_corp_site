@@ -1,4 +1,5 @@
 mod assignment;
+mod assignment_transition;
 mod attention;
 mod attention_event;
 mod attention_listener;

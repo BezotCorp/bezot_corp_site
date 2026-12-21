@@ -8,6 +8,7 @@ use crate::collaborators::{
     Assignment, DirectoryLock, EmploymentState, RoleProfile, ToolState,
 };
 use crate::collaborators::recruitment::Recruitment;
+use crate::collaborators::assignment_transition::AssignmentTransition;
 use crate::invalid_input::invalid_input;
 
 pub(crate) struct Hiring<'a> {
@@ -66,9 +67,16 @@ impl<'a> Hiring<'a> {
         let _state_lock =
             DirectoryLock::session(self.directory)?;
 
+        let _tool_lock =
+            DirectoryLock::tool_administration(self.directory)?;
+
+        AssignmentTransition::recover(self.directory)?;
+
         assignment.initialize(self.directory)?;
         ToolState::initialize(self.directory)?;
         EmploymentState::initialize(self.directory)?;
+
+        drop(_tool_lock);
 
         let (identity, persona) = Recruitment::recover_or_generate(self.directory, self.model, &assignment)?;
 

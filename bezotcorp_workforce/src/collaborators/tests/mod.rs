@@ -1,3 +1,4 @@
+mod assignment_transition;
 mod attention;
 mod directory_lock;
 mod employment_state;

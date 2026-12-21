@@ -105,7 +105,7 @@ impl Assignment {
             && self.profile == other.profile
     }
 
-    fn validate(&self) -> io::Result<()> {
+    pub(in crate::collaborators) fn validate(&self) -> io::Result<()> {
         if self.organization.trim().is_empty()
             || self.organization.len() > 256
         {

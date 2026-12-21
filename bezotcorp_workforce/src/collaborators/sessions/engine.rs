@@ -12,6 +12,8 @@ use crate::collaborators::{
     ResourcePolicy, RoleProfile, SessionBudget, ToolState,
 };
 use crate::tools::ToolRegistry;
+use crate::collaborators::DirectoryLock;
+use crate::collaborators::assignment_transition::AssignmentTransition;
 
 const MAXIMUM_STEPS: usize = 32;
 
@@ -151,6 +153,11 @@ impl<'a> Engine<'a> {
         EmploymentState,
         ToolRegistry,
     )> {
+        let _tool_lock =
+            DirectoryLock::tool_administration(self.directory)?;
+
+        AssignmentTransition::recover(self.directory)?;
+
         let assignment = Assignment::load(self.directory)?;
 
         let employment =

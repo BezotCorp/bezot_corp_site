@@ -9,6 +9,8 @@ use crate::collaborators::{
     Assignment, Attention, DirectoryLock, Registry, ToolState,
 };
 
+use crate::collaborators::assignment_transition::AssignmentTransition;
+
 pub(crate) struct ToolAdministration<'a> {
     team: &'a Registry,
 }
@@ -22,7 +24,7 @@ impl<'a> ToolAdministration<'a> {
         &self,
         key: &str,
     ) -> io::Result<Value> {
-        let directory = self.team.directory(key)?;
+        let (directory, _lock) = self.lock(key)?;
         let assignment = Assignment::load(&directory)?;
 
         let state =
@@ -130,6 +132,8 @@ impl<'a> ToolAdministration<'a> {
 
         let lock =
             DirectoryLock::tool_administration(&directory)?;
+
+        AssignmentTransition::recover(&directory)?;
 
         Ok((directory, lock))
     }
