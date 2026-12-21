@@ -143,6 +143,14 @@ impl Contract {
             return Err(invalid_data("Contract has expired"));
         }
 
+        CalendarDate::parse(date)?;
+
+        if self.events.last().is_some_and(|event| date < event.date()) {
+            return Err(invalid_data(
+                "Assignment attribution predates the latest contract decision",
+            ));
+        }
+
         if self.assignments.len() >= 4096 {
             return Err(invalid_data(
                 "Contract assignment capacity exceeded",
