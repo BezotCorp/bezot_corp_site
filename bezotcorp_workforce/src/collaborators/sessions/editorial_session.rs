@@ -33,6 +33,19 @@ impl<'a> EditorialSession<'a> {
     }
 
     pub(crate) fn run(&self) -> io::Result<()> {
+        if let (Some(team), Some(key)) =
+            (self.team, self.collaborator_key)
+        {
+            let collaborator = team.show(key)?;
+
+            if collaborator["kind"] != "artificial_intelligence" {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "Autonomous sessions require an artificial collaborator",
+                ));
+            }
+        }
+
         let state_root = self.state_directory.canonicalize()?;
         let repository_root = self.target.repository_root().canonicalize()?;
         let project_root = self.target.project_root().canonicalize()?;

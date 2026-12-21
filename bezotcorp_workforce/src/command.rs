@@ -480,6 +480,17 @@ impl Command {
 
         let directory = options.collaborator_directory(true)?;
 
+        if let Some(key) = options.optional("--collaborator") {
+            let collaborator = options.registry()?.show(&key)?;
+
+            if collaborator["kind"] != "artificial_intelligence" {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "Artificial recruitment requires an artificial collaborator",
+                ));
+            }
+        }
+
         Hiring::new(&directory, &model, &organization, &role, profile).run()
     }
 
