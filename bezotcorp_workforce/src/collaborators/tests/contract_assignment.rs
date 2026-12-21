@@ -423,3 +423,47 @@ fn duplicate_persisted_assignments_are_rejected() {
 
     fs::remove_dir_all(path).unwrap();
 }
+
+#[test]
+fn attribution_cannot_predate_latest_contract_decision() {
+    let path = directory();
+    let id = accepted_contract(&path, "organization", None);
+
+    ContractRegistry::transition(
+        &path, &id, ContractStatus::Suspended,
+        "2027-01-10", "Suspension",
+    ).unwrap();
+
+    let before = fs::read(path.join("contracts.json")).unwrap();
+
+    assert!(ContractRegistry::assign(
+        &path, &id,
+        AssignmentTarget::Responsibility(Responsibility::Research),
+        "2027-01-01", None, "2027-01-09",
+    ).is_err());
+
+    assert_eq!(fs::read(path.join("contracts.json")).unwrap(), before);
+    fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn historical_context_excludes_future_contracts_and_decisions() {
+    let path = directory();
+    let id = accepted_contract(&path, "organization", None);
+
+    ContractRegistry::transition(
+        &path, &id, ContractStatus::Terminated,
+        "2027-01-10", "Termination",
+    ).unwrap();
+
+    let before = ContractRegistry::context(&path, "2026-11-30").unwrap();
+    assert_eq!(before["count"], 0);
+    let active = ContractRegistry::context(&path, "2027-01-09").unwrap();
+    assert_eq!(active["contracts"][0]["status"], "accepted");
+    assert_eq!(active["effective_count"], 1);
+    let ended = ContractRegistry::context(&path, "2027-01-10").unwrap();
+    assert_eq!(ended["contracts"][0]["status"], "terminated");
+    assert_eq!(ended["effective_count"], 0);
+
+    fs::remove_dir_all(path).unwrap();
+}

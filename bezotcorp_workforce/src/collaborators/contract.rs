@@ -65,6 +65,14 @@ impl Contract {
             .ok_or_else(|| invalid_data("Missing contract history"))
     }
 
+    pub(crate) fn status_at(&self, date: &str) -> io::Result<Option<ContractStatus>> {
+        CalendarDate::parse(date)?;
+
+        Ok(self.events.iter().rev()
+            .find(|event| event.date() <= date)
+            .map(|event| event.status()))
+    }
+
     pub(crate) fn is_effective_at(
         &self,
         date: &str,
@@ -77,13 +85,7 @@ impl Contract {
             return Ok(false);
         }
 
-        let status = self.events
-            .iter()
-            .rev()
-            .find(|event| event.date() <= date)
-            .map(|event| event.status());
-
-        Ok(status == Some(ContractStatus::Accepted))
+        Ok(self.status_at(date)? == Some(ContractStatus::Accepted))
     }
 
     pub(crate) fn transition(
@@ -249,7 +251,12 @@ impl Contract {
                 && event.status() == ContractStatus::Accepted
         });
 
-        if !accepted {
+        let terminated_before_attribution = self.events.iter().any(|event| {
+            event.date() < assignment.attributed_at()
+                && event.status() == ContractStatus::Terminated
+        });
+
+        if !accepted || terminated_before_attribution {
             return Err(invalid_data(
                 "Assignment lacks an accepted contract",
             ));

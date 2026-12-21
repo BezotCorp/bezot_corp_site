@@ -198,6 +198,9 @@ impl ContractRegistry {
         let mut entries = Vec::new();
 
         for contract in &contracts {
+            let Some(status) = contract.status_at(date)? else {
+                continue;
+            };
             let active = contract.is_effective_at(date)?;
 
             if active {
@@ -208,13 +211,13 @@ impl ContractRegistry {
             entries.push(json!({
                 "id": contract.id(),
                 "organization_id": contract.organization_id(),
-                "status": contract.status()?,
+                "status": status,
                 "effective": active,
             }));
         }
 
         Ok(json!({
-            "count": contracts.len(),
+            "count": entries.len(),
             "effective_count": effective,
             "effective_organization_count": organizations.len(),
             "contracts": entries,
