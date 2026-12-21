@@ -240,6 +240,25 @@ impl ToolState {
         self.save(directory)
     }
 
+    pub(in crate::collaborators) fn reconcile_assignment(
+        &mut self,
+        directory: &Path,
+        previous: RoleProfile,
+        next: RoleProfile,
+    ) -> io::Result<()> {
+        self.validate(previous)?;
+        let required = next.permissions()?;
+        for request in &mut self.requests {
+            if request.status() == "pending"
+                && required.iter().any(|name| name == request.name())
+            {
+                request.resolve("granted");
+            }
+        }
+        self.validate(next)?;
+        self.save(directory)
+    }
+
     fn resolve_request(
         &mut self,
         name: &str,
