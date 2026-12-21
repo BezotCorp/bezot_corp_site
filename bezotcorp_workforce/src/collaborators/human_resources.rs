@@ -97,9 +97,16 @@ impl HumanResources {
         }
 
         if requests.len() >= MAXIMUM_REQUESTS {
-            return Err(io::Error::other(
-                "HR request storage limit reached",
-            ));
+            match requests.iter().position(|request| request.status() != "pending") {
+                Some(index) => {
+                    requests.remove(index);
+                }
+                None => {
+                    return Err(io::Error::other(
+                        "Pending HR request storage limit reached",
+                    ));
+                }
+            }
         }
 
         let request = HrRequest::new(subject, message)?;
