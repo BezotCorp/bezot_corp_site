@@ -130,9 +130,20 @@ impl ToolState {
         }
 
         if self.requests.len() >= MAXIMUM_REQUESTS {
-            return Err(io::Error::other(
-                "Tool request storage limit reached",
-            ));
+            let oldest_resolved = self.requests.iter().position(|request| {
+                request.status() != "pending"
+            });
+
+            match oldest_resolved {
+                Some(index) => {
+                    self.requests.remove(index);
+                }
+                None => {
+                    return Err(io::Error::other(
+                        "Pending tool request storage limit reached",
+                    ));
+                }
+            }
         }
 
         self.requests.push(ToolRequest::new(name, reason));
