@@ -10,7 +10,7 @@ use bezotcorp_site_common::{
 };
 
 use crate::collaborators::{
-    Assignment, DirectoryLock, EmploymentState, Experience,
+    Assignment, CalendarDate, DirectoryLock, EmploymentState, Experience,
     Identity, IdentityGenerator, Persona, RoleProfile, ToolState,
 };
 use crate::invalid_input::invalid_input;
@@ -115,14 +115,16 @@ impl<'a> Hiring<'a> {
             }
             serde_json::from_slice::<Recruitment>(&content).map_err(invalid_data)?
         } else {
-            match (identity.as_ref(), persona.as_ref()) {
+            match (&identity, &persona) {
                 (Some(_), Some(_)) => {
                     Experience::Initialized {
                         date: today_yyyy_mm_dd(),
                         model: self.model.to_string(),
                     }
                     .record(self.directory)?;
-                    return Ok((identity.unwrap(), persona.unwrap()));
+                    return identity.zip(persona).ok_or_else(|| {
+                        invalid_data("Incomplete collaborator identity state")
+                    });
                 }
                 (None, None) => {
                     let (identity, persona) =
@@ -142,6 +144,11 @@ impl<'a> Hiring<'a> {
                 _ => return Err(invalid_data("Incomplete collaborator identity without recruitment journal")),
             }
         };
+
+        CalendarDate::parse(&recruitment.date)?;
+        if recruitment.model.trim().is_empty() {
+            return Err(invalid_data("Missing recruitment model"));
+        }
 
         if let Some(existing) = &identity {
             if serde_json::to_value(existing).map_err(invalid_data)?
