@@ -9,9 +9,12 @@ use crate::collaborators::{
     HumanResources, Mailbox, RoleProfile, Scheduler, ToolAdministration,
     WorkingMemory,
 };
+use crate::collaborators::OrganizationRegistry;
 use crate::invalid_input::invalid_input;
 
-const USAGE: &str = "bezotcorp_workforce work --team <key,key> --model <model> [--interval <seconds>]\n\
+const USAGE: &str = "bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
+bezotcorp_workforce organizations --create --name <name>\n\
+bezotcorp_workforce work --team <key,key> --model <model> [--interval <seconds>]\n\
 bezotcorp_workforce tools --collaborator <key> [--grant <tool> | --revoke <tool> | --decline <tool>]\n\
 bezotcorp_workforce forges --collaborator <key> [--name <name>] [--remove]\n\
 bezotcorp_workforce forges --collaborator <key> --name <name> --provider <github|gitea> --account <name> --git-email <email> --git-signing-key-env <name> [forge authentication options]\n\
@@ -37,6 +40,7 @@ GitHub App options: --forge-app-id-env <name> --forge-private-key-env <name> --f
 Optional registry directory: --root <path>";
 
 pub(crate) enum Command {
+    Organizations,
     Work,
     Contracts,
     ContractAssignments,
@@ -58,6 +62,7 @@ pub(crate) enum Command {
 impl Command {
     pub(crate) fn parse(value: &str) -> io::Result<Self> {
         match value {
+            "organizations" => Ok(Self::Organizations),
             "work" => Ok(Self::Work),
             "contracts" => Ok(Self::Contracts),
             "contract-assignments" => Ok(Self::ContractAssignments),
@@ -87,6 +92,7 @@ impl Command {
 
     pub(crate) fn run(self, options: &CliOptions) -> io::Result<()> {
         match self {
+            Self::Organizations => Self::organizations(options),
             Self::Work => Self::work(options),
             Self::Contracts => Self::contracts(options),
             Self::ContractAssignments => {
@@ -289,6 +295,45 @@ impl Command {
                 })
             } else {
                 ContractRegistry::context(&directory, &date)?
+            }
+        };
+
+        Self::print(&result)
+    }
+
+    fn organizations(options: &CliOptions) -> io::Result<()> {
+        let registry = options.registry()?;
+        let root = registry.root();
+
+        let create = options.has("--create");
+        let id = options.optional("--id");
+        let name = options.optional("--name");
+
+        if (options.has("--id") && id.is_none())
+            || (options.has("--name") && name.is_none())
+        {
+            return Err(invalid_input(
+                "Missing organization option value",
+            ));
+        }
+
+        let result = match (create, id, name) {
+            (true, None, Some(name)) => {
+                OrganizationRegistry::create(root, &name)?
+            }
+            (false, Some(id), Some(name)) => {
+                OrganizationRegistry::rename(root, &id, &name)?
+            }
+            (false, Some(id), None) => {
+                OrganizationRegistry::read(root, &id)?
+            }
+            (false, None, None) => {
+                OrganizationRegistry::list(root)?
+            }
+            _ => {
+                return Err(invalid_input(
+                    "Invalid organization operation",
+                ));
             }
         };
 
