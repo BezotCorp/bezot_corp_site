@@ -50,3 +50,42 @@ fn interrupted_recruitment_preserves_identity_and_persona() {
     assert_eq!(experiences[0]["date"], "2026-01-01");
     fs::remove_dir_all(&directory).expect("remove directory");
 }
+
+#[test]
+fn invalid_persona_prevents_partial_identity_installation() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("valid clock")
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!(
+        "workforce-invalid-recruitment-{}-{unique}",
+        std::process::id(),
+    ));
+    fs::create_dir_all(&directory).expect("create directory");
+    let identity = Identity::new("Alice", "Martin", "2026-01-01", "<svg/>")
+        .expect("valid identity");
+    let persona = Persona::new(
+        "Curious", vec![], vec![], vec![],
+        "Independent", "Direct", "Biographie", "Biography",
+    ).expect("valid persona");
+    let mut journal = serde_json::json!({
+        "identity": identity,
+        "persona": persona,
+        "model": "original-model",
+        "date": "2026-01-01",
+    });
+    journal["persona"]["personality"] = serde_json::json!("");
+    let bytes = serde_json::to_vec_pretty(&journal).expect("serialize journal");
+    fs::write(directory.join("recruitment.json"), &bytes).expect("persist journal");
+
+    let hiring = Hiring::new(
+        &directory, "different-model", "BezotCorp", "Editor", RoleProfile::Editorial,
+    );
+    let error = hiring.run().expect_err("invalid persona must be rejected");
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    assert!(!directory.join("identity.json").exists());
+    assert!(!directory.join("persona.json").exists());
+    assert!(!directory.join("experiences.json").exists());
+    assert_eq!(fs::read(directory.join("recruitment.json")).expect("journal preserved"), bytes);
+    fs::remove_dir_all(&directory).expect("remove directory");
+}
