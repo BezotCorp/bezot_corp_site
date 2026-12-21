@@ -148,3 +148,35 @@ fn loading_missing_tool_state_does_not_create_it() {
     fs::remove_dir_all(&directory)
         .expect("temporary directory must be removed");
 }
+
+#[test]
+fn resolved_requests_do_not_exhaust_storage() {
+    let directory = temporary_directory("request-capacity");
+    ToolState::initialize(&directory).expect("tool state must initialize");
+    let profile = RoleProfile::General;
+    let mut state = ToolState::load(&directory, profile)
+        .expect("tool state must load");
+
+    state.request(&directory, profile, "create_draft", "keep pending")
+        .expect("pending request must be stored");
+
+    for index in 0..256 {
+        state.request(&directory, profile, "search_web", &format!("reason {index}"))
+            .expect("new request must be accepted");
+        state.decline(&directory, profile, "search_web")
+            .expect("request must be declined");
+    }
+
+    let state = ToolState::load(&directory, profile)
+        .expect("persisted tool state must load");
+    let context = state.context(profile).expect("context must be available");
+    let requests = context["requests"].as_array().expect("requests must be an array");
+
+    assert_eq!(requests.len(), 256);
+    assert_eq!(requests[0]["name"], "create_draft");
+    assert_eq!(requests[0]["status"], "pending");
+    assert_eq!(requests[1]["reason"], "reason 1");
+    assert_eq!(requests[255]["reason"], "reason 255");
+
+    fs::remove_dir_all(&directory).expect("temporary directory must be removed");
+}
