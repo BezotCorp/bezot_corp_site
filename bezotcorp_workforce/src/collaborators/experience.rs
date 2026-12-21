@@ -1,4 +1,4 @@
-use std::{io, path::Path};
+use std::{fs::OpenOptions, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -59,6 +59,14 @@ impl Experience {
         self,
         directory: &Path,
     ) -> io::Result<()> {
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(directory.join("experiences.lock"))?;
+        lock.lock()?;
+
         let mut experiences = Self::load(directory)?;
 
         if experiences
