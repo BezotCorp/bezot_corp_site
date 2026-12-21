@@ -62,7 +62,12 @@ impl<'a> Scheduler<'a> {
         let mut seen = BTreeSet::new();
 
         for key in self.keys {
-            if !seen.insert(key) || self.team.show(key)?["status"] != "initialized" {
+            let collaborator = self.team.show(key)?;
+
+            if !seen.insert(key)
+                || collaborator["status"] != "initialized"
+                || collaborator["kind"] != "artificial_intelligence"
+            {
                 return Err(io::Error::other(format!(
                     "Invalid or duplicate worker: {key}",
                 )));
