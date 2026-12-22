@@ -1,5 +1,5 @@
-use uuid::Uuid;
+use crate::UuidV7;
 
 pub fn new_uuid() -> String {
-    Uuid::now_v7().to_string()
+    UuidV7::new().to_string()
 }

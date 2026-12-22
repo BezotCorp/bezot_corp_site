@@ -1,1 +1,6 @@
-mod edge_legal;
+mod edge_base;
+mod edge_id;
+mod legal;
+
+pub(crate) use edge_base::EdgeBase;
+pub(crate) use edge_id::EdgeId;
