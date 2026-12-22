@@ -77,7 +77,8 @@ fn invalid_collaborator_keys_are_rejected() -> io::Result<()> {
 
 #[test]
 fn collaborator_kind_is_persisted() {
-    use crate::collaborators::{CollaboratorKind, Registry};
+    use crate::collaborators::{Registry};
+use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
 
     let directory = std::env::temp_dir().join(format!(
         "workforce-kind-{}",
@@ -120,7 +121,8 @@ fn collaborator_kind_is_persisted() {
 
 #[test]
 fn registration_cannot_change_collaborator_kind() {
-    use crate::collaborators::{CollaboratorKind, Registry};
+    use crate::collaborators::{Registry};
+use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
 
     let directory = std::env::temp_dir().join(format!(
         "workforce-kind-conflict-{}",
@@ -151,40 +153,51 @@ fn registration_cannot_change_collaborator_kind() {
 }
 
 #[test]
-fn legacy_registry_records_are_artificial_intelligences() {
-    use crate::collaborators::Registry;
+fn registry_persists_graph_collaborator() -> io::Result<()> {
+    use crate::graphs::nodes::entities::collaborators::{
+        Collaborator, CollaboratorKind,
+    };
 
     let directory = std::env::temp_dir().join(format!(
-        "workforce-kind-legacy-{}",
-        bezotcorp_site_common::new_uuid(),
+        "workforce-graph-collaborator-{}",
+        new_uuid(),
     ));
 
-    let registry = Registry::open(&directory).unwrap();
+    let result = (|| -> io::Result<()> {
+        let registry = Registry::open(&directory)?;
 
-    let id = bezotcorp_site_common::new_uuid();
+        let id = registry.register_kind(
+            "human",
+            CollaboratorKind::Human,
+        )?;
 
-    let legacy = serde_json::json!({
-        "assistant": {
-            "id": id,
-            "created_at": "2026-01-01",
-        },
-    });
+        let content = fs::read(directory.join("registry.json"))?;
 
-    std::fs::write(
-        directory.join("registry.json"),
-        serde_json::to_vec(&legacy).unwrap(),
-    )
-    .unwrap();
+        let records: std::collections::BTreeMap<String, Collaborator> =
+            serde_json::from_slice(&content)
+                .map_err(bezotcorp_site_common::invalid_data)?;
 
-    assert_eq!(
-        registry.show("assistant").unwrap()["kind"],
-        "artificial_intelligence",
-    );
+        let collaborator = records.get("human").unwrap();
 
-    assert_eq!(
-        registry.register("assistant").unwrap(),
-        id,
-    );
+        assert_eq!(collaborator.id().to_string(), id);
+        assert_eq!(collaborator.kind(), CollaboratorKind::Human);
 
-    std::fs::remove_dir_all(directory).unwrap();
+        let reopened = Registry::open(&directory)?;
+
+        assert_eq!(
+            reopened.register_kind("human", CollaboratorKind::Human)?,
+            id,
+        );
+
+        assert_eq!(
+            reopened.show("human")?["created_at"],
+            serde_json::json!(collaborator.created_at()),
+        );
+
+        Ok(())
+    })();
+
+    fs::remove_dir_all(&directory)?;
+
+    result
 }

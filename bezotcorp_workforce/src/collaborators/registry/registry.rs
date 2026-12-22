@@ -1,3 +1,6 @@
+use crate::graphs::nodes::entities::collaborators::Collaborator;
+use crate::graphs::nodes::NodeId;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
@@ -9,11 +12,9 @@ use serde_json::{json, Value};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{
-    Assignment, CollaboratorKind, CollaboratorRecord,
-    DirectoryLock, EmploymentState, Identity,
-    Persona, ToolState,
-};
+use crate::collaborators::{Assignment, DirectoryLock, EmploymentState, Identity,
+    Persona, ToolState,};
+use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
 use crate::collaborators::contract_registry::ContractRegistry;
 use crate::invalid_input::invalid_input;
 use crate::collaborators::assignment_transition::AssignmentTransition;
@@ -65,10 +66,8 @@ impl Registry {
             return Ok(record.id().to_string());
         }
 
-        let record = CollaboratorRecord::new(kind);
-        let id = record.id().to_string();
-
-        Self::validate_id(&id)?;
+        let record = Collaborator::new(kind);
+        let id = record.id();
 
         if records.values().any(|entry| entry.id() == id) {
             return Err(io::Error::other("Collaborator identifier collision"));
@@ -78,7 +77,7 @@ impl Registry {
 
         self.save(&records)?;
 
-        Ok(id)
+        Ok(id.to_string())
     }
 
     pub(crate) fn directory(&self, key: &str) -> io::Result<PathBuf> {
@@ -139,7 +138,7 @@ impl Registry {
         self.describe(key, record)
     }
 
-    fn describe(&self, key: &str, record: &CollaboratorRecord) -> io::Result<Value> {
+    fn describe(&self, key: &str, record: &Collaborator) -> io::Result<Value> {
         let directory = self.personal_directory(record.id())?;
 
         let mut result = json!({
@@ -210,16 +209,14 @@ impl Registry {
         Ok(result)
     }
 
-    fn personal_directory(&self, id: &str) -> io::Result<PathBuf> {
-        Self::validate_id(id)?;
-
+    fn personal_directory(&self, id: NodeId) -> io::Result<PathBuf> {
         let parent = self.root.join("collaborators");
 
         if parent.symlink_metadata()?.file_type().is_symlink() {
             return Err(io::Error::other("Invalid collaborator storage directory"));
         }
 
-        let directory = parent.join(id);
+        let directory = parent.join(id.to_string());
 
         match directory.symlink_metadata() {
             Ok(metadata) if !metadata.is_dir() => {
@@ -236,7 +233,7 @@ impl Registry {
         Ok(directory)
     }
 
-    fn load(&self) -> io::Result<BTreeMap<String, CollaboratorRecord>> {
+    fn load(&self) -> io::Result<BTreeMap<String, Collaborator>> {
         let directory = Directory::open(&self.root)?;
         let path = RelativePath::new("registry.json")?;
 
@@ -246,14 +243,13 @@ impl Registry {
 
         let content = File::read(&directory, &path)?;
 
-        let records: BTreeMap<String, CollaboratorRecord> =
+        let records: BTreeMap<String, Collaborator> =
             serde_json::from_slice(&content).map_err(invalid_data)?;
 
         let mut identifiers = BTreeSet::new();
 
         for (key, record) in &records {
             Self::validate_key(key)?;
-            Self::validate_id(record.id())?;
 
             if !identifiers.insert(record.id()) {
                 return Err(invalid_data("Duplicate collaborator identifier"));
@@ -263,7 +259,7 @@ impl Registry {
         Ok(records)
     }
 
-    fn save(&self, records: &BTreeMap<String, CollaboratorRecord>) -> io::Result<()> {
+    fn save(&self, records: &BTreeMap<String, Collaborator>) -> io::Result<()> {
         let directory = Directory::open(&self.root)?;
         let path = RelativePath::new("registry.json")?;
 
@@ -285,19 +281,4 @@ impl Registry {
         Ok(())
     }
 
-    fn validate_id(id: &str) -> io::Result<()> {
-        if id.len() != 36
-            || !id.bytes().enumerate().all(|(index, byte)| {
-                if matches!(index, 8 | 13 | 18 | 23) {
-                    byte == b'-'
-                } else {
-                    byte.is_ascii_hexdigit()
-                }
-            })
-        {
-            return Err(invalid_data("Invalid collaborator identifier"));
-        }
-
-        Ok(())
-    }
 }

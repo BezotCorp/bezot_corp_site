@@ -1,5 +1,5 @@
 mod node_base;
-mod node_entities;
+pub(crate) mod entities;
 mod node_id;
 mod legal_provisions;
 

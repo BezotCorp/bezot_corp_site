@@ -1,2 +1,2 @@
-mod nodes;
+pub(crate) mod nodes;
 mod edges;
