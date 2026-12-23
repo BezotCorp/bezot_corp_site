@@ -33,6 +33,28 @@ impl TypeDbConnection {
         Ok(Self { driver, database })
     }
 
+    fn string_literal(value: &str) -> Result<String, Box<dyn Error>> {
+        if value.chars().any(char::is_control) {
+            return Err("Control characters are not supported".into());
+        }
+
+        let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+        Ok(format!("\"{escaped}\""))
+    }
+
+    fn datetime_literal(value: &str) -> Result<&str, Box<dyn Error>> {
+        if value.is_empty()
+            || !value.chars().all(|character| {
+                character.is_ascii_digit()
+                    || matches!(character, '-' | '+' | ':' | '.' | 'T' | 'Z')
+            })
+        {
+            return Err("Invalid datetime literal".into());
+        }
+
+        Ok(value)
+    }
+
     pub(crate) async fn initialize_schema(&self) -> Result<(), Box<dyn Error>> {
         let transaction = self
             .driver
@@ -42,6 +64,36 @@ impl TypeDbConnection {
         transaction.query(include_str!("graphs/schema.tql")).await?;
         transaction.commit().await?;
         Ok(())
+    }
+
+    pub(crate) async fn create_organization(
+        &self,
+        id: &str,
+        name: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let query = format!(
+            "insert $organization isa organization,              has graph-id {},              has display-name {},              has created-at {};",
+            Self::string_literal(id)?,
+            Self::string_literal(name)?,
+            Self::datetime_literal(created_at)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
+    pub(crate) async fn rename_organization(
+        &self,
+        id: &str,
+        name: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let query = format!(
+            "match $organization isa organization,              has graph-id {},              has display-name $previous;              delete has $previous of $organization;              insert $organization has display-name {};",
+            Self::string_literal(id)?,
+            Self::string_literal(name)?,
+        );
+
+        self.execute_write(&query).await
     }
 
     pub(crate) async fn execute_read_documents(
