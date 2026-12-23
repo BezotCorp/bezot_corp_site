@@ -28,6 +28,10 @@ impl Organization {
         self.base.id()
     }
 
+    pub(crate) fn created_at(&self) -> bezotcorp_site_common::Timestamp {
+        self.base.created_at()
+    }
+
     pub(crate) fn name(&self) -> &str {
         &self.name
     }
