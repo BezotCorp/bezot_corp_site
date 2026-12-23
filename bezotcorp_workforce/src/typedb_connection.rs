@@ -22,9 +22,9 @@ impl TypeDbConnection {
         };
 
         let driver = TypeDBDriver::new(
-            Addresses::try_from_address_str(&address)?,
-            Credentials::new(username, password),
-            DriverOptions::new(tls)?,
+            Addresses::try_from_address_str(address.as_str())?,
+            Credentials::new(&username, &password),
+            DriverOptions::new(tls),
         )
         .await?;
 
@@ -32,7 +32,8 @@ impl TypeDbConnection {
     }
 
     pub(crate) async fn initialize_schema(&self) -> Result<(), Box<dyn Error>> {
-        let transaction = self.driver.transaction(&self.database, TransactionType::Schema).await?;
+        let transaction = self.driver.transaction(&self.database, TransactionType::Schema)
+            .await?;
         transaction.query(include_str!("graphs/schema.tql")).await?;
         transaction.commit().await?;
         Ok(())
