@@ -214,6 +214,7 @@ dependencies = [
  "bezotcorp_site_common",
  "bezotcorp_site_communication",
  "bezotcorp_site_filesystem",
+ "futures-util",
  "jsonwebtoken",
  "serde",
  "serde_json",
