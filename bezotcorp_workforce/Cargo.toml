@@ -14,3 +14,5 @@ bezotcorp_site_common = { path = "../common" }
 bezotcorp_site_communication = { path = "../communication" }
 bezotcorp_ollama = { path = "../ollama" }
 bezotcorp_site_filesystem = { path = "../filesystem" }
+
+bezotcorp_graph = { path = "../bezotcorp_graph" }
