@@ -173,15 +173,16 @@ impl TypeDbConnection {
         attributes: &[(&str, String)],
     ) -> Result<(), Box<dyn Error>> {
         let mut query = format!(
-            "insert $entity isa {entity_type}, has graph-id {}, has created-at {};",
+            "insert $entity isa {entity_type}, has graph-id {}, has created-at {}",
             Self::string_literal(id)?,
             Self::datetime_literal(created_at)?,
         );
 
         for (attribute, value) in attributes {
-            query.push_str(&format!(" insert $entity has {attribute} {value};"));
+            query.push_str(&format!(", has {attribute} {value}"));
         }
 
+        query.push(';');
         self.execute_write(&query).await
     }
 
