@@ -1,5 +1,7 @@
 use std::{env, error::Error};
 
+use futures_util::TryStreamExt;
+
 use typedb_driver::{
     Addresses, Credentials, DriverOptions, DriverTlsConfig, TransactionType, TypeDBDriver,
 };
@@ -40,6 +42,28 @@ impl TypeDbConnection {
         transaction.query(include_str!("graphs/schema.tql")).await?;
         transaction.commit().await?;
         Ok(())
+    }
+
+    pub(crate) async fn execute_read_documents(
+        &self,
+        query: &str,
+    ) -> Result<Vec<String>, Box<dyn Error>> {
+        let transaction = self
+            .driver
+            .transaction(&self.database, TransactionType::Read)
+            .await?;
+
+        let documents = transaction
+            .query(query)
+            .await?
+            .into_documents()
+            .try_collect::<Vec<_>>()
+            .await?;
+
+        Ok(documents
+            .into_iter()
+            .map(|document| document.into_json().to_string())
+            .collect())
     }
 
     pub(crate) async fn execute_write(&self, query: &str) -> Result<(), Box<dyn Error>> {
