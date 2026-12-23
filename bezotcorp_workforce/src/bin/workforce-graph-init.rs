@@ -1,34 +1,14 @@
-use std::{env, error::Error};
+use std::error::Error;
 
-use typedb_driver::{
-    Addresses, Credentials, DriverOptions, DriverTlsConfig, TransactionType, TypeDBDriver,
-};
+#[path = "../typedb_connection.rs"]
+mod typedb_connection;
 
-const SCHEMA: &str = include_str!("../graphs/schema.tql");
+use typedb_connection::TypeDbConnection;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let address = env::var("WORKFORCE_TYPEDB_ADDRESS")?;
-    let database = env::var("WORKFORCE_TYPEDB_DATABASE")?;
-    let username = env::var("WORKFORCE_TYPEDB_USERNAME")?;
-    let password = env::var("WORKFORCE_TYPEDB_PASSWORD")?;
-    let tls = match env::var("WORKFORCE_TYPEDB_TLS")?.as_str() {
-        "true" => DriverTlsConfig::enabled_with_native_root_ca(),
-        "false" => DriverTlsConfig::disabled(),
-        _ => return Err("WORKFORCE_TYPEDB_TLS must be true or false".into()),
-    };
-
-    let driver = TypeDBDriver::new(
-        Addresses::try_from_address_str(&address)?,
-        Credentials::new(username, password),
-        DriverOptions::new(tls)?,
-    )
-    .await?;
-
-    let transaction = driver.transaction(&database, TransactionType::Schema).await?;
-    transaction.query(SCHEMA).await?;
-    transaction.commit().await?;
-
+    let connection = TypeDbConnection::from_environment().await?;
+    connection.initialize_schema().await?;
     println!("Workforce graph schema applied");
     Ok(())
 }
