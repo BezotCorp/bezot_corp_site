@@ -425,6 +425,20 @@ impl TypeDbConnection {
         self.execute_write(&query).await
     }
 
+    pub(crate) async fn read_tasks(&self) -> Result<Vec<String>, Box<dyn Error>> {
+        self.execute_read_documents(
+            "match $task isa task; fetch { $task.* };",
+        )
+        .await
+    }
+
+    pub(crate) async fn read_sessions(&self) -> Result<Vec<String>, Box<dyn Error>> {
+        self.execute_read_documents(
+            "match $session isa session; fetch { $session.* };",
+        )
+        .await
+    }
+
     pub(crate) async fn execute_read_documents(
         &self,
         query: &str,
