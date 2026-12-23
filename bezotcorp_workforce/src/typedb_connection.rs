@@ -211,6 +211,71 @@ impl TypeDbConnection {
         self.execute_write(&query).await
     }
 
+    pub(crate) async fn record_contract_decision(
+        &self,
+        id: &str,
+        contract_id: &str,
+        decision_date: &str,
+        sequence: i64,
+        status: &str,
+        reason: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let status = match status {
+            "proposed" | "accepted" | "refused" | "suspended" | "terminated" => status,
+            _ => return Err("Invalid contract status".into()),
+        };
+
+        if sequence < 0 {
+            return Err("Decision sequence must be non-negative".into());
+        }
+
+        let query = format!(
+            "match $contract isa contract, has graph-id {};              insert $decision (contract: $contract) isa contract-decision,              has graph-id {}, has decision-date {}, has decision-sequence {},              has contract-status {}, has decision-reason {};",
+            Self::string_literal(contract_id)?,
+            Self::string_literal(id)?,
+            Self::date_literal(decision_date)?,
+            sequence,
+            Self::string_literal(status)?,
+            Self::string_literal(reason)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
+    pub(crate) async fn assign_contract_target(
+        &self,
+        id: &str,
+        contract_id: &str,
+        target_type: &str,
+        target_id: &str,
+        starts_at: &str,
+        ends_at: Option<&str>,
+        attributed_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let target_type = match target_type {
+            "position" | "responsibility" => target_type,
+            _ => return Err("Contract target must be position or responsibility".into()),
+        };
+
+        let end = ends_at
+            .map(Self::date_literal)
+            .transpose()?
+            .map(|value| format!(", has ends-at {value}"))
+            .unwrap_or_default();
+
+        let query = format!(
+            "match $contract isa contract, has graph-id {},              $target isa {target_type}, has graph-id {};              insert $assignment (contract: $contract, target: $target)              isa contract-assignment, has graph-id {}, has starts-at {},              has attributed-at {}{};",
+            Self::string_literal(contract_id)?,
+            Self::string_literal(target_id)?,
+            Self::string_literal(id)?,
+            Self::date_literal(starts_at)?,
+            Self::date_literal(attributed_at)?,
+            end,
+        );
+
+        self.execute_write(&query).await
+    }
+
     pub(crate) async fn rename_organization(
         &self,
         id: &str,
