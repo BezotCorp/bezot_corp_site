@@ -136,7 +136,7 @@ impl TypeDbConnection {
         }
 
         let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
-        Ok(format!(""{escaped}""))
+        Ok(format!("\\"{escaped}\\""))
     }
 
     fn datetime_literal(value: &str) -> Result<&str, Box<dyn Error>> {
