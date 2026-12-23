@@ -31,31 +31,58 @@ impl TypeDbConnection {
         Ok(Self { driver, database })
     }
 
-
     pub(crate) async fn create_organization(
         &self,
         id: &str,
         name: &str,
         created_at: &str,
     ) -> Result<(), Box<dyn Error>> {
-        let query = format!(
-            "insert $organization isa organization, \
-             has graph-id {}, \
-             has display-name {}, \
-             has created-at {};",
-            Self::string_literal(id)?,
-            Self::string_literal(name)?,
-            Self::datetime_literal(created_at)?,
-        );
+        self.insert_entity(
+            "organization",
+            id,
+            created_at,
+            &[("display-name", Self::string_literal(name)?)],
+        )
+        .await
+    }
 
-        let transaction = self.driver
-            .transaction(&self.database, TransactionType::Write)
-            .await?;
+    pub(crate) async fn create_collaborator(
+        &self,
+        id: &str,
+        kind: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let kind = match kind {
+            "human" | "artificial_intelligence" => kind,
+            _ => return Err("collaborator kind must be human or artificial_intelligence".into()),
+        };
 
-        transaction.query(&query).await?;
-        transaction.commit().await?;
+        self.insert_entity(
+            "collaborator",
+            id,
+            created_at,
+            &[("collaborator-kind", Self::string_literal(kind)?)],
+        )
+        .await
+    }
 
-        Ok(())
+    pub(crate) async fn create_service(
+        &self,
+        id: &str,
+        name: &str,
+        kind: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        self.insert_entity(
+            "service",
+            id,
+            created_at,
+            &[
+                ("display-name", Self::string_literal(name)?),
+                ("service-kind", Self::string_literal(kind)?),
+            ],
+        )
+        .await
     }
 
     pub(crate) async fn rename_organization(
@@ -64,22 +91,42 @@ impl TypeDbConnection {
         name: &str,
     ) -> Result<(), Box<dyn Error>> {
         let query = format!(
-            "match $organization isa organization, \
-             has graph-id {}, \
-             has display-name $previous; \
-             delete has $previous of $organization; \
-             insert $organization has display-name {};",
+            "match $organization isa organization, has graph-id {},              has display-name $previous;              delete has $previous of $organization;              insert $organization has display-name {};",
             Self::string_literal(id)?,
             Self::string_literal(name)?,
         );
 
-        let transaction = self.driver
+        self.write_query(&query).await
+    }
+
+    async fn insert_entity(
+        &self,
+        entity_type: &str,
+        id: &str,
+        created_at: &str,
+        attributes: &[(&str, String)],
+    ) -> Result<(), Box<dyn Error>> {
+        let mut query = format!(
+            "insert $entity isa {entity_type}, has graph-id {}, has created-at {};",
+            Self::string_literal(id)?,
+            Self::datetime_literal(created_at)?,
+        );
+
+        for (attribute, value) in attributes {
+            query.push_str(&format!(" insert $entity has {attribute} {value};"));
+        }
+
+        self.write_query(&query).await
+    }
+
+    async fn write_query(&self, query: &str) -> Result<(), Box<dyn Error>> {
+        let transaction = self
+            .driver
             .transaction(&self.database, TransactionType::Write)
             .await?;
 
-        transaction.query(&query).await?;
+        transaction.query(query).await?;
         transaction.commit().await?;
-
         Ok(())
     }
 
@@ -88,11 +135,8 @@ impl TypeDbConnection {
             return Err("Control characters are not supported".into());
         }
 
-        let escaped = value
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"");
-
-        Ok(format!("\"{escaped}\""))
+        let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+        Ok(format!(""{escaped}""))
     }
 
     fn datetime_literal(value: &str) -> Result<&str, Box<dyn Error>> {
@@ -109,8 +153,11 @@ impl TypeDbConnection {
     }
 
     pub(crate) async fn initialize_schema(&self) -> Result<(), Box<dyn Error>> {
-        let transaction = self.driver.transaction(&self.database, TransactionType::Schema)
+        let transaction = self
+            .driver
+            .transaction(&self.database, TransactionType::Schema)
             .await?;
+
         transaction.query(include_str!("graphs/schema.tql")).await?;
         transaction.commit().await?;
         Ok(())
