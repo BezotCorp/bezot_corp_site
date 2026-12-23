@@ -317,6 +317,31 @@ impl TypeDbConnection {
         .await
     }
 
+    pub(crate) async fn add_responsibility_permissions(
+        &self,
+        responsibility_id: &str,
+        permissions: &[&str],
+    ) -> Result<(), Box<dyn Error>> {
+        if permissions.is_empty() {
+            return Err("A responsibility requires at least one permission".into());
+        }
+
+        let mut query = format!(
+            "match $responsibility isa responsibility, has graph-id {};              insert $responsibility",
+            Self::string_literal(responsibility_id)?,
+        );
+
+        for permission in permissions {
+            query.push_str(&format!(
+                ", has permission-name {}",
+                Self::string_literal(permission)?,
+            ));
+        }
+
+        query.push(';');
+        self.execute_write(&query).await
+    }
+
     pub(crate) async fn create_position(
         &self,
         id: &str,
