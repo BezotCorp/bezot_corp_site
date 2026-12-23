@@ -11,7 +11,6 @@ use crate::collaborators::{
 };
 use crate::collaborators::OrganizationRegistry;
 use crate::invalid_input::invalid_input;
-use crate::typedb_connection::TypeDbConnection;
 
 const USAGE: &str = "bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
 bezotcorp_workforce organizations --create --name <name>\n\
@@ -35,7 +34,7 @@ bezotcorp_workforce notes --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce inbox --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce show --collaborator <key>\n\
 bezotcorp_workforce initialize-collaborator --model <name> --state-dir <path>\n\
-bezotcorp_workforce initialize-graph\\n\\\nbezotcorp_workforce editorial-session --model <name> --collaborator <key> --project-root <path> --repository <path> --upstream <owner/repo> --fork <owner/repo> --forge <configured-name>\n\
+bezotcorp_workforce editorial-session --model <name> --collaborator <key> --project-root <path> --repository <path> --upstream <owner/repo> --fork <owner/repo> --forge <configured-name>\n\
 Forge configuration options: --provider <github|gitea> --forge-url <url> --forge-token-env <name>\n\
 GitHub App options: --forge-app-id-env <name> --forge-private-key-env <name> --forge-installation-id <id>\n\
 Optional registry directory: --root <path>";
@@ -57,7 +56,6 @@ pub(crate) enum Command {
     Inbox,
     EditorialSession,
     InitializeCollaborator,
-    InitializeGraph,
     Help,
 }
 
@@ -80,7 +78,6 @@ impl Command {
             "inbox" => Ok(Self::Inbox),
             "editorial-session" => Ok(Self::EditorialSession),
             "initialize-collaborator" => Ok(Self::InitializeCollaborator),
-            "initialize-graph" => Ok(Self::InitializeGraph),
             "--help" | "-h" => Ok(Self::Help),
 
             value => Err(invalid_input(
@@ -113,7 +110,6 @@ impl Command {
             Self::Inbox => Self::inbox(options),
             Self::EditorialSession => Self::editorial_session(options),
             Self::InitializeCollaborator => Self::initialize_collaborator(options),
-            Self::InitializeGraph => Self::initialize_graph(),
             Self::Help => {
                 println!("{USAGE}");
                 Ok(())
@@ -645,25 +641,6 @@ impl Command {
             collaborator_key.as_deref(),
         )
         .run()
-    }
-
-    fn initialize_graph() -> io::Result<()> {
-        let runtime = tokio::runtime::Runtime::new()
-            .map_err(io::Error::other)?;
-
-        runtime.block_on(async {
-            let connection = TypeDbConnection::from_environment()
-                .await
-                .map_err(io::Error::other)?;
-
-            connection
-                .initialize_schema()
-                .await
-                .map_err(io::Error::other)
-        })?;
-
-        println!("Workforce graph schema applied");
-        Ok(())
     }
 
     fn initialize_collaborator(options: &CliOptions) -> io::Result<()> {
