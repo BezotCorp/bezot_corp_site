@@ -26,7 +26,7 @@ attribute session-status value string @values("running", "completed", "failed");
 attribute session-persona value string;
 attribute action-name value string;
 attribute action-success value boolean;
-attribute action-result value string;
+attribute action-output value string;
 
 
 entity task,
@@ -37,8 +37,6 @@ entity task,
     owns task-subject @card(1),
     owns task-content @card(1),
     owns task-report,
-    relates sender @card(1),
-    relates recipient @card(1);
 
 entity session,
     owns graph-id @key,
@@ -46,15 +44,13 @@ entity session,
     owns model-name @card(1),
     owns session-persona @card(1),
     owns session-status @card(1),
-    relates collaborator @card(1);
 
-entity action-result,
+entity session-action,
     owns graph-id @key,
     owns created-at @card(1),
     owns action-name @card(1),
     owns action-success @card(1),
-    owns action-result,
-    relates session @card(1);
+    owns action-output;
 
 entity collaborator,
     owns graph-id @key,
@@ -126,7 +122,29 @@ relation position-responsibility,
 position plays position-responsibility:position;
 responsibility plays position-responsibility:responsibility;
 
-collaborator plays task:sender;
-collaborator plays task:recipient;
-collaborator plays session:collaborator;
-session plays action-result:session;
+relation task-delegation,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates sender @card(1),
+    relates recipient @card(1),
+    relates task @card(1);
+
+relation session-execution,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates collaborator @card(1),
+    relates session @card(1);
+
+relation session-action-result,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates session @card(1),
+    relates action @card(1);
+
+collaborator plays task-delegation:sender;
+collaborator plays task-delegation:recipient;
+task plays task-delegation:task;
+collaborator plays session-execution:collaborator;
+session plays session-execution:session;
+session plays session-action-result:session;
+session-action plays session-action-result:action;
