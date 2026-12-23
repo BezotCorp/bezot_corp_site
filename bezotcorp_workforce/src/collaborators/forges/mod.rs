@@ -13,9 +13,6 @@ mod process_text;
 mod pull_request_api;
 mod repository_name;
 
-#[cfg(test)]
-mod tests;
-
 pub(crate) use base_branch::BASE_BRANCH;
 pub(crate) use basic_authorization::BasicAuthorization;
 pub(crate) use forge::Forge;

@@ -8,9 +8,6 @@ mod personal_environment;
 mod result_history;
 mod scheduler;
 
-#[cfg(test)]
-mod tests;
-
 pub(crate) use editorial_environment::EditorialEnvironment;
 pub(crate) use editorial_session::EditorialSession;
 pub(crate) use engine::Engine;

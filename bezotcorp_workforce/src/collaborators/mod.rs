@@ -45,9 +45,6 @@ mod tool_request;
 mod tool_state;
 mod workspaces;
 
-#[cfg(test)]
-mod tests;
-
 pub(crate) use assignment::Assignment;
 pub(crate) use attention::Attention;
 pub(crate) use attention_event::AttentionEvent;

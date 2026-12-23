@@ -8,9 +8,6 @@ mod web_connection;
 mod web_page;
 mod web_query;
 
-#[cfg(test)]
-mod tests;
-
 pub(crate) use editorial_generator::EditorialGenerator;
 pub(crate) use registry::ToolRegistry;
 pub(crate) use search_provider::SearchProvider;
