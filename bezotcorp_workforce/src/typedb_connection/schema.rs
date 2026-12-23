@@ -11,7 +11,7 @@ impl Connection {
             .transaction(&self.database, TransactionType::Schema)
             .await?;
 
-        transaction.query(include_str!("graphs/schema.tql")).await?;
+        transaction.query(include_str!("../graphs/schema.tql")).await?;
         transaction.commit().await?;
         Ok(())
     }
