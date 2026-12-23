@@ -122,7 +122,7 @@ use crate::graphs::CollaboratorKind;
 #[test]
 fn registration_cannot_change_collaborator_kind() {
     use crate::collaborators::{Registry};
-use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
+use crate::graphs::CollaboratorKind;
 
     let directory = std::env::temp_dir().join(format!(
         "workforce-kind-conflict-{}",
