@@ -1,5 +1,5 @@
-use crate::graphs::nodes::entities::collaborators::Collaborator;
-use crate::graphs::nodes::NodeId;
+use crate::graphs::Collaborator;
+use crate::graphs::NodeId;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -14,7 +14,7 @@ use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{Assignment, DirectoryLock, EmploymentState, Identity,
     Persona, ToolState,};
-use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
+use crate::graphs::CollaboratorKind;
 use crate::collaborators::contract_registry::ContractRegistry;
 use crate::invalid_input::invalid_input;
 use crate::collaborators::assignment_transition::AssignmentTransition;
