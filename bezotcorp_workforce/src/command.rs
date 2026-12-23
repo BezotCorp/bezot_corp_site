@@ -35,7 +35,7 @@ bezotcorp_workforce notes --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce inbox --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce show --collaborator <key>\n\
 bezotcorp_workforce initialize-collaborator --model <name> --state-dir <path>\n\
-bezotcorp_workforce editorial-session --model <name> --collaborator <key> --project-root <path> --repository <path> --upstream <owner/repo> --fork <owner/repo> --forge <configured-name>\n\
+bezotcorp_workforce initialize-graph\\n\\\nbezotcorp_workforce editorial-session --model <name> --collaborator <key> --project-root <path> --repository <path> --upstream <owner/repo> --fork <owner/repo> --forge <configured-name>\n\
 Forge configuration options: --provider <github|gitea> --forge-url <url> --forge-token-env <name>\n\
 GitHub App options: --forge-app-id-env <name> --forge-private-key-env <name> --forge-installation-id <id>\n\
 Optional registry directory: --root <path>";
