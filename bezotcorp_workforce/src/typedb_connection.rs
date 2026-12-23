@@ -333,7 +333,7 @@ impl TypeDbConnection {
 
         for permission in permissions {
             query.push_str(&format!(
-                ", has permission-name {}",
+                " has permission-name {}",
                 Self::string_literal(permission)?,
             ));
         }
