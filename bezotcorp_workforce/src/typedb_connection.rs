@@ -129,6 +129,101 @@ impl TypeDbConnection {
         self.write_query(&query).await
     }
 
+    pub(crate) async fn create_contract(
+        &self,
+        id: &str,
+        organization_id: &str,
+        collaborator_id: &str,
+        starts_at: &str,
+        ends_at: Option<&str>,
+        terms: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let end = ends_at
+            .map(Self::date_literal)
+            .transpose()?
+            .map(|value| format!(", has ends-at {value}"))
+            .unwrap_or_default();
+
+        let query = format!(
+            "match $organization isa organization, has graph-id {},              $collaborator isa collaborator, has graph-id {};              insert $contract (organization: $organization, collaborator: $collaborator)              isa contract, has graph-id {}, has created-at {}, has starts-at {},              has contract-terms {}{};",
+            Self::string_literal(organization_id)?,
+            Self::string_literal(collaborator_id)?,
+            Self::string_literal(id)?,
+            Self::datetime_literal(created_at)?,
+            Self::date_literal(starts_at)?,
+            Self::string_literal(terms)?,
+            end,
+        );
+
+        self.write_query(&query).await
+    }
+
+    pub(crate) async fn record_contract_decision(
+        &self,
+        id: &str,
+        contract_id: &str,
+        decision_date: &str,
+        sequence: i64,
+        status: &str,
+        reason: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let status = match status {
+            "proposed" | "accepted" | "refused" | "suspended" | "terminated" => status,
+            _ => return Err("invalid contract status".into()),
+        };
+
+        if sequence < 0 {
+            return Err("decision sequence must be non-negative".into());
+        }
+
+        let query = format!(
+            "match $contract isa contract, has graph-id {};              insert $decision (contract: $contract) isa contract-decision,              has graph-id {}, has decision-date {}, has decision-sequence {},              has contract-status {}, has decision-reason {};",
+            Self::string_literal(contract_id)?,
+            Self::string_literal(id)?,
+            Self::date_literal(decision_date)?,
+            sequence,
+            Self::string_literal(status)?,
+            Self::string_literal(reason)?,
+        );
+
+        self.write_query(&query).await
+    }
+
+    pub(crate) async fn assign_contract_target(
+        &self,
+        id: &str,
+        contract_id: &str,
+        target_type: &str,
+        target_id: &str,
+        starts_at: &str,
+        ends_at: Option<&str>,
+        attributed_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let target_type = match target_type {
+            "position" | "responsibility" => target_type,
+            _ => return Err("contract target must be position or responsibility".into()),
+        };
+
+        let end = ends_at
+            .map(Self::date_literal)
+            .transpose()?
+            .map(|value| format!(", has ends-at {value}"))
+            .unwrap_or_default();
+
+        let query = format!(
+            "match $contract isa contract, has graph-id {},              $target isa {target_type}, has graph-id {};              insert $assignment (contract: $contract, target: $target)              isa contract-assignment, has graph-id {}, has starts-at {},              has attributed-at {}{};",
+            Self::string_literal(contract_id)?,
+            Self::string_literal(target_id)?,
+            Self::string_literal(id)?,
+            Self::date_literal(starts_at)?,
+            Self::date_literal(attributed_at)?,
+            end,
+        );
+
+        self.write_query(&query).await
+    }
+
     pub(crate) async fn rename_organization(
         &self,
         id: &str,
@@ -181,6 +276,22 @@ impl TypeDbConnection {
 
         let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
         Ok(format!("\\"{escaped}\\""))
+    }
+
+    fn date_literal(value: &str) -> Result<&str, Box<dyn Error>> {
+        if value.len() != 10
+            || !value.chars().enumerate().all(|(index, character)| {
+                if matches!(index, 4 | 7) {
+                    character == '-'
+                } else {
+                    character.is_ascii_digit()
+                }
+            })
+        {
+            return Err("Invalid date literal".into());
+        }
+
+        Ok(value)
     }
 
     fn datetime_literal(value: &str) -> Result<&str, Box<dyn Error>> {
