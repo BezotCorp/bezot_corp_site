@@ -1,0 +1,31 @@
+use std::{env, error::Error};
+
+use typedb_driver::{Addresses, Credentials, DriverOptions, DriverTlsConfig, TypeDBDriver};
+
+pub(crate) struct Connection {
+    driver: TypeDBDriver,
+    database: String,
+}
+
+impl Connection {
+    pub(crate) async fn from_environment() -> Result<Self, Box<dyn Error>> {
+        let address = env::var("WORKFORCE_TYPEDB_ADDRESS")?;
+        let database = env::var("WORKFORCE_TYPEDB_DATABASE")?;
+        let username = env::var("WORKFORCE_TYPEDB_USERNAME")?;
+        let password = env::var("WORKFORCE_TYPEDB_PASSWORD")?;
+        let tls = match env::var("WORKFORCE_TYPEDB_TLS")?.as_str() {
+            "true" => DriverTlsConfig::enabled_with_native_root_ca(),
+            "false" => DriverTlsConfig::disabled(),
+            _ => return Err("WORKFORCE_TYPEDB_TLS must be true or false".into()),
+        };
+
+        let driver = TypeDBDriver::new(
+            Addresses::try_from_address_str(&address)?,
+            Credentials::new(&username, &password),
+            DriverOptions::new(tls),
+        )
+        .await?;
+
+        Ok(Self { driver, database })
+    }
+}
