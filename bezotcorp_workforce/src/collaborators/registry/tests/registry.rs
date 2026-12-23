@@ -78,7 +78,7 @@ fn invalid_collaborator_keys_are_rejected() -> io::Result<()> {
 #[test]
 fn collaborator_kind_is_persisted() {
     use crate::collaborators::{Registry};
-use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
+use crate::graphs::CollaboratorKind;
 
     let directory = std::env::temp_dir().join(format!(
         "workforce-kind-{}",
@@ -154,9 +154,7 @@ use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
 
 #[test]
 fn registry_persists_graph_collaborator() -> io::Result<()> {
-    use crate::graphs::nodes::entities::collaborators::{
-        Collaborator, CollaboratorKind,
-    };
+    use crate::graphs::{Collaborator, CollaboratorKind};
 
     let directory = std::env::temp_dir().join(format!(
         "workforce-graph-collaborator-{}",

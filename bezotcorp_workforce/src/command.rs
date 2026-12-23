@@ -653,9 +653,12 @@ impl Command {
         runtime.block_on(async {
             let connection = TypeDbConnection::from_environment()
                 .await
-                .map_err(io::Error::other)?;
+                .map_err(|error| io::Error::other(error.to_string()))?;
 
-            connection.initialize_schema().await.map_err(io::Error::other)
+            connection
+                .initialize_schema()
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))
         })?;
 
         println!("Workforce graph schema applied");
