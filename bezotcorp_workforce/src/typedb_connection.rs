@@ -85,6 +85,50 @@ impl TypeDbConnection {
         .await
     }
 
+    pub(crate) async fn create_position(
+        &self,
+        id: &str,
+        name: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        self.insert_entity(
+            "position",
+            id,
+            created_at,
+            &[("display-name", Self::string_literal(name)?)],
+        )
+        .await
+    }
+
+    pub(crate) async fn create_responsibility(
+        &self,
+        id: &str,
+        name: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        self.insert_entity(
+            "responsibility",
+            id,
+            created_at,
+            &[("display-name", Self::string_literal(name)?)],
+        )
+        .await
+    }
+
+    pub(crate) async fn assign_position_responsibility(
+        &self,
+        position_id: &str,
+        responsibility_id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let query = format!(
+            "match $position isa position, has graph-id {},              $responsibility isa responsibility, has graph-id {};              insert $assignment (position: $position, responsibility: $responsibility) isa position-responsibility;",
+            Self::string_literal(position_id)?,
+            Self::string_literal(responsibility_id)?,
+        );
+
+        self.write_query(&query).await
+    }
+
     pub(crate) async fn rename_organization(
         &self,
         id: &str,
