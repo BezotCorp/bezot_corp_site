@@ -4,7 +4,6 @@ mod graphs;
 mod command;
 mod invalid_input;
 mod tools;
-mod typedb_connection;
 
 use std::env;
 use std::io;
