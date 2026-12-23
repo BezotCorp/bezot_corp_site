@@ -169,6 +169,25 @@ impl TypeDbConnection {
         self.execute_write(&query).await
     }
 
+    pub(crate) async fn finish_session(
+        &self,
+        id: &str,
+        status: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let status = match status {
+            "completed" | "failed" => status,
+            _ => return Err("Invalid session final status".into()),
+        };
+
+        let query = format!(
+            "match $session isa session, has graph-id {},              has session-status $previous;              delete has $previous of $session;              insert $session has session-status {};",
+            Self::string_literal(id)?,
+            Self::string_literal(status)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
     pub(crate) async fn record_action_result(
         &self,
         id: &str,
