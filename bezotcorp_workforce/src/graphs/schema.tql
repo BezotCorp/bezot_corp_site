@@ -16,6 +16,45 @@ attribute attributed-at value date;
 attribute revoked-at value date;
 attribute revocation-reason value string;
 attribute permission-name value string;
+attribute task-status value string @values("pending", "accepted", "declined", "completed", "cancelled");
+attribute task-subject value string;
+attribute task-content value string;
+attribute task-report value string;
+attribute updated-at value date;
+attribute model-name value string;
+attribute session-status value string @values("running", "completed", "failed");
+attribute session-persona value string;
+attribute action-name value string;
+attribute action-success value boolean;
+attribute action-result value string;
+
+
+entity task,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns updated-at,
+    owns task-status @card(1),
+    owns task-subject @card(1),
+    owns task-content @card(1),
+    owns task-report,
+    relates sender @card(1),
+    relates recipient @card(1);
+
+entity session,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns model-name @card(1),
+    owns session-persona @card(1),
+    owns session-status @card(1),
+    relates collaborator @card(1);
+
+entity action-result,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns action-name @card(1),
+    owns action-success @card(1),
+    owns action-result,
+    relates session @card(1);
 
 entity collaborator,
     owns graph-id @key,
@@ -86,3 +125,8 @@ relation position-responsibility,
 
 position plays position-responsibility:position;
 responsibility plays position-responsibility:responsibility;
+
+collaborator plays task:sender;
+collaborator plays task:recipient;
+collaborator plays session:collaborator;
+session plays action-result:session;
