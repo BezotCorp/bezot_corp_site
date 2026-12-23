@@ -42,6 +42,22 @@ impl TypeDbConnection {
         Ok(format!("\"{escaped}\""))
     }
 
+    fn date_literal(value: &str) -> Result<&str, Box<dyn Error>> {
+        if value.len() != 10
+            || !value.chars().enumerate().all(|(index, character)| {
+                if matches!(index, 4 | 7) {
+                    character == '-'
+                } else {
+                    character.is_ascii_digit()
+                }
+            })
+        {
+            return Err("Invalid date literal".into());
+        }
+
+        Ok(value)
+    }
+
     fn datetime_literal(value: &str) -> Result<&str, Box<dyn Error>> {
         if value.is_empty()
             || !value.chars().all(|character| {
@@ -149,6 +165,50 @@ impl TypeDbConnection {
             &[("display-name", Self::string_literal(name)?)],
         )
         .await
+    }
+
+    pub(crate) async fn assign_position_responsibility(
+        &self,
+        position_id: &str,
+        responsibility_id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let query = format!(
+            "match $position isa position, has graph-id {},              $responsibility isa responsibility, has graph-id {};              insert $assignment (position: $position, responsibility: $responsibility)              isa position-responsibility;",
+            Self::string_literal(position_id)?,
+            Self::string_literal(responsibility_id)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
+    pub(crate) async fn create_contract(
+        &self,
+        id: &str,
+        organization_id: &str,
+        collaborator_id: &str,
+        starts_at: &str,
+        ends_at: Option<&str>,
+        terms: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let end = ends_at
+            .map(Self::date_literal)
+            .transpose()?
+            .map(|value| format!(", has ends-at {value}"))
+            .unwrap_or_default();
+
+        let query = format!(
+            "match $organization isa organization, has graph-id {},              $collaborator isa collaborator, has graph-id {};              insert $contract (organization: $organization, collaborator: $collaborator)              isa contract, has graph-id {}, has created-at {}, has starts-at {},              has contract-terms {}{};",
+            Self::string_literal(organization_id)?,
+            Self::string_literal(collaborator_id)?,
+            Self::string_literal(id)?,
+            Self::datetime_literal(created_at)?,
+            Self::date_literal(starts_at)?,
+            Self::string_literal(terms)?,
+            end,
+        );
+
+        self.execute_write(&query).await
     }
 
     pub(crate) async fn rename_organization(
