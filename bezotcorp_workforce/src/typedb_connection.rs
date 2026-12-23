@@ -98,6 +98,101 @@ impl TypeDbConnection {
         self.execute_write(&query).await
     }
 
+    pub(crate) async fn create_task(
+        &self,
+        id: &str,
+        sender_id: &str,
+        recipient_id: &str,
+        subject: &str,
+        content: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let query = format!(
+            "match $sender isa collaborator, has graph-id {},              $recipient isa collaborator, has graph-id {};              insert $task isa task, has graph-id {}, has created-at {},              has task-status {}, has task-subject {}, has task-content {};              insert $delegation (sender: $sender, recipient: $recipient, task: $task)              isa task-delegation, has graph-id {}, has created-at {};",
+            Self::string_literal(sender_id)?,
+            Self::string_literal(recipient_id)?,
+            Self::string_literal(id)?,
+            Self::datetime_literal(created_at)?,
+            Self::string_literal("pending")?,
+            Self::string_literal(subject)?,
+            Self::string_literal(content)?,
+            Self::string_literal(&format!("{id}:delegation"))?,
+            Self::datetime_literal(created_at)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
+    pub(crate) async fn update_task(
+        &self,
+        id: &str,
+        status: &str,
+        report: &str,
+        updated_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let status = match status {
+            "pending" | "accepted" | "declined" | "completed" | "cancelled" => status,
+            _ => return Err("Invalid task status".into()),
+        };
+
+        let query = format!(
+            "match $task isa task, has graph-id {},              has task-status $previous;              delete has $previous of $task;              insert $task has task-status {}, has task-report {},              has updated-at {};",
+            Self::string_literal(id)?,
+            Self::string_literal(status)?,
+            Self::string_literal(report)?,
+            Self::date_literal(updated_at)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
+    pub(crate) async fn create_session(
+        &self,
+        id: &str,
+        collaborator_id: &str,
+        model: &str,
+        persona: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let query = format!(
+            "match $collaborator isa collaborator, has graph-id {};              insert $session isa session, has graph-id {}, has created-at {},              has model-name {}, has session-persona {}, has session-status {};              insert $execution (collaborator: $collaborator, session: $session)              isa session-execution, has graph-id {}, has created-at {};",
+            Self::string_literal(collaborator_id)?,
+            Self::string_literal(id)?,
+            Self::datetime_literal(created_at)?,
+            Self::string_literal(model)?,
+            Self::string_literal(persona)?,
+            Self::string_literal("running")?,
+            Self::string_literal(&format!("{id}:execution"))?,
+            Self::datetime_literal(created_at)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
+    pub(crate) async fn record_action_result(
+        &self,
+        id: &str,
+        session_id: &str,
+        action: &str,
+        success: bool,
+        output: &str,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let query = format!(
+            "match $session isa session, has graph-id {};              insert $result isa session-action, has graph-id {}, has created-at {},              has action-name {}, has action-success {}, has action-output {};              insert $relation (session: $session, action: $result)              isa session-action-result, has graph-id {}, has created-at {};",
+            Self::string_literal(session_id)?,
+            Self::string_literal(id)?,
+            Self::datetime_literal(created_at)?,
+            Self::string_literal(action)?,
+            success,
+            Self::string_literal(output)?,
+            Self::string_literal(&format!("{id}:relation"))?,
+            Self::datetime_literal(created_at)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
     pub(crate) async fn create_collaborator(
         &self,
         id: &str,
