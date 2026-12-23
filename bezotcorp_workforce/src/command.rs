@@ -11,7 +11,7 @@ use crate::collaborators::{
 };
 use crate::collaborators::OrganizationRegistry;
 use crate::invalid_input::invalid_input;
-use crate::typedb_connection::TypeDbConnection;
+use crate::typedb_connection::Connection;
 
 const USAGE: &str = "bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
 bezotcorp_workforce organizations --create --name <name>\n\
@@ -651,7 +651,7 @@ impl Command {
         let runtime = tokio::runtime::Runtime::new().map_err(io::Error::other)?;
 
         runtime.block_on(async {
-            let connection = TypeDbConnection::from_environment()
+            let connection = Connection::from_environment()
                 .await
                 .map_err(|error| io::Error::other(error.to_string()))?;
 
