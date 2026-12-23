@@ -123,6 +123,72 @@ impl TypeDbConnection {
         self.execute_write(&query).await
     }
 
+    pub(crate) async fn bind_task_context(
+        &self,
+        task_id: &str,
+        organization_id: &str,
+        contract_id: Option<&str>,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        self.bind_context(
+            "task-context",
+            "task",
+            task_id,
+            organization_id,
+            contract_id,
+            created_at,
+        )
+        .await
+    }
+
+    pub(crate) async fn bind_session_context(
+        &self,
+        session_id: &str,
+        organization_id: &str,
+        contract_id: Option<&str>,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        self.bind_context(
+            "session-context",
+            "session",
+            session_id,
+            organization_id,
+            contract_id,
+            created_at,
+        )
+        .await
+    }
+
+    async fn bind_context(
+        &self,
+        relation_type: &str,
+        subject_type: &str,
+        subject_id: &str,
+        organization_id: &str,
+        contract_id: Option<&str>,
+        created_at: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let contract = contract_id
+            .map(Self::string_literal)
+            .transpose()?
+            .map(|id| format!(", $contract isa contract, has graph-id {id}"))
+            .unwrap_or_default();
+
+        let contract_role = contract_id
+            .map(|_| ", contract: $contract")
+            .unwrap_or_default();
+
+        let query = format!(
+            "match $subject isa {subject_type}, has graph-id {},              $organization isa organization, has graph-id {}{contract};              insert $context (             {subject_type}: $subject, organization: $organization{contract_role})              isa {relation_type}, has graph-id {}, has created-at {};",
+            Self::string_literal(subject_id)?,
+            Self::string_literal(organization_id)?,
+            Self::string_literal(&format!("{subject_id}:context"))?,
+            Self::datetime_literal(created_at)?,
+        );
+
+        self.execute_write(&query).await
+    }
+
     pub(crate) async fn update_task(
         &self,
         id: &str,
