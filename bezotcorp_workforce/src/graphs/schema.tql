@@ -1,0 +1,88 @@
+define
+
+attribute graph-id value string;
+attribute created-at value datetime-tz;
+attribute display-name value string;
+attribute collaborator-kind value string @values("human", "artificial_intelligence");
+attribute service-kind value string;
+attribute starts-at value date;
+attribute ends-at value date;
+attribute contract-terms value string;
+attribute decision-date value date;
+attribute decision-sequence value integer @range(0..);
+attribute contract-status value string @values("proposed", "accepted", "refused", "suspended", "terminated");
+attribute decision-reason value string;
+attribute attributed-at value date;
+attribute revoked-at value date;
+attribute revocation-reason value string;
+attribute permission-name value string;
+
+entity collaborator,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns collaborator-kind @card(1);
+
+entity organization,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1);
+
+entity service,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1),
+    owns service-kind @card(1);
+
+entity position,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1);
+
+entity responsibility,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1),
+    owns permission-name @card(0..);
+
+relation contract,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns starts-at @card(1),
+    owns ends-at,
+    owns contract-terms @card(1),
+    relates organization @card(1),
+    relates collaborator @card(1);
+
+organization plays contract:organization;
+collaborator plays contract:collaborator;
+
+relation contract-decision,
+    owns graph-id @key,
+    owns decision-date @card(1),
+    owns decision-sequence @card(1),
+    owns contract-status @card(1),
+    owns decision-reason @card(1),
+    relates contract @card(1);
+
+contract plays contract-decision:contract;
+
+relation contract-assignment,
+    owns graph-id @key,
+    owns starts-at @card(1),
+    owns ends-at,
+    owns attributed-at @card(1),
+    owns revoked-at,
+    owns revocation-reason,
+    relates contract @card(1),
+    relates target @card(1);
+
+contract plays contract-assignment:contract;
+position plays contract-assignment:target;
+responsibility plays contract-assignment:target;
+
+relation position-responsibility,
+    relates position @card(1),
+    relates responsibility @card(1);
+
+position plays position-responsibility:position;
+responsibility plays position-responsibility:responsibility;
