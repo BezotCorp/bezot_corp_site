@@ -15,6 +15,7 @@ use crate::typedb_connection::Connection;
 
 const USAGE: &str = "bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
 bezotcorp_workforce organizations --create --name <name>\n\
+bezotcorp_workforce sync-graph\n\
 bezotcorp_workforce work --team <key,key> --model <model> [--interval <seconds>]\n\
 bezotcorp_workforce tools --collaborator <key> [--grant <tool> | --revoke <tool> | --decline <tool>]\n\
 bezotcorp_workforce forges --collaborator <key> [--name <name>] [--remove]\n\
@@ -58,6 +59,7 @@ pub(crate) enum Command {
     EditorialSession,
     InitializeCollaborator,
     InitializeGraph,
+    SyncGraph,
     Help,
 }
 
@@ -81,6 +83,7 @@ impl Command {
             "editorial-session" => Ok(Self::EditorialSession),
             "initialize-collaborator" => Ok(Self::InitializeCollaborator),
             "initialize-graph" => Ok(Self::InitializeGraph),
+            "sync-graph" => Ok(Self::SyncGraph),
             "--help" | "-h" => Ok(Self::Help),
 
             value => Err(invalid_input(
@@ -114,6 +117,7 @@ impl Command {
             Self::EditorialSession => Self::editorial_session(options),
             Self::InitializeCollaborator => Self::initialize_collaborator(options),
             Self::InitializeGraph => Self::initialize_graph(),
+            Self::SyncGraph => Self::sync_graph(options),
             Self::Help => {
                 println!("{USAGE}");
                 Ok(())
@@ -645,6 +649,72 @@ impl Command {
             collaborator_key.as_deref(),
         )
         .run()
+    }
+
+    fn sync_graph(options: &CliOptions) -> io::Result<()> {
+        let organizations = options.registry()?.list()?;
+        let organizations = organizations["organizations"]
+            .as_array()
+            .ok_or_else(|| io::Error::other("Invalid organization registry"))?;
+
+        let runtime = tokio::runtime::Runtime::new().map_err(io::Error::other)?;
+
+        runtime.block_on(async {
+            let connection = Connection::from_environment()
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
+
+            let existing = connection
+                .read_organizations()
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
+
+            let existing = existing
+                .into_iter()
+                .filter_map(|value| serde_json::from_str::<Value>(&value).ok())
+                .filter_map(|value| {
+                    Some((
+                        value["graph-id"].as_str()?.to_owned(),
+                        value["display-name"].as_str()?.to_owned(),
+                    ))
+                })
+                .collect::<std::collections::BTreeMap<_, _>>();
+
+            for organization in organizations {
+                let id = organization["id"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid organization identifier"))?;
+                let name = organization["name"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid organization name"))?;
+                let created_at = organization["created_at"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid organization date"))?;
+
+                match existing.get(id) {
+                    Some(previous) if previous != name => {
+                        connection
+                            .rename_organization(id, name)
+                            .await
+                            .map_err(|error| io::Error::other(error.to_string()))?;
+                    }
+
+                    Some(_) => {}
+
+                    None => {
+                        connection
+                            .create_organization(id, name, created_at)
+                            .await
+                            .map_err(|error| io::Error::other(error.to_string()))?;
+                    }
+                }
+            }
+
+            Ok::<_, io::Error>(())
+        })?;
+
+        println!("Workforce organizations synchronized");
+        Ok(())
     }
 
     fn initialize_graph() -> io::Result<()> {
