@@ -680,6 +680,43 @@ impl Command {
                 })
                 .collect::<std::collections::BTreeMap<_, _>>();
 
+            let collaborators = options.registry()?.list()?;
+            let collaborators = collaborators["collaborators"]
+                .as_array()
+                .ok_or_else(|| io::Error::other("Invalid collaborator registry"))?;
+
+            let existing_collaborators = connection
+                .read_collaborators()
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
+
+            let existing_collaborators = existing_collaborators
+                .into_iter()
+                .filter_map(|value| serde_json::from_str::<Value>(&value).ok())
+                .filter_map(|value| {
+                    Some((
+                        value["graph-id"].as_str()?.to_owned(),
+                        value["collaborator-kind"].as_str()?.to_owned(),
+                    ))
+                })
+                .collect::<std::collections::BTreeMap<_, _>>();
+
+            for collaborator in collaborators {
+                let id = collaborator["id"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid collaborator identifier"))?;
+                let kind = collaborator["kind"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid collaborator kind"))?;
+
+                if !existing_collaborators.contains_key(id) {
+                    connection
+                        .create_collaborator(id, kind, &bezotcorp_site_common::today_yyyy_mm_dd())
+                        .await
+                        .map_err(|error| io::Error::other(error.to_string()))?;
+                }
+            }
+
             for organization in organizations {
                 let id = organization["id"]
                     .as_str()
