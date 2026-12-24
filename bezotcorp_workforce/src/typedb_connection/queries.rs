@@ -6,6 +6,15 @@ use typedb_driver::TransactionType;
 use super::Connection;
 
 impl Connection {
+    pub(crate) async fn read_collaborators(
+        &self,
+    ) -> Result<Vec<String>, Box<dyn Error>> {
+        self.execute_read_documents(
+            "match $collaborator isa collaborator; fetch { $collaborator.* };",
+        )
+        .await
+    }
+
     pub(crate) async fn read_organizations(
         &self,
     ) -> Result<Vec<String>, Box<dyn Error>> {
