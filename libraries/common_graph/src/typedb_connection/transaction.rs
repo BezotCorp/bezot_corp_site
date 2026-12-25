@@ -1,8 +1,11 @@
-use std::error::Error;
+use std::{error::Error, io};
 
 use futures_util::TryStreamExt;
-use serde_json::Value;
 use typedb_driver::{Transaction as DriverTransaction, TransactionType, TypeDBDriver};
+
+use bezotcorp_site_common::invalid_data;
+
+use crate::typedb_connection::GraphDocument;
 
 pub struct Transaction {
     inner: DriverTransaction,
@@ -18,16 +21,39 @@ impl Transaction {
         Ok(Self { inner })
     }
 
-    pub async fn execute(&self, query: &str) -> Result<(), Box<dyn Error>> {
+    /// Runs a schema definition.
+    pub(crate) async fn define(&self, query: &str) -> Result<(), Box<dyn Error>> {
         self.inner.query(query).await?;
         Ok(())
     }
 
-    pub async fn documents(
-        &self,
-        query: &str,
-    ) -> Result<Vec<Value>, Box<dyn Error>> {
-        let documents = self.inner
+    /// Runs a write query and tells how many matches it was applied to. A
+    /// write preceded by a `match` does nothing, silently, when it matches
+    /// nothing.
+    pub async fn write(&self, query: &str) -> Result<usize, Box<dyn Error>> {
+        let rows = self
+            .inner
+            .query(query)
+            .await?
+            .into_rows()
+            .try_collect::<Vec<_>>()
+            .await?;
+
+        Ok(rows.len())
+    }
+
+    /// Runs a write query that must apply exactly once.
+    pub(crate) async fn write_once(&self, query: &str, missing: &str) -> Result<(), Box<dyn Error>> {
+        match self.write(query).await? {
+            1 => Ok(()),
+            0 => Err(io::Error::new(io::ErrorKind::NotFound, missing).into()),
+            _ => Err(invalid_data("Graph write matched several records").into()),
+        }
+    }
+
+    pub async fn documents(&self, query: &str) -> Result<Vec<GraphDocument>, Box<dyn Error>> {
+        let documents = self
+            .inner
             .query(query)
             .await?
             .into_documents()
@@ -38,12 +64,13 @@ impl Transaction {
             .into_iter()
             .map(|document| {
                 serde_json::from_str(&document.into_json().to_string())
+                    .map(GraphDocument::new)
                     .map_err(Into::into)
             })
             .collect()
     }
 
-    pub async fn commit(self) -> Result<(), Box<dyn Error>> {
+    pub(crate) async fn commit(self) -> Result<(), Box<dyn Error>> {
         self.inner.commit().await?;
         Ok(())
     }

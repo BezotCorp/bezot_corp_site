@@ -1,125 +1,162 @@
 use std::{fs, io, path::Path};
 
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-
-use bezotcorp_site_common::{
-    invalid_data, new_uuid, today_yyyy_mm_dd,
+use bezotcorp_common_graph::{
+    AssignmentOperations, AuthorizationOperations, EdgeId, GraphDocument, NodeId, ValidityPeriod,
 };
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use bezotcorp_site_common::{CalendarDate, invalid_data};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{
-    Assignment, Attention, CalendarDate, DirectoryLock, Experience, RoleProfile, ToolState,
-};
+use crate::administration::Administration;
+use crate::collaborators::{AccessSnapshot, DirectoryLock, Experience, Registry};
+use crate::graph::Graph;
+use crate::invalid_input::invalid_input;
 
 const JOURNAL: &str = "assignment-transition.json";
 const MAXIMUM_BYTES: usize = 16384;
 
+/// Change of position of a collaborator.
+///
+/// The graph changes in a single transaction. The experience the collaborator
+/// keeps of it is written afterwards, in their directory for that
+/// organization: the journal, created there first, names the new assignment
+/// so that an interrupted change is either finished, if the graph knows that
+/// assignment, or forgotten.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AssignmentTransition {
-    operation_id: String,
-    date: String,
-    previous: Assignment,
-    next: Assignment,
+    assignment_id: EdgeId,
+    date: CalendarDate,
+    organization: String,
+    previous_role: String,
+    role: String,
 }
 
 impl AssignmentTransition {
+    /// Replaces the given position assignments, or the only one held when
+    /// none is given.
     pub(crate) fn change(
-        directory: &Path,
+        registry: &Registry,
+        administration: &Administration<'_>,
         key: &str,
-        organization: &str,
-        role: &str,
-        profile: RoleProfile,
+        position: NodeId,
+        replaced: &[EdgeId],
+        ends_at: Option<CalendarDate>,
     ) -> io::Result<Value> {
-        let _lock = DirectoryLock::session(directory)?;
-        let _tool_lock = DirectoryLock::tool_administration(directory)?;
+        let graph = registry.graph()?;
+        let collaborator = registry.collaborator_id(key)?;
+        let organization = administration.organization();
+        let personal = registry.directory(key)?;
+        let today = Administration::today()?;
+        let period = ValidityPeriod::new(today.clone(), ends_at)?;
 
-        Self::recover(directory)?;
+        fs::create_dir_all(&personal)?;
 
-        let previous = Assignment::load(directory)?;
+        let directory = registry.professional_directory(key, organization)?;
 
-        let next = Assignment::new(
-            organization.to_string(),
-            role.to_string(),
-            profile,
-        )?;
+        let _lock = DirectoryLock::tool_administration(&directory)?;
 
-        if previous.same_as(&next) {
+        Self::recover_locked(graph, &directory)?;
+
+        let held = graph.read(async |transaction| {
+            AuthorizationOperations::new(transaction)
+                .positions(Some(organization), Some(collaborator), &today)
+                .await
+        })?;
+
+        let selected = Self::select(&held, replaced)?;
+
+        if let [current] = selected.as_slice()
+            && current.node_id("position_id")? == position
+            && current.optional_date("ends_at")?.as_ref() == period.ends_at()
+        {
             return Ok(json!({
                 "collaborator": key,
-                "organization": next.organization(),
-                "role": next.role(),
-                "profile": next.profile().as_str(),
+                "organization_id": organization,
+                "position": current.text("position")?,
                 "status": "unchanged",
             }));
         }
 
-        Self::begin(
-            directory,
-            previous,
-            next,
-        )?;
+        let identifiers = selected
+            .iter()
+            .map(|current| current.edge_id("assignment_id"))
+            .collect::<io::Result<Vec<_>>>()?;
 
-        let next = Assignment::load(directory)?;
+        let transition = Self {
+            assignment_id: EdgeId::new(),
+            date: today.clone(),
+            organization: selected
+                .first()
+                .map(|current| current.text("organization"))
+                .transpose()?
+                .unwrap_or_default()
+                .to_string(),
+            previous_role: selected
+                .iter()
+                .map(|current| current.text("position"))
+                .collect::<io::Result<Vec<_>>>()?
+                .join(", "),
+            role: registry.position(organization, position)?.role(),
+        };
+
+        transition.save(&directory)?;
+
+        let result = administration.decide(
+            key,
+            "assignment",
+            "assign",
+            async |transaction, act| {
+                AssignmentOperations::new(transaction)
+                    .replace_positions(
+                        act,
+                        transition.assignment_id,
+                        collaborator,
+                        &identifiers,
+                        position,
+                        &period,
+                        &today,
+                    )
+                    .await
+            },
+        );
+
+        // Even after an error, only the graph tells whether it was committed.
+        let recovered = Self::recover_locked(graph, &directory);
+
+        result?;
+
+        if let Err(error) = recovered {
+            eprintln!("position change experience postponed: {error}");
+        }
+
+        let access = AccessSnapshot::load(graph, organization, collaborator)?;
 
         Ok(json!({
             "collaborator": key,
-            "organization": next.organization(),
-            "role": next.role(),
-            "profile": next.profile().as_str(),
-            "responsibilities": next
-                .profile()
-                .responsibilities(),
+            "organization_id": organization,
+            "assignment_id": transition.assignment_id,
+            "previous_position": transition.previous_role,
+            "position": transition.role,
+            "professional": access.professional(),
+            "permissions": access.effective(),
             "status": "changed",
         }))
     }
 
-    // The caller must hold the tool administration lock.
-    // Creating a transition additionally requires the session lock.
-    pub(crate) fn begin(
-        directory: &Path,
-        previous: Assignment,
-        next: Assignment,
-    ) -> io::Result<()> {
-        let storage = Directory::open(directory)?;
-        let path = RelativePath::new(JOURNAL)?;
-
-        if storage.entry_kind(&path)?.is_some() {
-            return Err(io::Error::other(
-                "An assignment transition is already pending",
-            ));
+    /// Finishes a change interrupted after its commit. Another process
+    /// changing the position right now takes care of it itself.
+    pub(crate) fn recover(graph: &Graph, directory: &Path) -> io::Result<()> {
+        match DirectoryLock::tool_administration(directory) {
+            Ok(_lock) => Self::recover_locked(graph, directory),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(()),
+            Err(error) => Err(error),
         }
-
-        ToolState::load(directory, previous.profile())?;
-
-        let transition = Self {
-            operation_id: new_uuid(),
-            date: today_yyyy_mm_dd(),
-            previous,
-            next,
-        };
-
-        transition.validate()?;
-
-        let content = serde_json::to_vec_pretty(&transition)
-            .map_err(invalid_data)?;
-
-        if content.len() > MAXIMUM_BYTES {
-            return Err(invalid_data(
-                "Assignment transition exceeds storage limit",
-            ));
-        }
-
-        File::replace(&storage, &path, &content)
-            .map_err(io::Error::from)?;
-
-        Self::recover(directory)
     }
 
-    pub(crate) fn recover(
-        directory: &Path,
-    ) -> io::Result<()> {
+    fn recover_locked(graph: &Graph, directory: &Path) -> io::Result<()> {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new(JOURNAL)?;
 
@@ -130,101 +167,75 @@ impl AssignmentTransition {
         let content = File::read(&storage, &path)?;
 
         if content.len() > MAXIMUM_BYTES {
-            return Err(invalid_data(
-                "Assignment transition exceeds storage limit",
-            ));
+            return Err(invalid_data("Assignment transition exceeds storage limit"));
         }
 
-        let transition: Self =
-            serde_json::from_slice(&content).map_err(invalid_data)?;
+        let transition: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
-        transition.validate()?;
+        let committed = graph.read(async |transaction| {
+            AssignmentOperations::new(transaction)
+                .exists(transition.assignment_id)
+                .await
+        })?;
 
-        let current = Assignment::load(directory)?;
-
-        if !current.same_as(&transition.previous)
-            && !current.same_as(&transition.next)
-        {
-            return Err(invalid_data(
-                "Assignment transition conflicts with current assignment",
-            ));
+        if committed {
+            transition.experience().record(directory)?;
         }
 
-        // Reconcile permissions before installing the new assignment.
-        // The reconciled state remains valid under the previous role.
-        if current.same_as(&transition.previous) {
-            let mut tools = ToolState::load(
-                directory,
-                transition.previous.profile(),
-            )?;
-
-            tools.reconcile_assignment(
-                directory,
-                transition.previous.profile(),
-                transition.next.profile(),
-            )?;
-
-            transition.next.replace(directory)?;
-        } else {
-            ToolState::load(directory, transition.next.profile())?;
-        }
-
-        Experience::AssignmentChanged {
-            operation_id: Some(transition.operation_id.clone()),
-            date: transition.date,
-            previous_organization:
-                transition.previous.organization().to_string(),
-            previous_role:
-                transition.previous.role().to_string(),
-            previous_profile:
-                transition.previous.profile().as_str().to_string(),
-            organization:
-                transition.next.organization().to_string(),
-            role:
-                transition.next.role().to_string(),
-            profile:
-                transition.next.profile().as_str().to_string(),
-        }
-        .record(directory)?;
-
-        Attention::notify(
-            directory,
-            "assignment",
-            &transition.operation_id,
-        )?;
-
-        fs::remove_file(directory.join(JOURNAL))?;
-
-        Ok(())
+        fs::remove_file(directory.join(JOURNAL))
     }
 
-    fn validate(&self) -> io::Result<()> {
-        if self.operation_id.len() != 36
-            || !self.operation_id.bytes().enumerate().all(
-                |(index, byte)| {
-                    if matches!(index, 8 | 13 | 18 | 23) {
-                        byte == b'-'
-                    } else {
-                        byte.is_ascii_hexdigit()
+    fn select<'b>(
+        held: &'b [GraphDocument],
+        replaced: &[EdgeId],
+    ) -> io::Result<Vec<&'b GraphDocument>> {
+        if replaced.is_empty() {
+            return match held {
+                [] => Err(invalid_input(
+                    "The collaborator holds no position to replace in this organization",
+                )),
+                [current] => Ok(vec![current]),
+                _ => Err(invalid_input(
+                    "The collaborator holds several positions; choose with --replace",
+                )),
+            };
+        }
+
+        replaced
+            .iter()
+            .map(|id| {
+                for current in held {
+                    if current.edge_id("assignment_id")? == *id {
+                        return Ok(current);
                     }
-                },
-            )
-        {
-            return Err(invalid_data(
-                "Invalid assignment transition identifier",
-            ));
+                }
+
+                Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("Position assignment not held in this organization: {id}"),
+                ))
+            })
+            .collect()
+    }
+
+    fn experience(&self) -> Experience {
+        Experience::AssignmentChanged {
+            operation_id: Some(self.assignment_id.to_string()),
+            date: self.date.as_str().to_string(),
+            previous_organization: self.organization.clone(),
+            previous_role: self.previous_role.clone(),
+            previous_profile: None,
+            organization: self.organization.clone(),
+            role: self.role.clone(),
+            profile: None,
         }
+    }
 
-        CalendarDate::parse(&self.date)?;
-        self.previous.validate()?;
-        self.next.validate()?;
+    fn save(&self, directory: &Path) -> io::Result<()> {
+        let storage = Directory::open(directory)?;
+        let path = RelativePath::new(JOURNAL)?;
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
-        if self.previous.same_as(&self.next) {
-            return Err(invalid_data(
-                "Assignment transition does not change the assignment",
-            ));
-        }
-
-        Ok(())
+        File::replace(&storage, &path, &content).map_err(io::Error::from)
     }
 }

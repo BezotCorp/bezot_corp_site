@@ -1,10 +1,9 @@
 use std::{collections::BTreeMap, error::Error, io};
 
-use bezotcorp_site_common::Timestamp;
 use serde_json::Value;
 
 use crate::{
-    Collaborator, CollaboratorKind, NodeId, Transaction, TypeqlLiteral,
+    Collaborator, CollaboratorKind, GraphDocument, NodeId, Transaction, TypeqlLiteral,
 };
 
 pub struct CollaboratorOperations<'a> {
@@ -36,17 +35,13 @@ impl<'a> CollaboratorOperations<'a> {
 
         let collaborator = Collaborator::new(kind);
 
-        let identifier = TypeqlLiteral::string(
-            &collaborator.id().to_string(),
-        )?;
+        let identifier = TypeqlLiteral::node(collaborator.id());
 
         let key = TypeqlLiteral::string(key)?;
 
         let kind = TypeqlLiteral::string(kind.as_str())?;
 
-        let created_at = TypeqlLiteral::datetime(
-            &collaborator.created_at().to_string(),
-        )?;
+        let created_at = TypeqlLiteral::datetime(collaborator.created_at());
 
         let query = format!(
             "insert $collaborator isa collaborator, \
@@ -56,7 +51,7 @@ impl<'a> CollaboratorOperations<'a> {
              has created-at {created_at};"
         );
 
-        self.transaction.execute(&query).await?;
+        self.transaction.write(&query).await?;
 
         Ok(collaborator.id())
     }
@@ -101,7 +96,7 @@ impl<'a> CollaboratorOperations<'a> {
         let mut collaborators = BTreeMap::new();
 
         for document in documents {
-            let key = Self::field(&document, "key")?.to_string();
+            let key = document.text("key")?.to_string();
 
             Self::validate_key(&key)?;
 
@@ -127,34 +122,15 @@ impl<'a> CollaboratorOperations<'a> {
         };"
     }
 
-    fn field<'b>(
-        document: &'b Value,
-        name: &str,
-    ) -> io::Result<&'b str> {
-        document.get(name)
-            .and_then(Value::as_str)
-            .ok_or_else(|| io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("Invalid collaborator field: {name}"),
-            ))
-    }
+    fn decode(document: &GraphDocument) -> Result<Collaborator, Box<dyn Error>> {
+        let kind: CollaboratorKind =
+            serde_json::from_value(Value::String(document.text("kind")?.to_string()))?;
 
-    fn decode(
-        document: &Value,
-    ) -> Result<Collaborator, Box<dyn Error>> {
-        let id = NodeId::parse(Self::field(document, "id")?)?;
-
-        let kind: CollaboratorKind = serde_json::from_value(
-            Value::String(Self::field(document, "kind")?.to_string()),
-        )?;
-
-        let created_at: Timestamp = serde_json::from_value(
-            Value::String(
-                Self::field(document, "created_at")?.to_string(),
-            ),
-        )?;
-
-        Ok(Collaborator::restore(id, created_at, kind))
+        Ok(Collaborator::restore(
+            document.node_id("id")?,
+            document.timestamp("created_at")?,
+            kind,
+        ))
     }
 
     fn validate_key(key: &str) -> io::Result<()> {

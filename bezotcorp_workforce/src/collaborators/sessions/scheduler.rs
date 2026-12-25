@@ -1,24 +1,30 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fs, io,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
+use bezotcorp_common_graph::NodeId;
+
+use crate::administration::Administration;
 use crate::collaborators::sessions::empty_environment::EmptyEnvironment;
 use crate::collaborators::sessions::engine::Engine;
 use crate::collaborators::{
     Attention, AttentionListener, DirectoryLock, Identity, Persona,
-    PersonalEnvironment, Registry,
+    PersonalEnvironment, Registry, SessionAuthority,
 };
 use crate::tools::ToolCatalog;
 
 const FAILURE_RETRY_DELAY: Duration = Duration::from_secs(30);
+const NOTIFICATION_RECOVERY_DELAY: Duration = Duration::from_secs(30);
 
 pub(crate) struct Scheduler<'a> {
     team: &'a Registry,
     model: &'a str,
     keys: &'a [String],
     interval: u64,
+    organization: NodeId,
 }
 
 impl<'a> Scheduler<'a> {
@@ -27,6 +33,7 @@ impl<'a> Scheduler<'a> {
         model: &'a str,
         keys: &'a [String],
         interval: u64,
+        organization: NodeId,
     ) -> io::Result<Self> {
         if keys.is_empty() || model.trim().is_empty() || (interval != 0 && interval < 60) {
             return Err(io::Error::other(
@@ -39,6 +46,7 @@ impl<'a> Scheduler<'a> {
             model,
             keys,
             interval,
+            organization,
         })
     }
 
@@ -49,44 +57,48 @@ impl<'a> Scheduler<'a> {
         let _worker = DirectoryLock::session(&directory)?;
         let listener = AttentionListener::open(self.team.root())?;
 
-        self.validate_workers()?;
+        let workers = self.workers()?;
+
+        self.recover_notifications();
 
         if self.interval == 0 {
-            self.run_round()
+            self.run_round(&workers)
         } else {
-            self.run_periodically(&listener)
+            self.run_periodically(&workers, &listener)
         }
     }
 
-    fn validate_workers(&self) -> io::Result<()> {
-        let mut seen = BTreeSet::new();
+    /// Personal and professional directories. They never change: they are
+    /// resolved once, so that an unavailable graph only fails the visits and
+    /// not the scheduler.
+    fn workers(&self) -> io::Result<BTreeMap<&'a str, (PathBuf, PathBuf)>> {
+        let mut workers = BTreeMap::new();
 
         for key in self.keys {
-            let collaborator = self.team.show(key)?;
+            let directory = self.team.worker_directory(key)?;
+            let professional = self.team.professional_directory(key, self.organization)?;
 
-            if !seen.insert(key)
-                || collaborator["status"] != "initialized"
-                || collaborator["kind"] != "artificial_intelligence"
+            if workers
+                .insert(key.as_str(), (directory, professional))
+                .is_some()
             {
-                return Err(io::Error::other(format!(
-                    "Invalid or duplicate worker: {key}",
-                )));
+                return Err(io::Error::other(format!("Duplicate worker: {key}")));
             }
         }
 
-        Ok(())
+        Ok(workers)
     }
 
-    fn run_round(&self) -> io::Result<()> {
+    fn run_round(&self, workers: &BTreeMap<&str, (PathBuf, PathBuf)>) -> io::Result<()> {
         let mut failed = false;
 
         for key in self.keys {
-            let collaborator = self.team.directory(key)?;
-            let checkpoint = Attention::checkpoint(&collaborator)?;
+            let (directory, professional) = &workers[key.as_str()];
+            let checkpoint = Attention::checkpoint(professional)?;
 
-            match self.visit(key) {
+            match self.visit(key, directory, professional) {
                 Ok(()) => {
-                    Attention::acknowledge_through(&collaborator, checkpoint)?;
+                    Attention::acknowledge_through(professional, checkpoint)?;
                 }
                 Err(error) => {
                     failed = true;
@@ -102,7 +114,11 @@ impl<'a> Scheduler<'a> {
         }
     }
 
-    fn run_periodically(&self, listener: &AttentionListener) -> io::Result<()> {
+    fn run_periodically(
+        &self,
+        workers: &BTreeMap<&str, (PathBuf, PathBuf)>,
+        listener: &AttentionListener,
+    ) -> io::Result<()> {
         let period = Duration::from_secs(self.interval);
         let now = Instant::now();
 
@@ -113,26 +129,33 @@ impl<'a> Scheduler<'a> {
             .collect::<BTreeMap<_, _>>();
 
         let mut retry_after = next_periodic.clone();
+        let mut next_recovery = now + NOTIFICATION_RECOVERY_DELAY;
 
         loop {
             let now = Instant::now();
+
+            if now >= next_recovery {
+                self.recover_notifications();
+                next_recovery = now + NOTIFICATION_RECOVERY_DELAY;
+            }
+
             let mut ran = false;
 
             for key in self.keys {
-                let collaborator = self.team.directory(key)?;
+                let (directory, professional) = &workers[key.as_str()];
                 let due = now >= next_periodic[key];
-                let pending = Attention::has_pending(&collaborator)?;
+                let pending = Attention::has_pending(professional)?;
 
                 if (!due && !pending) || now < retry_after[key] {
                     continue;
                 }
 
                 ran = true;
-                let checkpoint = Attention::checkpoint(&collaborator)?;
+                let checkpoint = Attention::checkpoint(professional)?;
 
-                match self.visit(key) {
+                match self.visit(key, directory, professional) {
                     Ok(()) => {
-                        Attention::acknowledge_through(&collaborator, checkpoint)?;
+                        Attention::acknowledge_through(professional, checkpoint)?;
 
                         next_periodic.insert(key.clone(), Instant::now() + period);
                         retry_after.insert(key.clone(), Instant::now());
@@ -151,7 +174,7 @@ impl<'a> Scheduler<'a> {
             }
 
             let now = Instant::now();
-            let mut wait = period;
+            let mut wait = period.min(next_recovery.saturating_duration_since(now));
 
             for key in self.keys {
                 let ready_at = next_periodic[key].max(retry_after[key]);
@@ -162,38 +185,47 @@ impl<'a> Scheduler<'a> {
         }
     }
 
-    fn visit(&self, key: &str) -> io::Result<()> {
-        let directory = self.team.directory(key)?;
-        let _lock = DirectoryLock::session(&directory)?;
+    /// Announces what an interrupted administrative operation left. The
+    /// scheduler goes on without it, and tries again later.
+    fn recover_notifications(&self) {
+        if let Err(error) = Administration::recover_notifications(self.team) {
+            eprintln!("administrative notifications: {error}");
+        }
+    }
 
-        Identity::load(&directory)?
+    fn visit(&self, key: &str, directory: &Path, professional: &Path) -> io::Result<()> {
+        let _lock = DirectoryLock::session(directory)?;
+
+        Identity::load(directory)?
             .ok_or_else(|| io::Error::other("Missing identity"))?;
 
-        let persona = Persona::load(&directory)?
+        let persona = Persona::load(directory)?
             .ok_or_else(|| io::Error::other("Missing persona"))?;
 
         let persona = persona.prompt()?;
 
-        let catalog = ToolCatalog::merge([
-            ToolCatalog::personal(),
-            ToolCatalog::communication(),
-            ToolCatalog::web(),
-        ])
-        .into_value();
+        let authority = SessionAuthority::open(
+            self.team,
+            key,
+            directory,
+            professional,
+            self.organization,
+            ToolCatalog::merge([
+                ToolCatalog::personal(),
+                ToolCatalog::communication(),
+                ToolCatalog::web(),
+            ]),
+        )?;
 
         let mut environment = PersonalEnvironment::open(
             EmptyEnvironment,
-            &directory,
-            Some(self.team),
-            Some(key),
+            directory,
+            professional,
+            self.team,
+            key,
         )?;
 
-        Engine::new(
-            self.model,
-            &persona,
-            &directory,
-            &catalog,
-        )
-        .run(&mut environment)
+        Engine::new(self.model, &persona, directory, professional, &authority)
+            .run(&mut environment)
     }
 }

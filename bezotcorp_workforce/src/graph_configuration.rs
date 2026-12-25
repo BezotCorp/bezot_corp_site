@@ -2,6 +2,8 @@ use std::{env, io};
 
 use bezotcorp_common_graph::Connection;
 
+use crate::invalid_input::invalid_input;
+
 pub(crate) struct GraphConfiguration {
     address: String,
     database: String,
@@ -12,35 +14,17 @@ pub(crate) struct GraphConfiguration {
 
 impl GraphConfiguration {
     pub(crate) fn load() -> io::Result<Self> {
-        let address = env::var("WORKFORCE_TYPEDB_ADDRESS")
-            .map_err(io::Error::other)?;
-
-        let database = env::var("WORKFORCE_TYPEDB_DATABASE")
-            .map_err(io::Error::other)?;
-
-        let username = env::var("WORKFORCE_TYPEDB_USERNAME")
-            .map_err(io::Error::other)?;
-
-        let password = env::var("WORKFORCE_TYPEDB_PASSWORD")
-            .map_err(io::Error::other)?;
-
-        let tls = match env::var("WORKFORCE_TYPEDB_TLS")
-            .map_err(io::Error::other)?
-            .as_str()
-        {
+        let tls = match Self::variable("WORKFORCE_TYPEDB_TLS")?.as_str() {
             "true" => true,
             "false" => false,
-            _ => return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "WORKFORCE_TYPEDB_TLS must be true or false",
-            )),
+            _ => return Err(invalid_input("WORKFORCE_TYPEDB_TLS must be true or false")),
         };
 
         Ok(Self {
-            address,
-            database,
-            username,
-            password,
+            address: Self::variable("WORKFORCE_TYPEDB_ADDRESS")?,
+            database: Self::variable("WORKFORCE_TYPEDB_DATABASE")?,
+            username: Self::variable("WORKFORCE_TYPEDB_USERNAME")?,
+            password: Self::variable("WORKFORCE_TYPEDB_PASSWORD")?,
             tls,
         })
     }
@@ -50,13 +34,12 @@ impl GraphConfiguration {
     }
 
     pub(crate) async fn connect(&self) -> io::Result<Connection> {
-        Connection::open(
-            &self.address,
-            &self.username,
-            &self.password,
-            self.tls,
-        )
-        .await
-        .map_err(|error| io::Error::other(error.to_string()))
+        Connection::open(&self.address, &self.username, &self.password, self.tls)
+            .await
+            .map_err(|error| io::Error::other(format!("Unable to connect to TypeDB: {error}")))
+    }
+
+    fn variable(name: &str) -> io::Result<String> {
+        env::var(name).map_err(|error| invalid_input(format!("{name}: {error}")))
     }
 }

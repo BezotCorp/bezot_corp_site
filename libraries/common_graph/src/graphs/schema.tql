@@ -28,6 +28,8 @@ attribute session-persona value string;
 attribute action-name value string;
 attribute action-success value boolean;
 attribute action-output value string;
+attribute exclusive-key value string;
+attribute decision-kind value string;
 
 
 entity task,
@@ -95,6 +97,7 @@ collaborator plays contract:collaborator;
 relation contract-decision,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
     owns decision-date @card(1),
     owns decision-sequence @card(1),
     owns contract-status @card(1),
@@ -107,6 +110,9 @@ contract plays contract-decision:contract;
 relation position-responsibility,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
     relates position @card(1),
     relates responsibility @card(1);
 
@@ -116,6 +122,9 @@ responsibility plays position-responsibility:responsibility;
 relation organization-service,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
     relates organization @card(1),
     relates service @card(1);
 
@@ -125,6 +134,9 @@ service plays organization-service:service;
 relation service-position,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
     relates service @card(1),
     relates position @card(1);
 
@@ -193,6 +205,7 @@ entity permission,
 relation position-assignment,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
     owns starts-at @card(1),
     owns ends-at @card(0..1),
     owns attributed-at @card(1),
@@ -209,6 +222,7 @@ position plays position-assignment:position;
 relation responsibility-assignment,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
     owns starts-at @card(1),
     owns ends-at @card(0..1),
     owns attributed-at @card(1),
@@ -225,6 +239,7 @@ responsibility plays responsibility-assignment:responsibility;
 relation permission-assignment,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
     owns starts-at @card(1),
     owns ends-at @card(0..1),
     owns attributed-at @card(1),
@@ -242,6 +257,7 @@ permission plays permission-assignment:permission;
 relation responsibility-exclusion,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
     owns starts-at @card(1),
     owns ends-at @card(0..1),
     owns attributed-at @card(1),
@@ -257,6 +273,7 @@ responsibility plays responsibility-exclusion:responsibility;
 relation access-suspension,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
     owns suspended-at @card(1),
     owns restored-at @card(0..1),
     owns security-reason @card(1),
@@ -272,8 +289,39 @@ permission plays access-suspension:permission;
 relation responsibility-permission,
     owns graph-id @key,
     owns created-at @card(1),
+    owns exclusive-key @unique @card(0..1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
     relates responsibility @card(1),
     relates permission @card(1);
 
 responsibility plays responsibility-permission:responsibility;
 permission plays responsibility-permission:permission;
+
+
+relation administrative-decision,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns decision-kind @card(1),
+    owns decision-reason @card(1),
+    relates organization @card(1),
+    relates author @card(0..1),
+    relates subject @card(1);
+
+organization plays administrative-decision:organization;
+collaborator plays administrative-decision:author;
+organization plays administrative-decision:subject;
+service plays administrative-decision:subject;
+position plays administrative-decision:subject;
+responsibility plays administrative-decision:subject;
+permission plays administrative-decision:subject;
+organization-service plays administrative-decision:subject;
+service-position plays administrative-decision:subject;
+position-responsibility plays administrative-decision:subject;
+responsibility-permission plays administrative-decision:subject;
+position-assignment plays administrative-decision:subject;
+responsibility-assignment plays administrative-decision:subject;
+permission-assignment plays administrative-decision:subject;
+responsibility-exclusion plays administrative-decision:subject;
+access-suspension plays administrative-decision:subject;
+contract plays administrative-decision:subject;

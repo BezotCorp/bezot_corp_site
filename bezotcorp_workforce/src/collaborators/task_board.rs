@@ -43,10 +43,6 @@ impl TaskBoard {
         Ok(())
     }
 
-    pub(crate) fn all(&self) -> Vec<Value> {
-        self.tasks.iter().map(Task::to_value).collect()
-    }
-
     pub(crate) fn list(&self, key: &str, offset: usize) -> Value {
         let items: Vec<_> = self
             .tasks

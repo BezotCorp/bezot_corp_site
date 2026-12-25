@@ -2,9 +2,8 @@ use std::io;
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_common::{CalendarDate, Timestamp, invalid_data};
 
-use bezotcorp_site_common::CalendarDate;
 use crate::graphs::edges::{EdgeBase, EdgeId};
 use crate::graphs::edges::legal::contracts::ContractStatus;
 
@@ -39,6 +38,37 @@ impl ContractEvent {
         event.validate()?;
 
         Ok(event)
+    }
+
+    pub(crate) fn restore(
+        id: EdgeId,
+        created_at: Timestamp,
+        contract_id: EdgeId,
+        sequence: usize,
+        status: ContractStatus,
+        date: CalendarDate,
+        reason: &str,
+    ) -> io::Result<Self> {
+        let event = Self {
+            base: EdgeBase::restore(id, created_at),
+            contract_id,
+            sequence,
+            status,
+            date,
+            reason: reason.to_string(),
+        };
+
+        event.validate()?;
+
+        Ok(event)
+    }
+
+    pub(crate) fn created_at(&self) -> Timestamp {
+        self.base.created_at()
+    }
+
+    pub(crate) fn reason(&self) -> &str {
+        &self.reason
     }
 
     pub fn id(&self) -> EdgeId {

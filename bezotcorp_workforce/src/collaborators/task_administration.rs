@@ -1,30 +1,39 @@
 use std::io;
 
+use bezotcorp_common_graph::NodeId;
 use serde_json::Value;
 
 use crate::collaborators::{Attention, DirectoryLock, Registry, Task, TaskBoard};
 
+/// Work delegated between the collaborators of one organization. Each
+/// organization has its own board.
 pub(crate) struct TaskAdministration<'a> {
     registry: &'a Registry,
+    organization: NodeId,
 }
 
 impl<'a> TaskAdministration<'a> {
-    pub(crate) fn new(registry: &'a Registry) -> Self {
-        Self { registry }
+    pub(crate) fn new(registry: &'a Registry, organization: NodeId) -> Self {
+        Self {
+            registry,
+            organization,
+        }
     }
 
     pub(crate) fn execute(&self, key: &str, action: &Value) -> io::Result<Value> {
         let kind = Task::field(action, "type", 32)?;
 
+        let root = Registry::partition(self.registry.root(), self.organization)?;
+
         let write = matches!(kind, "delegate_task" | "update_task");
 
         let _lock = if write {
-            Some(DirectoryLock::session(self.registry.root())?)
+            Some(DirectoryLock::session(&root)?)
         } else {
             None
         };
 
-        let mut board = TaskBoard::load(self.registry.root())?;
+        let mut board = TaskBoard::load(&root)?;
 
         let result = match kind {
             "list_tasks" => {
@@ -68,7 +77,7 @@ impl<'a> TaskAdministration<'a> {
             _ => return Err(io::Error::other("Invalid task operation")),
         };
 
-        board.save(self.registry.root())?;
+        board.save(&root)?;
 
         if write {
             self.notify_task(kind, key, &result)?;
@@ -78,10 +87,11 @@ impl<'a> TaskAdministration<'a> {
     }
 
     fn require_delegable(&self, board: &TaskBoard, key: &str, recipient: &str) -> io::Result<()> {
-        if self.registry.show(recipient)?["status"] != "initialized" || board.would_cycle(key, recipient) {
-            return Err(io::Error::other(
-                "Unavailable recipient or delegation cycle",
-            ));
+        self.registry
+            .colleague_directory(recipient, self.organization)?;
+
+        if board.would_cycle(key, recipient) {
+            return Err(io::Error::other("Delegation cycle"));
         }
 
         Ok(())
@@ -109,7 +119,10 @@ impl<'a> TaskAdministration<'a> {
         let status = result["status"].as_str().unwrap_or("updated");
         let event = format!("{id}:{status}");
 
-        if let Err(error) = Attention::notify(&self.registry.directory(target)?, "task", &event) {
+        let directory =
+            Registry::partition(&self.registry.directory(target)?, self.organization)?;
+
+        if let Err(error) = Attention::notify(&directory, "task", &event) {
             eprintln!("attention notification failed: {error}");
         }
 

@@ -19,10 +19,12 @@ pub(crate) enum Experience {
         date: String,
         previous_organization: String,
         previous_role: String,
-        previous_profile: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        previous_profile: Option<String>,
         organization: String,
         role: String,
-        profile: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<String>,
     },
 
     ContributionSubmitted {
@@ -99,11 +101,33 @@ impl Experience {
         Self::save(directory, &experiences)
     }
 
+    /// What was lived in one organization, from the directory held there.
     pub(crate) fn context(
         directory: &Path,
     ) -> io::Result<Value> {
-        let experiences = Self::load(directory)?;
+        Self::describe(&Self::load(directory)?)
+    }
 
+    /// What belongs to the collaborator whatever the organization, from
+    /// their personal directory.
+    pub(crate) fn personal_context(
+        directory: &Path,
+    ) -> io::Result<Value> {
+        let experiences = Self::load(directory)?
+            .into_iter()
+            .filter(|experience| {
+                matches!(
+                    experience,
+                    Self::Initialized { .. }
+                        | Self::WorkStatusChanged { .. }
+                )
+            })
+            .collect::<Vec<_>>();
+
+        Self::describe(&experiences)
+    }
+
+    fn describe(experiences: &[Self]) -> io::Result<Value> {
         let recent = experiences
             .iter()
             .rev()

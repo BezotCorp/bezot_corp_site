@@ -2,9 +2,8 @@ use std::io;
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{invalid_data};
+use bezotcorp_site_common::{CalendarDate, Timestamp, invalid_data};
 
-use bezotcorp_site_common::CalendarDate;
 use crate::graphs::edges::{EdgeBase, EdgeId};
 use crate::graphs::nodes::NodeId;
 use crate::graphs::edges::legal::contracts::ContractEvent;
@@ -54,8 +53,54 @@ impl Contract {
         Ok(contract)
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn restore(
+        id: EdgeId,
+        created_at: Timestamp,
+        organization_id: NodeId,
+        collaborator_id: NodeId,
+        starts_at: CalendarDate,
+        ends_at: Option<CalendarDate>,
+        terms: &str,
+        events: Vec<ContractEvent>,
+    ) -> io::Result<Self> {
+        let contract = Self {
+            base: EdgeBase::restore(id, created_at),
+            organization_id,
+            collaborator_id,
+            starts_at,
+            ends_at,
+            terms: terms.to_string(),
+            events,
+        };
+
+        contract.validate()?;
+
+        Ok(contract)
+    }
+
     pub fn id(&self) -> EdgeId {
         self.base.id()
+    }
+
+    pub(crate) fn created_at(&self) -> Timestamp {
+        self.base.created_at()
+    }
+
+    pub(crate) fn starts_at(&self) -> &CalendarDate {
+        &self.starts_at
+    }
+
+    pub(crate) fn ends_at(&self) -> Option<&CalendarDate> {
+        self.ends_at.as_ref()
+    }
+
+    pub(crate) fn terms(&self) -> &str {
+        &self.terms
+    }
+
+    pub(crate) fn events(&self) -> &[ContractEvent] {
+        &self.events
     }
 
     pub fn organization_id(&self) -> NodeId {

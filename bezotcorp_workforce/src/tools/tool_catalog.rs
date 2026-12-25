@@ -1,4 +1,8 @@
+use std::io;
+
 use serde_json::{json, Value};
+
+use crate::invalid_input::invalid_input;
 
 const FINISH_SESSION: &str = "finish_session";
 
@@ -187,22 +191,6 @@ impl ToolCatalog {
         }
     }
 
-    pub(crate) fn without(self, removed: &Self) -> Self {
-        let removed = removed.names();
-
-        Self {
-            definitions: self
-                .definitions
-                .into_iter()
-                .filter(|definition| {
-                    definition["type"]
-                        .as_str()
-                        .is_none_or(|name| !removed.iter().any(|tool| tool == name))
-                })
-                .collect(),
-        }
-    }
-
     pub(crate) fn names(&self) -> Vec<String> {
         self.definitions
             .iter()
@@ -216,6 +204,15 @@ impl ToolCatalog {
             .into_iter()
             .filter(|name| name != FINISH_SESSION)
             .collect()
+    }
+
+    /// Refuses a name that no tool of the catalog bears.
+    pub(crate) fn require_permission(&self, name: &str) -> io::Result<()> {
+        if self.permission_names().iter().any(|tool| tool == name) {
+            return Ok(());
+        }
+
+        Err(invalid_input(format!("Unknown tool permission: {name}")))
     }
 
     pub(crate) fn sorted_names(&self) -> Vec<String> {

@@ -11,6 +11,16 @@ pub enum ContractStatus {
 }
 
 impl ContractStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Proposed => "proposed",
+            Self::Accepted => "accepted",
+            Self::Refused => "refused",
+            Self::Suspended => "suspended",
+            Self::Terminated => "terminated",
+        }
+    }
+
     pub fn parse(value: &str) -> std::io::Result<Self> {
         match value {
             "accepted" => Ok(Self::Accepted),

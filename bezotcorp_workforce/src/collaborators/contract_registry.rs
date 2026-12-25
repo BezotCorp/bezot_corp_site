@@ -1,105 +1,93 @@
-use std::{
-    collections::BTreeSet,
-    io,
-    path::Path,
-};
+use std::{collections::BTreeSet, io};
 
-use serde_json::{json, Value};
+use bezotcorp_common_graph::{Contract, ContractOperations, ContractStatus, EdgeId, NodeId};
+use bezotcorp_site_common::{CalendarDate, invalid_data};
+use serde_json::{Value, json};
 
-use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{Directory, File, RelativePath};
+use crate::administration::Administration;
+use crate::graph::Graph;
 
-use crate::collaborators::{
-    CalendarDate, DirectoryLock,
-};
-use bezotcorp_common_graph::{Contract, ContractStatus, EdgeId, NodeId};
+/// Contracts between organizations and collaborators, kept in the graph.
+/// They are legal relations and grant no technical permission. Only an
+/// administrator of the contracting organization records a decision on them.
+pub(crate) struct ContractRegistry<'a> {
+    graph: &'a Graph,
+    collaborator: NodeId,
+}
 
-const MAX_CONTRACTS: usize = 4096;
-const MAX_STORAGE_BYTES: usize = 16 * 1024 * 1024;
+impl<'a> ContractRegistry<'a> {
+    pub(crate) fn new(graph: &'a Graph, collaborator: NodeId) -> Self {
+        Self {
+            graph,
+            collaborator,
+        }
+    }
 
-pub(crate) struct ContractRegistry;
-
-impl ContractRegistry {
     pub(crate) fn propose(
-        directory: &Path,
-        organization_id: &str,
-        collaborator_id: NodeId,
+        &self,
+        administration: &Administration<'_>,
         starts_at: &str,
         ends_at: Option<&str>,
         terms: &str,
         proposed_at: &str,
-    ) -> io::Result<String> {
-        let _lock = DirectoryLock::tool_administration(directory)?;
-
-        let mut contracts = Self::load(directory)?;
-
-        if contracts.len() >= MAX_CONTRACTS {
-            return Err(invalid_data("Contract capacity exceeded"));
-        }
-
+    ) -> io::Result<Value> {
         let contract = Contract::propose(
-            NodeId::parse(organization_id)?,
-            collaborator_id,
+            administration.organization(),
+            self.collaborator,
             starts_at,
             ends_at,
             terms,
             proposed_at,
         )?;
 
-        let id = contract.id();
+        administration.execute(async |transaction, act| {
+            ContractOperations::new(transaction)
+                .propose(act, &contract)
+                .await
+        })?;
 
-        if contracts.iter().any(|entry| entry.id() == id) {
-            return Err(invalid_data("Contract identifier collision"));
-        }
-
-        contracts.push(contract);
-
-        Self::save(directory, &contracts)?;
-
-        Ok(id.to_string())
+        serde_json::to_value(contract).map_err(invalid_data)
     }
 
     pub(crate) fn transition(
-        directory: &Path,
+        &self,
+        administration: &Administration<'_>,
         id: &str,
         status: ContractStatus,
         date: &str,
-        reason: &str,
-    ) -> io::Result<()> {
-        let identifier = EdgeId::parse(id)?;
+    ) -> io::Result<Value> {
+        let id = EdgeId::parse(id)?;
 
-        let _lock = DirectoryLock::tool_administration(directory)?;
+        let contract = administration.execute(async |transaction, act| {
+            ContractOperations::new(transaction)
+                .transition(act, self.collaborator, id, status, date)
+                .await
+        })?;
 
-        let mut contracts = Self::load(directory)?;
+        serde_json::to_value(contract).map_err(invalid_data)
+    }
 
-        let contract = contracts.iter_mut()
-            .find(|contract| contract.id() == identifier)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    "Unknown contract",
-                )
-            })?;
+    pub(crate) fn read(&self, id: &str) -> io::Result<Value> {
+        let id = EdgeId::parse(id)?;
 
-        contract.transition(status, date, reason)?;
+        let contract = self.graph.read(async |transaction| {
+            ContractOperations::new(transaction)
+                .read(self.collaborator, id)
+                .await
+        })?;
 
-        Self::save(directory, &contracts)
+        serde_json::to_value(contract).map_err(invalid_data)
     }
 
     pub(crate) fn effective_contracts(
-        directory: &Path,
-        organization_id: &str,
+        &self,
+        organization: NodeId,
         date: &str,
     ) -> io::Result<Vec<String>> {
-        let organization_id = NodeId::parse(organization_id)?;
-        CalendarDate::parse(date)?;
-
         let mut identifiers = Vec::new();
 
-        for contract in Self::load(directory)? {
-            if contract.organization_id() == organization_id
-                && contract.is_effective_at(date)?
-            {
+        for contract in self.load()? {
+            if contract.organization_id() == organization && contract.is_effective_at(date)? {
                 identifiers.push(contract.id().to_string());
             }
         }
@@ -107,26 +95,22 @@ impl ContractRegistry {
         Ok(identifiers)
     }
 
-    pub(crate) fn all(
-        directory: &Path,
-    ) -> io::Result<Value> {
-        serde_json::to_value(Self::load(directory)?)
-            .map_err(invalid_data)
+    pub(crate) fn context(&self, date: &str) -> io::Result<Value> {
+        Self::summary(&self.load()?, date)
     }
 
-    pub(crate) fn context(
-        directory: &Path,
+    /// State of the given contracts at a date, whoever they concern.
+    pub(crate) fn summary<'b>(
+        contracts: impl IntoIterator<Item = &'b Contract>,
         date: &str,
     ) -> io::Result<Value> {
         CalendarDate::parse(date)?;
-
-        let contracts = Self::load(directory)?;
 
         let mut effective = 0;
         let mut organizations = BTreeSet::new();
         let mut entries = Vec::new();
 
-        for contract in &contracts {
+        for contract in contracts {
             let Some(status) = contract.status_at(date)? else {
                 continue;
             };
@@ -153,83 +137,11 @@ impl ContractRegistry {
         }))
     }
 
-    pub(crate) fn read(
-        directory: &Path,
-        id: &str,
-    ) -> io::Result<Value> {
-        let identifier = EdgeId::parse(id)?;
-
-        let contracts = Self::load(directory)?;
-
-        let contract = contracts.iter()
-            .find(|contract| contract.id() == identifier)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    "Unknown contract",
-                )
-            })?;
-
-        serde_json::to_value(contract).map_err(invalid_data)
-    }
-
-    fn load(directory: &Path) -> io::Result<Vec<Contract>> {
-        let storage = Directory::open(directory)?;
-        let path = RelativePath::new("contracts.json")?;
-
-        if storage.entry_kind(&path)?.is_none() {
-            return Ok(Vec::new());
-        }
-
-        let content = File::read(&storage, &path)?;
-
-        if content.len() > MAX_STORAGE_BYTES {
-            return Err(invalid_data("Contract storage limit exceeded"));
-        }
-
-        let contracts: Vec<Contract> =
-            serde_json::from_slice(&content).map_err(invalid_data)?;
-
-        Self::validate(&contracts)?;
-
-        Ok(contracts)
-    }
-
-    fn validate(contracts: &[Contract]) -> io::Result<()> {
-        if contracts.len() > MAX_CONTRACTS {
-            return Err(invalid_data("Contract capacity exceeded"));
-        }
-
-        let mut identifiers = BTreeSet::new();
-
-        for contract in contracts {
-            contract.validate()?;
-
-            if !identifiers.insert(contract.id()) {
-                return Err(invalid_data("Duplicate contract identifier"));
-            }
-        }
-
-        Ok(())
-    }
-
-    fn save(
-        directory: &Path,
-        contracts: &[Contract],
-    ) -> io::Result<()> {
-        Self::validate(contracts)?;
-
-        let content =
-            serde_json::to_vec_pretty(contracts).map_err(invalid_data)?;
-
-        if content.len() > MAX_STORAGE_BYTES {
-            return Err(invalid_data("Contract storage limit exceeded"));
-        }
-
-        let storage = Directory::open(directory)?;
-        let path = RelativePath::new("contracts.json")?;
-
-        File::replace(&storage, &path, &content)
-            .map_err(io::Error::from)
+    fn load(&self) -> io::Result<Vec<Contract>> {
+        self.graph.read(async |transaction| {
+            ContractOperations::new(transaction)
+                .list(Some(self.collaborator))
+                .await
+        })
     }
 }

@@ -1,7 +1,6 @@
 use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
@@ -78,10 +77,6 @@ impl Persona {
 
         File::replace(&directory, &path, &content)
             .map_err(io::Error::from)
-    }
-
-    pub(crate) fn context(&self) -> io::Result<Value> {
-        serde_json::to_value(self).map_err(invalid_data)
     }
 
     pub(crate) fn prompt(&self) -> io::Result<String> {

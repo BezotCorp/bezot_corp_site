@@ -19,6 +19,10 @@ impl EdgeBase {
         }
     }
 
+    pub(crate) fn restore(id: EdgeId, created_at: Timestamp) -> Self {
+        Self { id, created_at }
+    }
+
     pub(crate) fn id(&self) -> EdgeId {
         self.id
     }

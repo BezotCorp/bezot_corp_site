@@ -6,7 +6,7 @@ use bezotcorp_ollama::generate_json;
 use bezotcorp_site_common::invalid_data;
 
 use crate::collaborators::{
-    Assignment, Identity, Persona,
+    Identity, Persona, ProfessionalContext,
 };
 
 const IDENTITY_PROMPT: &str = r#"
@@ -84,31 +84,24 @@ Réponds uniquement avec cet objet JSON :
 
 pub(crate) struct IdentityGenerator<'a> {
     model: &'a str,
-    assignment: &'a Assignment,
+    professional: &'a ProfessionalContext,
 }
 
 impl<'a> IdentityGenerator<'a> {
     pub(crate) fn new(
         model: &'a str,
-        assignment: &'a Assignment,
+        professional: &'a ProfessionalContext,
     ) -> Self {
         Self {
             model,
-            assignment,
+            professional,
         }
     }
 
     pub(crate) fn generate(
         &self,
     ) -> io::Result<(Identity, Persona)> {
-        let context = serde_json::json!({
-            "organization": self.assignment.organization(),
-            "role": self.assignment.role(),
-            "profile": self.assignment.profile().as_str(),
-            "responsibilities": self.assignment
-                .profile()
-                .responsibilities(),
-        });
+        let context = serde_json::to_string(self.professional).map_err(invalid_data)?;
 
         let prompt = format!(
             "Affectation professionnelle :\n{context}\n\n{IDENTITY_PROMPT}",

@@ -3,17 +3,14 @@ mod operations;
 mod typedb_connection;
 
 pub use graphs::{
-    Collaborator, CollaboratorKind, Contract, ContractEvent, ContractStatus, EdgeId, NodeId, Organization,
-    OrganizationService, Position, PositionResponsibility,
-    Responsibility, Service, ServicePosition, SCHEMA,
-};
-pub use typedb_connection::{
-    Connection, Transaction, TransactionType, TypeqlLiteral,
+    Collaborator, CollaboratorKind, Contract, ContractEvent, ContractStatus, EdgeId, NodeId,
+    Organization, OrganizationService, Permission, Position, PositionResponsibility,
+    Responsibility, ResponsibilityPermission, SCHEMA, Service, ServicePosition,
 };
 pub use operations::{
-    CollaboratorOperations, OrganizationOperations,
+    AdministrativeAct, AssignmentKind, AssignmentOperations, AuthorizationOperations,
+    CollaboratorAccess, CollaboratorOperations, ContractOperations, DecisionOperations,
+    Justification, OrganizationOperations, OrganizationalOperations, SuspensionOperations,
+    ValidityPeriod,
 };
-pub use operations::OrganizationalOperations;
-pub use graphs::{Permission, ResponsibilityPermission};
-
-pub use operations::AuthorizationOperations;
+pub use typedb_connection::{Connection, GraphDocument, Transaction, TypeqlLiteral};

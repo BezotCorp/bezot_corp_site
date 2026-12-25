@@ -5,16 +5,19 @@ use serde_json::{json, Value};
 use bezotcorp_site_common::{today_yyyy_mm_dd, PostEditorState};
 
 use crate::collaborators::{
-    Action, CalendarDate, ContributionRun, ContributionTarget, EditorialInstructions, Environment,
+    AccessSnapshot, Action, CalendarDate, ContributionRun, ContributionTarget, EditorialInstructions, Environment,
     Identity, Workspace,
 };
 use crate::tools::EditorialGenerator;
 
+/// Editorial work for one organization. Drafts and missions are kept in
+/// `state_directory`, the professional directory of the collaborator there.
 pub(crate) struct EditorialEnvironment<'a> {
     workspace: Workspace,
     identity: &'a Identity,
     persona: &'a str,
     model: &'a str,
+    personal_directory: &'a Path,
     state_directory: &'a Path,
     target: &'a ContributionTarget,
 }
@@ -24,6 +27,7 @@ impl<'a> EditorialEnvironment<'a> {
         identity: &'a Identity,
         persona: &'a str,
         model: &'a str,
+        personal_directory: &'a Path,
         state_directory: &'a Path,
         target: &'a ContributionTarget,
     ) -> io::Result<Self> {
@@ -36,6 +40,7 @@ impl<'a> EditorialEnvironment<'a> {
             identity,
             persona,
             model,
+            personal_directory,
             state_directory,
             target,
         })
@@ -151,8 +156,13 @@ impl<'a> EditorialEnvironment<'a> {
 
         draft.require_submittable(&today_yyyy_mm_dd())?;
 
-        let url = ContributionRun::open(self.target, self.state_directory, self.model)?
-            .run(draft.article())?;
+        let url = ContributionRun::open(
+            self.target,
+            self.personal_directory,
+            self.state_directory,
+            self.model,
+        )?
+        .run(draft.article())?;
 
         self.workspace.record_submission(id, url.clone())?;
 
@@ -165,11 +175,11 @@ impl<'a> EditorialEnvironment<'a> {
 }
 
 impl Environment for EditorialEnvironment<'_> {
-    fn context(&self) -> io::Result<Value> {
+    fn context(&self, _: &AccessSnapshot) -> io::Result<Value> {
         self.workspace.inventory()
     }
 
-    fn execute(&mut self, action: Value) -> io::Result<Value> {
+    fn execute(&mut self, action: Value, _: &AccessSnapshot) -> io::Result<Value> {
         let action: Action = serde_json::from_value(action).map_err(io::Error::other)?;
 
         let result = self.perform(action);

@@ -132,6 +132,7 @@ dependencies = [
  "futures-util",
  "serde",
  "serde_json",
+ "tokio",
  "typedb-driver",
 ]
 

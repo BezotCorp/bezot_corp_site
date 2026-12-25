@@ -7,7 +7,7 @@ use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 
 use crate::collaborators::{
-    Assignment, CalendarDate, Experience, Identity, IdentityGenerator, Persona,
+    CalendarDate, Experience, Identity, IdentityGenerator, Persona, ProfessionalContext,
 };
 
 const MAX_JOURNAL_BYTES: usize = 2 * 1024 * 1024;
@@ -25,7 +25,7 @@ impl Recruitment {
     pub(crate) fn recover_or_generate(
         directory_path: &Path,
         model: &str,
-        assignment: &Assignment,
+        professional: &ProfessionalContext,
     ) -> io::Result<(Identity, Persona)> {
         let directory = Directory::open(directory_path)?;
         let path = RelativePath::new("recruitment.json")?;
@@ -52,7 +52,7 @@ impl Recruitment {
                 }
                 (None, None) => {
                     let (identity, persona) =
-                        IdentityGenerator::new(model, assignment).generate()?;
+                        IdentityGenerator::new(model, professional).generate()?;
                     let recruitment = Recruitment {
                         identity,
                         persona,

@@ -55,6 +55,10 @@ impl ToolRegistry {
         Ok(Self { tools })
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.tools.is_empty()
+    }
+
     pub(crate) fn descriptions(&self) -> Value {
         let mut definitions: Vec<Value> = self.tools.values().cloned().collect();
 

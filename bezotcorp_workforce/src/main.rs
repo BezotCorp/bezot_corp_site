@@ -1,8 +1,10 @@
-mod graph_administration;
-mod graph_configuration;
+mod administration;
 mod cli_options;
 mod collaborators;
 mod command;
+mod graph;
+mod graph_administration;
+mod graph_configuration;
 mod invalid_input;
 mod tools;
 

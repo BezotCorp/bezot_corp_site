@@ -1,9 +1,11 @@
 use std::io;
 use std::path::Path;
 
+use bezotcorp_common_graph::NodeId;
+
 use crate::collaborators::{
     ContributionTarget, DirectoryLock, EditorialEnvironment, Engine, Identity,
-    Persona, PersonalEnvironment, Registry,
+    Persona, PersonalEnvironment, Registry, RepositoryOwnership, SessionAuthority,
 };
 use crate::tools::ToolCatalog;
 
@@ -11,8 +13,9 @@ pub(crate) struct EditorialSession<'a> {
     state_directory: &'a Path,
     model: &'a str,
     target: &'a ContributionTarget,
-    team: Option<&'a Registry>,
-    collaborator_key: Option<&'a str>,
+    team: &'a Registry,
+    collaborator_key: &'a str,
+    organization: NodeId,
 }
 
 impl<'a> EditorialSession<'a> {
@@ -20,8 +23,9 @@ impl<'a> EditorialSession<'a> {
         state_directory: &'a Path,
         model: &'a str,
         target: &'a ContributionTarget,
-        team: Option<&'a Registry>,
-        collaborator_key: Option<&'a str>,
+        team: &'a Registry,
+        collaborator_key: &'a str,
+        organization: NodeId,
     ) -> Self {
         Self {
             state_directory,
@@ -29,23 +33,11 @@ impl<'a> EditorialSession<'a> {
             target,
             team,
             collaborator_key,
+            organization,
         }
     }
 
     pub(crate) fn run(&self) -> io::Result<()> {
-        if let (Some(team), Some(key)) =
-            (self.team, self.collaborator_key)
-        {
-            let collaborator = team.show(key)?;
-
-            if collaborator["kind"] != "artificial_intelligence" {
-                return Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    "Autonomous sessions require an artificial collaborator",
-                ));
-            }
-        }
-
         let state_root = self.state_directory.canonicalize()?;
         let repository_root = self.target.repository_root().canonicalize()?;
         let project_root = self.target.project_root().canonicalize()?;
@@ -68,6 +60,9 @@ impl<'a> EditorialSession<'a> {
         let _repository_lock = DirectoryLock::session(&git_directory)?;
 
         let state_directory = state_root.as_path();
+        let professional = self
+            .team
+            .professional_directory(self.collaborator_key, self.organization)?;
 
         let identity = Identity::load(state_directory)?
             .ok_or_else(|| io::Error::other("Collaborator is not initialized"))?;
@@ -77,25 +72,32 @@ impl<'a> EditorialSession<'a> {
 
         let persona = persona.prompt()?;
 
-        let mut catalog = ToolCatalog::combined();
+        let authority = SessionAuthority::open(
+            self.team,
+            self.collaborator_key,
+            state_directory,
+            &professional,
+            self.organization,
+            ToolCatalog::combined(),
+        )?;
 
-        if self.team.is_none() {
-            catalog = catalog.without(&ToolCatalog::communication());
-        }
-
-        let catalog = catalog.into_value();
+        // Nothing touches the clone before the rights are verified.
+        authority.current()?;
+        RepositoryOwnership::claim(&git_directory, self.organization)?;
 
         let editorial = EditorialEnvironment::open(
             &identity,
             &persona,
             self.model,
             state_directory,
+            &professional,
             self.target,
         )?;
 
         let mut environment = PersonalEnvironment::open(
             editorial,
             state_directory,
+            &professional,
             self.team,
             self.collaborator_key,
         )?;
@@ -104,7 +106,8 @@ impl<'a> EditorialSession<'a> {
             self.model,
             &persona,
             state_directory,
-            &catalog,
+            &professional,
+            &authority,
         )
         .run(&mut environment)
     }

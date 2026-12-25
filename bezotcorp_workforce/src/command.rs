@@ -1,40 +1,59 @@
 use std::{io, path::Path};
 
+use bezotcorp_common_graph::{CollaboratorKind, ContractStatus, EdgeId, NodeId};
 use serde_json::Value;
 
 use crate::cli_options::CliOptions;
-use crate::graph_configuration::GraphConfiguration;
 use crate::collaborators::{
-    AssignmentTransition, ContractRegistry, ContributionTarget,
-    EditorialSession, ForgeIdentity, ForgeRegistry, Hiring, HumanResources,
-    Mailbox, OrganizationRegistry, RoleProfile, Scheduler,
+    AssignmentTransition, ContractRegistry, ContributionTarget, EditorialSession, ForgeIdentity,
+    ForgeRegistry, Hiring, HumanResources, Mailbox, OrganizationRegistry, Scheduler,
     TaskAdministration, ToolAdministration, WorkingMemory,
 };
+use crate::graph_administration::GraphAdministration;
 use crate::invalid_input::invalid_input;
-use bezotcorp_common_graph::ContractStatus;
-use bezotcorp_common_graph::TransactionType;
 
-const USAGE: &str = "bezotcorp_workforce graph-administration --operation <create-service|create-position|create-responsibility|create-permission|attach-service|attach-position|attach-responsibility|attach-permission|assign-position|assign-responsibility|assign-permission|revoke|suspend|restore|effective> [operation options]\n\
-bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
-bezotcorp_workforce organizations --create --name <name>\n\
-bezotcorp_workforce initialize-graph\n\
-bezotcorp_workforce work --team <key,key> --model <model> [--interval <seconds>]\n\
-bezotcorp_workforce tools --collaborator <key> [--grant <tool> | --revoke <tool> | --decline <tool>]\n\
-bezotcorp_workforce forges --collaborator <key> [--name <name>] [--remove]\n\
-bezotcorp_workforce forges --collaborator <key> --name <name> --provider <github|gitea> --account <name> --git-email <email> --git-signing-key-env <name> [forge authentication options]\n\
-bezotcorp_workforce tasks --collaborator <key> [--id <id>] [--offset <n>]\n\
-bezotcorp_workforce hr --collaborator <key> [--id <id>] [--accept | --decline] [--response <text>] [--offset <n>]\n\
-bezotcorp_workforce assign --collaborator <key> --organization <name> --role <role> --profile <profile>\n\
-bezotcorp_workforce hire --collaborator <key> --organization <name> --role <role> --profile <profile> --model <name>\n\
+const USAGE: &str = "bezotcorp_workforce initialize-graph\n\
+bezotcorp_workforce register --collaborator <key> --kind <human|artificial_intelligence>\n\
+bezotcorp_workforce organizations [--id <uuid>]\n\
+bezotcorp_workforce organizations --create --name <name> [--administrator <key>]\n\
+bezotcorp_workforce organizations --id <uuid> --administrator <key>\n\
+bezotcorp_workforce organizations --organization-id <uuid> --name <name> <decision>\n\
+bezotcorp_workforce graph-administration --operation <catalog|decisions> --organization-id <uuid>\n\
+bezotcorp_workforce graph-administration --operation access --organization-id <uuid> --collaborator <key>\n\
+bezotcorp_workforce graph-administration --operation install-catalog --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation create-service --name <name> --kind <kind> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation create-position --service-id <uuid> --name <name> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation <create-responsibility|create-permission> --name <name> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation <attach-service|detach-service> --service-id <uuid> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation <attach-position|detach-position> --service-id <uuid> --position-id <uuid> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation <attach-responsibility|detach-responsibility> --position-id <uuid> --responsibility-id <uuid> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation <attach-permission|detach-permission> --responsibility-id <uuid> --permission-id <uuid> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation <assign-position|assign-responsibility|assign-permission> --collaborator <key> <--position-id|--responsibility-id|--permission-id> <uuid> [--starts-at <YYYY-MM-DD>] [--ends-at <YYYY-MM-DD>] --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation <revoke|revoke-exclusion|restore> --collaborator <key> --id <uuid> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation exclude-responsibility --collaborator <key> --id <position assignment> --responsibility-id <uuid> [--starts-at <YYYY-MM-DD>] [--ends-at <YYYY-MM-DD>] --organization-id <uuid> <decision>\n\
+bezotcorp_workforce graph-administration --operation suspend --collaborator <key> [--permission-id <uuid>] --organization-id <uuid> <decision>\n\
+bezotcorp_workforce tools --collaborator <key> --organization-id <uuid>\n\
+bezotcorp_workforce tools --collaborator <key> --organization-id <uuid> <--grant|--revoke|--decline> <tool> <decision>\n\
+bezotcorp_workforce assign --collaborator <key> --position-id <uuid> [--replace <assignment,assignment>] [--ends-at <YYYY-MM-DD>] --organization-id <uuid> <decision>\n\
+bezotcorp_workforce hire --collaborator <key> --position-id <uuid> --model <name> [--starts-at <YYYY-MM-DD>] [--ends-at <YYYY-MM-DD>] --organization-id <uuid> <decision>\n\
+bezotcorp_workforce initialize-collaborator --collaborator <key> --model <name> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce work --organization-id <uuid> --team <key,key> --model <model> [--interval <seconds>]\n\
+bezotcorp_workforce editorial-session --organization-id <uuid> --model <name> --collaborator <key> --project-root <path> --repository <path> --upstream <owner/repo> --fork <owner/repo> --forge <configured-name>\n\
 bezotcorp_workforce contracts --collaborator <key> [--date <YYYY-MM-DD>] [--organization-id <id>]\n\
-bezotcorp_workforce contracts --collaborator <key> --propose --organization-id <id> --starts-at <YYYY-MM-DD> [--ends-at <YYYY-MM-DD>] --terms <text>\n\
-bezotcorp_workforce contracts --collaborator <key> --id <id> [--decision <accepted|refused|suspended|terminated> --reason <text>]\n\
+bezotcorp_workforce contracts --collaborator <key> --propose --starts-at <YYYY-MM-DD> [--ends-at <YYYY-MM-DD>] --terms <text> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce contracts --collaborator <key> --id <id>\n\
+bezotcorp_workforce contracts --collaborator <key> --id <id> --decision <accepted|refused|suspended|terminated> --organization-id <uuid> <decision>\n\
+bezotcorp_workforce forges --collaborator <key> --organization-id <uuid> [--name <name>]\n\
+bezotcorp_workforce forges --collaborator <key> --name <name> --remove --organization-id <uuid> <decision>\n\
+bezotcorp_workforce forges --collaborator <key> --name <name> --provider <github|gitea> --account <name> --git-email <email> --git-signing-key-env <name> [forge authentication options] --organization-id <uuid> <decision>\n\
+bezotcorp_workforce tasks --collaborator <key> --organization-id <uuid> [--id <id>] [--offset <n>]\n\
+bezotcorp_workforce hr --collaborator <key> --organization-id <uuid> [--id <id>] [--offset <n>]\n\
+bezotcorp_workforce hr --collaborator <key> --id <id> <--accept|--decline> --response <text> --organization-id <uuid> <decision>\n\
 bezotcorp_workforce list\n\
-bezotcorp_workforce notes --collaborator <key> [--id <id>] [--offset <n>]\n\
-bezotcorp_workforce inbox --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce show --collaborator <key>\n\
-bezotcorp_workforce initialize-collaborator --model <name> --state-dir <path>\n\
-bezotcorp_workforce editorial-session --model <name> --collaborator <key> --project-root <path> --repository <path> --upstream <owner/repo> --fork <owner/repo> --forge <configured-name>\n\
+bezotcorp_workforce notes --collaborator <key> [--organization-id <uuid>] [--id <id>] [--offset <n>]\n\
+bezotcorp_workforce inbox --collaborator <key> --organization-id <uuid> [--id <id>] [--offset <n>]\n\
+<decision>: --actor <key of an administrator of the organization> --reason <text>\n\
 Forge configuration options: --provider <github|gitea> --forge-url <url> --forge-token-env <name>\n\
 GitHub App options: --forge-app-id-env <name> --forge-private-key-env <name> --forge-installation-id <id>\n\
 Optional registry directory: --root <path>";
@@ -42,6 +61,7 @@ Optional registry directory: --root <path>";
 pub(crate) enum Command {
     GraphAdministration,
     Organizations,
+    Register,
     Work,
     Contracts,
     Forges,
@@ -65,6 +85,7 @@ impl Command {
         match value {
             "graph-administration" => Ok(Self::GraphAdministration),
             "organizations" => Ok(Self::Organizations),
+            "register" => Ok(Self::Register),
             "work" => Ok(Self::Work),
             "contracts" => Ok(Self::Contracts),
             "forges" => Ok(Self::Forges),
@@ -94,8 +115,9 @@ impl Command {
 
     pub(crate) fn run(self, options: &CliOptions) -> io::Result<()> {
         match self {
-            Self::GraphAdministration => Self::print(&crate::graph_administration::GraphAdministration::run(options)?),
+            Self::GraphAdministration => Self::print(&GraphAdministration::run(options)?),
             Self::Organizations => Self::organizations(options),
+            Self::Register => Self::register(options),
             Self::Work => Self::work(options),
             Self::Contracts => Self::contracts(options),
             Self::Forges => Self::forges(options),
@@ -110,7 +132,7 @@ impl Command {
             Self::Inbox => Self::inbox(options),
             Self::EditorialSession => Self::editorial_session(options),
             Self::InitializeCollaborator => Self::initialize_collaborator(options),
-            Self::InitializeGraph => Self::initialize_graph(),
+            Self::InitializeGraph => Self::initialize_graph(options),
             Self::Help => {
                 println!("{USAGE}");
                 Ok(())
@@ -119,14 +141,16 @@ impl Command {
     }
 
     fn contracts(options: &CliOptions) -> io::Result<()> {
-        let directory = options.collaborator_directory(false)?;
+        let registry = options.registry()?;
+        let collaborator = registry.collaborator_id(&options.required("--collaborator")?)?;
+        let contracts = ContractRegistry::new(registry.graph()?, collaborator);
 
         let today = bezotcorp_site_common::today_yyyy_mm_dd();
 
         let propose = options.has("--propose");
         let decision = options.optional("--decision");
         let id = options.optional("--id");
-        let organization = options.optional("--organization-id");
+        let organization = options.has("--organization-id");
 
         if propose && (decision.is_some() || id.is_some()) {
             return Err(invalid_input(
@@ -146,69 +170,44 @@ impl Command {
             ));
         }
 
-        if !propose && (id.is_some() || decision.is_some())
-            && organization.is_some()
-        {
+        if !propose && id.is_some() && decision.is_none() && organization {
             return Err(invalid_input(
                 "Choose a contract identifier or an organization",
             ));
         }
 
         let result = if propose {
-            let organization =
-                options.required("--organization-id")?;
-
-            let starts_at =
-                options.required("--starts-at")?;
-
-            let ends_at = options.optional("--ends-at");
-
-            let terms = options.required("--terms")?;
-
-            let collaborator_id = options.registry()?.collaborator_id(
-                &options.required("--collaborator")?,
-            )?;
-
-            let id = ContractRegistry::propose(
-                &directory,
-                &organization,
-                collaborator_id,
-                &starts_at,
-                ends_at.as_deref(),
-                &terms,
+            contracts.propose(
+                &options.administration(&registry)?,
+                &options.required("--starts-at")?,
+                options.optional("--ends-at").as_deref(),
+                &options.required("--terms")?,
                 &today,
-            )?;
-
-            ContractRegistry::read(&directory, &id)?
+            )?
         } else if let Some(id) = id {
-            if let Some(decision) = decision {
-                ContractRegistry::transition(
-                    &directory,
+            match decision {
+                Some(decision) => contracts.transition(
+                    &options.administration(&registry)?,
                     &id,
                     ContractStatus::parse(&decision)?,
                     &today,
-                    &options.required("--reason")?,
-                )?;
+                )?,
+                None => contracts.read(&id)?,
             }
-
-            ContractRegistry::read(&directory, &id)?
         } else {
-            let date = options.optional("--date")
-                .unwrap_or(today);
+            let date = options.optional("--date").unwrap_or(today);
 
-            if let Some(organization) = organization {
+            if organization {
+                let organization = options.organization()?;
+
                 serde_json::json!({
                     "organization_id": organization,
                     "date": date,
                     "effective_contracts":
-                        ContractRegistry::effective_contracts(
-                            &directory,
-                            &organization,
-                            &date,
-                        )?,
+                        contracts.effective_contracts(organization, &date)?,
                 })
             } else {
-                ContractRegistry::context(&directory, &date)?
+                contracts.context(&date)?
             }
         };
 
@@ -216,45 +215,45 @@ impl Command {
     }
 
     fn organizations(options: &CliOptions) -> io::Result<()> {
-        let configuration = GraphConfiguration::load()?;
-        let runtime = tokio::runtime::Runtime::new()
-            .map_err(io::Error::other)?;
+        let registry = options.registry()?;
+        let organizations = OrganizationRegistry::new(registry.graph()?);
 
-        let create = options.has("--create");
-        let id = options.optional("--id");
-        let name = options.optional("--name");
+        let administrator = options
+            .has("--administrator")
+            .then(|| registry.collaborator_id(&options.required("--administrator")?))
+            .transpose()?;
 
-        if (options.has("--id") && id.is_none())
-            || (options.has("--name") && name.is_none())
-        {
-            return Err(invalid_input(
-                "Missing organization option value",
-            ));
-        }
-
-        let result = runtime.block_on(async {
-            match (create, id, name) {
-            (true, None, Some(name)) => {
-                OrganizationRegistry::create(&configuration, &name).await
-            }
-            (false, Some(id), Some(name)) => {
-                OrganizationRegistry::rename(&configuration, &id, &name).await
-            }
-            (false, Some(id), None) => {
-                OrganizationRegistry::read(&configuration, &id).await
-            }
-            (false, None, None) => {
-                OrganizationRegistry::list(&configuration).await
-            }
-            _ => {
-                return Err(invalid_input(
-                    "Invalid organization operation",
-                ));
-            }
-            }
-        })?;
+        let result = if options.has("--create") {
+            organizations.create(&options.required("--name")?, administrator)?
+        } else if options.has("--name") {
+            organizations.rename(
+                &options.administration(&registry)?,
+                &options.required("--name")?,
+            )?
+        } else if let Some(administrator) = administrator {
+            organizations.appoint(options.node("--id")?, administrator)?
+        } else if options.has("--id") {
+            organizations.read(options.node("--id")?)?
+        } else {
+            organizations.list()?
+        };
 
         Self::print(&result)
+    }
+
+    fn register(options: &CliOptions) -> io::Result<()> {
+        let kind: CollaboratorKind =
+            serde_json::from_value(Value::String(options.required("--kind")?))
+                .map_err(|_| invalid_input("Unknown collaborator kind"))?;
+        let key = options.required("--collaborator")?;
+
+        let id = options.registry()?.register_kind(&key, kind)?;
+
+        Self::print(&serde_json::json!({
+            "id": id,
+            "key": key,
+            "kind": kind,
+        }))
     }
 
     fn work(options: &CliOptions) -> io::Result<()> {
@@ -274,13 +273,17 @@ impl Command {
             .map_err(io::Error::other)?
             .unwrap_or(0);
 
-        Scheduler::new(&team, &model, &keys, interval)?.run()
+        Scheduler::new(&team, &model, &keys, interval, options.organization()?)?.run()
     }
 
     fn forges(options: &CliOptions) -> io::Result<()> {
-        let directory = options.collaborator_directory(false)?;
+        let directory = options.professional_directory()?;
 
         let forges = ForgeRegistry::open(&directory)?;
+
+        if options.has("--remove") || options.has("--provider") {
+            options.administration(&options.registry()?)?.authorize()?;
+        }
 
         let result = match options.optional("--name") {
             None => forges.list()?,
@@ -328,21 +331,31 @@ impl Command {
         let team = options.registry()?;
         let key = options.required("--collaborator")?;
 
-        let administration = ToolAdministration::new(&team);
+        let tools = ToolAdministration::new(&team);
 
-        let result = if let Some(name) = options.optional("--grant") {
-            administration.grant(&key, &name)?
-        } else if let Some(name) = options.optional("--revoke") {
-            administration.revoke(&key, &name)?
-        } else if let Some(name) = options.optional("--decline") {
-            administration.decline(&key, &name)?
+        let result = if options.has("--grant") {
+            tools.grant(
+                &options.administration(&team)?,
+                &key,
+                &options.required("--grant")?,
+            )?
+        } else if options.has("--revoke") {
+            tools.revoke(
+                &options.administration(&team)?,
+                &key,
+                &options.required("--revoke")?,
+            )?
+        } else if options.has("--decline") {
+            tools.decline(
+                &options.administration(&team)?,
+                &key,
+                &options.required("--decline")?,
+            )?
         } else {
-            administration.describe(&key)?
+            tools.describe(&key, options.organization()?)?
         };
 
-        Self::print(&result)?;
-
-        Ok(())
+        Self::print(&result)
     }
 
     fn tasks(options: &CliOptions) -> io::Result<()> {
@@ -350,7 +363,9 @@ impl Command {
 
         let key = options.required("--collaborator")?;
 
-        team.directory(&key)?;
+        let organization = options.organization()?;
+
+        team.professional_directory(&key, organization)?;
 
         let action = match options.optional("--id") {
             Some(id) => serde_json::json!({
@@ -364,33 +379,43 @@ impl Command {
             }),
         };
 
-        println!("{}", TaskAdministration::new(&team).execute(&key, &action)?);
+        println!(
+            "{}",
+            TaskAdministration::new(&team, organization).execute(&key, &action)?,
+        );
 
         Ok(())
     }
 
     fn hr(options: &CliOptions) -> io::Result<()> {
         let directory =
-            options.collaborator_directory(false)?;
+            options.professional_directory()?;
 
         let human_resources =
             HumanResources::open(&directory)?;
 
+        let answer = |id: &str, status: &str| {
+            let registry = options.registry()?;
+            let administration = options.administration(&registry)?;
+
+            administration.announce(
+                &options.required("--collaborator")?,
+                "human_resources",
+                &format!("{id}:{status}"),
+                || {
+                    administration.authorize()?;
+                    human_resources.resolve(id, status, &options.required("--response")?)
+                },
+            )
+        };
+
         let result = match options.optional("--id") {
             Some(id) if options.has("--accept") => {
-                human_resources.resolve(
-                    &id,
-                    "accepted",
-                    &options.required("--response")?,
-                )?
+                answer(&id, "accepted")?
             }
 
             Some(id) if options.has("--decline") => {
-                human_resources.resolve(
-                    &id,
-                    "declined",
-                    &options.required("--response")?,
-                )?
+                answer(&id, "declined")?
             }
 
             Some(id) => human_resources.read(&id)?,
@@ -407,54 +432,40 @@ impl Command {
 
     fn assign(options: &CliOptions) -> io::Result<()> {
         let team = options.registry()?;
-        let key = options.required("--collaborator")?;
-        let organization =
-            options.required("--organization")?;
-        let role = options.required("--role")?;
 
-        let profile = RoleProfile::parse(
-            &options.required("--profile")?,
-        )?;
+        let replaced = match options.optional("--replace") {
+            Some(value) => value
+                .split(',')
+                .map(|id| EdgeId::parse(id.trim()))
+                .collect::<io::Result<Vec<_>>>()?,
+            None => Vec::new(),
+        };
 
         let result = AssignmentTransition::change(
-            &team.directory(&key)?,
-            &key,
-            &organization,
-            &role,
-            profile,
+            &team,
+            &options.administration(&team)?,
+            &options.required("--collaborator")?,
+            options.node("--position-id")?,
+            &replaced,
+            options.end_date()?,
         )?;
 
-        Self::print(&result)?;
-
-        Ok(())
+        Self::print(&result)
     }
 
     fn hire(options: &CliOptions) -> io::Result<()> {
-        let model = options.required("--model")?;
-        let organization = options.required("--organization")?;
-        let role = options.required("--role")?;
-        let profile = RoleProfile::parse(
-            &options.required("--profile")?,
-        )?;
+        let team = options.registry()?;
+        let position: NodeId = options.node("--position-id")?;
 
-        if organization.trim().is_empty() || role.trim().is_empty() || model.trim().is_empty() {
-            return Err(invalid_input("Missing hiring information"));
-        }
+        let result = Hiring::new(
+            &team,
+            &options.administration(&team)?,
+            &options.required("--collaborator")?,
+            &options.required("--model")?,
+        )?
+        .run(position, options.start_date()?, options.end_date()?)?;
 
-        let directory = options.collaborator_directory(true)?;
-
-        if let Some(key) = options.optional("--collaborator") {
-            let collaborator = options.registry()?.show(&key)?;
-
-            if collaborator["kind"] != "artificial_intelligence" {
-                return Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    "Artificial recruitment requires an artificial collaborator",
-                ));
-            }
-        }
-
-        Hiring::new(&directory, &model, &organization, &role, profile).run()
+        Self::print(&result)
     }
 
     fn list(options: &CliOptions) -> io::Result<()> {
@@ -476,7 +487,12 @@ impl Command {
     }
 
     fn notes(options: &CliOptions) -> io::Result<()> {
-        let directory = options.collaborator_directory(false)?;
+        // Without an organization, the personal notes.
+        let directory = if options.has("--organization-id") {
+            options.professional_directory()?
+        } else {
+            options.collaborator_directory()?
+        };
 
         let memory = WorkingMemory::load(&directory)?;
 
@@ -495,11 +511,7 @@ impl Command {
 
         let key = options.required("--collaborator")?;
 
-        let directory = registry.directory(&key)?;
-
-        if !directory.is_dir() {
-            return Err(io::Error::other("Collaborator is not initialized"));
-        }
+        let directory = registry.professional_directory(&key, options.organization()?)?;
 
         let mailbox = Mailbox::open(&directory)?;
 
@@ -515,7 +527,9 @@ impl Command {
 
     fn editorial_session(options: &CliOptions) -> io::Result<()> {
         let model = options.required("--model")?;
-        let directory = options.collaborator_directory(false)?;
+        let team = options.registry()?;
+        let key = options.required("--collaborator")?;
+        let directory = team.worker_directory(&key)?;
         let repository = options.required("--repository")?;
         let project = options.required("--project-root")?;
         let project_root = Path::new(&project).canonicalize()?;
@@ -523,7 +537,10 @@ impl Command {
         let fork = options.required("--fork")?;
         let forge_name = options.required("--forge")?;
 
-        let identity = ForgeRegistry::open(&directory)?.get(&forge_name)?;
+        let identity = ForgeRegistry::open(
+            &team.professional_directory(&key, options.organization()?)?,
+        )?
+        .get(&forge_name)?;
 
         let account = identity.account().to_string();
 
@@ -544,56 +561,36 @@ impl Command {
             forge,
         );
 
-        let collaborator_key = options.optional("--collaborator");
-
-        let team = collaborator_key
-            .as_ref()
-            .map(|_| options.registry())
-            .transpose()?;
-
         EditorialSession::new(
             &directory,
             &model,
             &target,
-            team.as_ref(),
-            collaborator_key.as_deref(),
+            &team,
+            &key,
+            options.organization()?,
         )
         .run()
     }
 
-    fn initialize_graph() -> io::Result<()> {
-        let runtime = tokio::runtime::Runtime::new()
-            .map_err(io::Error::other)?;
-
-        let configuration = GraphConfiguration::load()?;
-
-        runtime.block_on(async {
-            let connection = configuration.connect().await?;
-
-            let transaction = connection.transaction(
-                configuration.database(),
-                TransactionType::Schema,
-            )
-            .await
-            .map_err(|error| io::Error::other(error.to_string()))?;
-
-            transaction.execute(bezotcorp_common_graph::SCHEMA)
-                .await
-                .map_err(|error| io::Error::other(error.to_string()))?;
-
-            transaction.commit().await
-                .map_err(|error| io::Error::other(error.to_string()))
-        })?;
+    fn initialize_graph(options: &CliOptions) -> io::Result<()> {
+        options.registry()?.graph()?.initialize()?;
 
         println!("Workforce graph schema applied");
         Ok(())
     }
 
     fn initialize_collaborator(options: &CliOptions) -> io::Result<()> {
-        let model = options.required("--model")?;
-        let directory = options.required("--state-dir")?;
+        let team = options.registry()?;
 
-        Hiring::editor_in_chief(Path::new(&directory), &model).run()
+        let result = Hiring::new(
+            &team,
+            &options.administration(&team)?,
+            &options.required("--collaborator")?,
+            &options.required("--model")?,
+        )?
+        .editor_in_chief()?;
+
+        Self::print(&result)
     }
 
     fn print(value: &Value) -> io::Result<()> {

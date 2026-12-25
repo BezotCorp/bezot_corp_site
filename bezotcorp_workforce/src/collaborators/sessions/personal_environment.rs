@@ -1,27 +1,35 @@
 use std::io;
 use std::path::Path;
 
+use bezotcorp_common_graph::NodeId;
 use serde_json::{json, Value};
 
 use bezotcorp_site_common::today_yyyy_mm_dd;
 
 use crate::collaborators::{
-    Assignment, DirectoryLock, EmploymentState, Environment,
-    Experience, HumanResources, LongTermMemory, Mailbox, Message,
-    MessageKind, Registry, TaskAdministration, ToolState, WorkingMemory,
+    AccessSnapshot, EmploymentState, Environment, Experience, HumanResources, LongTermMemory,
+    Mailbox, Message, MessageKind, Registry, TaskAdministration, ToolRequests, WorkingMemory,
 };
 use crate::invalid_input::invalid_input;
-use crate::collaborators::AssignmentTransition;
 use crate::tools::{ToolCatalog, WebPage, WebQuery};
 
+/// Everyday tools of a collaborator working for one organization.
+///
+/// What a session writes goes to `professional`, the directory held in that
+/// organization. The notes and memories of the personal directory follow the
+/// collaborator everywhere: a session reads them and never changes them, so
+/// that they carry nothing from one organization to another.
 pub(crate) struct PersonalEnvironment<'a, E> {
     inner: E,
     directory: &'a Path,
-    registry: Option<&'a Registry>,
-    key: Option<&'a str>,
-    mailbox: Option<Mailbox>,
+    professional: &'a Path,
+    registry: &'a Registry,
+    key: &'a str,
+    mailbox: Mailbox,
     memory: WorkingMemory,
     long_term_memory: LongTermMemory,
+    personal_notes: WorkingMemory,
+    personal_memory: LongTermMemory,
     sent_messages: usize,
 }
 
@@ -29,65 +37,37 @@ impl<'a, E: Environment> PersonalEnvironment<'a, E> {
     pub(crate) fn open(
         inner: E,
         directory: &'a Path,
-        registry: Option<&'a Registry>,
-        key: Option<&'a str>,
+        professional: &'a Path,
+        registry: &'a Registry,
+        key: &'a str,
     ) -> io::Result<Self> {
-        let memory = WorkingMemory::load(directory)?;
-        let long_term_memory =
-            LongTermMemory::load(directory)?;
+        if registry.directory(key)?.canonicalize()? != directory.canonicalize()? {
+            return Err(io::Error::other("Collaborator registry mismatch"));
+        }
 
-        let mailbox = match (registry, key) {
-            (Some(registry), Some(key)) => {
-                if registry.directory(key)?.canonicalize()?
-                    != directory.canonicalize()?
-                {
-                    return Err(io::Error::other(
-                        "Collaborator registry mismatch",
-                    ));
-                }
-
-                Some(Mailbox::open(directory)?)
-            }
-
-            (None, None) => None,
-
-            _ => {
-                return Err(io::Error::other(
-                    "Incomplete collaborator registration",
-                ));
-            }
-        };
+        let memory = WorkingMemory::load(professional)?;
+        let long_term_memory = LongTermMemory::load(professional)?;
+        let personal_notes = WorkingMemory::load(directory)?;
+        let personal_memory = LongTermMemory::load(directory)?;
+        let mailbox = Mailbox::open(professional)?;
 
         Ok(Self {
             inner,
             directory,
+            professional,
             registry,
             key,
             mailbox,
             memory,
             long_term_memory,
+            personal_notes,
+            personal_memory,
             sent_messages: 0,
         })
     }
 
-    fn mailbox(&self) -> io::Result<&Mailbox> {
-        self.mailbox
-            .as_ref()
-            .ok_or_else(|| {
-                io::Error::other(
-                    "Messaging is unavailable",
-                )
-            })
-    }
-
-    fn registry(&self) -> io::Result<&Registry> {
-        self.registry.ok_or_else(|| {
-            io::Error::other("Registry is unavailable")
-        })
-    }
-
     fn human_resources(&self) -> io::Result<HumanResources> {
-        HumanResources::open(self.directory)
+        HumanResources::open(self.professional)
     }
 
     fn field<'b>(
@@ -113,8 +93,29 @@ impl<'a, E: Environment> PersonalEnvironment<'a, E> {
         usize::try_from(offset).map_err(io::Error::other)
     }
 
+    fn read_note(&self, id: &str) -> io::Result<Value> {
+        match self.memory.read(id) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.personal_notes.read(id)
+            }
+            result => result,
+        }
+    }
+
+    fn require_professional_note(&self, id: &str) -> io::Result<()> {
+        if self.personal_notes.read(id).is_ok() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Personal notes cannot be changed while working for an organization",
+            ));
+        }
+
+        Ok(())
+    }
+
     fn send(
         &mut self,
+        organization: NodeId,
         recipient: &str,
         subject: &str,
         content: &str,
@@ -127,27 +128,12 @@ impl<'a, E: Environment> PersonalEnvironment<'a, E> {
             ));
         }
 
-        let sender = self
-            .key
-            .ok_or_else(|| {
-                io::Error::other(
-                    "Missing sender identity",
-                )
-            })?;
-
-        let registry = self.registry()?;
-        let description = registry.show(recipient)?;
-
-        if description["status"] != "initialized" {
-            return Err(io::Error::other(
-                "Recipient is not initialized",
-            ));
-        }
-
-        let directory = registry.directory(recipient)?;
+        let directory = self
+            .registry
+            .colleague_directory(recipient, organization)?;
 
         let message = Message::new(
-            sender,
+            self.key,
             recipient,
             subject,
             content,
@@ -167,9 +153,9 @@ impl<'a, E: Environment> PersonalEnvironment<'a, E> {
         &mut self,
         result: Value,
     ) -> io::Result<Value> {
-        if let Err(error) = self.memory.save(self.directory) {
+        if let Err(error) = self.memory.save(self.professional) {
             self.memory =
-                WorkingMemory::load(self.directory)?;
+                WorkingMemory::load(self.professional)?;
 
             return Err(error);
         }
@@ -181,24 +167,17 @@ impl<'a, E: Environment> PersonalEnvironment<'a, E> {
 impl<E: Environment> Environment
     for PersonalEnvironment<'_, E>
 {
-    fn context(&self) -> io::Result<Value> {
-        let inbox =
-            self.mailbox.as_ref().map(Mailbox::context).transpose()?;
+    fn context(&self, access: &AccessSnapshot) -> io::Result<Value> {
+        let inbox = self.mailbox.context()?;
 
-        let professional_workspace =
-            self.inner.context()?;
+        let professional_workspace = self.inner.context(access)?;
 
         let working_memory = self.memory.context()?;
 
-        let _tool_lock = DirectoryLock::tool_administration(self.directory)?;
-        AssignmentTransition::recover(self.directory)?;
-        let assignment = Assignment::load(self.directory)?;
+        let mut tool_requests = access.context();
 
-        let tool_requests = ToolState::load(
-            self.directory,
-            assignment.profile(),
-        )?
-        .context(assignment.profile())?;
+        tool_requests["requests"] =
+            ToolRequests::load(self.directory)?.context(access.organization_id());
 
         let employment =
             EmploymentState::load(self.directory)?.context();
@@ -206,16 +185,12 @@ impl<E: Environment> Environment
         let human_resources =
             self.human_resources()?.context()?;
 
-        let tasks = match (self.registry, self.key) {
-            (Some(team), Some(key)) => TaskAdministration::new(team).execute(
-                key,
-                &json!({
-                    "type": "list_tasks"
-                }),
-            )?,
-
-            _ => Value::Null,
-        };
+        let tasks = TaskAdministration::new(self.registry, access.organization_id()).execute(
+            self.key,
+            &json!({
+                "type": "list_tasks"
+            }),
+        )?;
 
         let memory_query = json!({
             "professional_workspace": &professional_workspace,
@@ -229,10 +204,16 @@ impl<E: Environment> Environment
         let long_term_memory =
             self.long_term_memory.context(&memory_query)?;
 
+        let personal_memory = json!({
+            "notes": self.personal_notes.context()?,
+            "long_term_memory": self.personal_memory.context(&memory_query)?,
+        });
+
         Ok(json!({
             "professional_workspace": professional_workspace,
             "working_memory": working_memory,
             "long_term_memory": long_term_memory,
+            "personal_memory": personal_memory,
             "tool_requests": tool_requests,
             "registered_tool_names":
                 ToolCatalog::combined().sorted_names(),
@@ -247,16 +228,22 @@ impl<E: Environment> Environment
     fn execute(
         &mut self,
         action: Value,
+        access: &AccessSnapshot,
     ) -> io::Result<Value> {
         let name = Self::field(&action, "type")?;
 
         match name {
             "list_notes" => {
-                Ok(self.memory.list(Self::offset(&action)?))
+                let offset = Self::offset(&action)?;
+                let mut result = self.memory.list(offset);
+
+                result["personal"] = self.personal_notes.list(offset);
+
+                Ok(result)
             }
 
             "read_note" => {
-                self.memory.read(Self::field(&action, "id")?)
+                self.read_note(Self::field(&action, "id")?)
             }
 
             "create_note" => {
@@ -269,6 +256,8 @@ impl<E: Environment> Environment
             }
 
             "update_note" => {
+                self.require_professional_note(Self::field(&action, "id")?)?;
+
                 let result = self.memory.update(
                     Self::field(&action, "id")?,
                     Self::field(&action, "title")?,
@@ -279,6 +268,8 @@ impl<E: Environment> Environment
             }
 
             "delete_note" => {
+                self.require_professional_note(Self::field(&action, "id")?)?;
+
                 let result = self
                     .memory
                     .remove(Self::field(&action, "id")?)?;
@@ -287,37 +278,21 @@ impl<E: Environment> Environment
             }
 
             "list_tool_requests" => {
-                let assignment =
-                    Assignment::load(self.directory)?;
+                let mut context = access.context();
 
-                ToolState::load(
-                    self.directory,
-                    assignment.profile(),
-                )?
-                .context(assignment.profile())
+                context["requests"] =
+                    ToolRequests::load(self.directory)?.context(access.organization_id());
+
+                Ok(context)
             }
 
-            "request_tool" => {
-                let _lock =
-                    DirectoryLock::tool_administration(
-                        self.directory,
-                    )?;
-
-                let assignment =
-                    Assignment::load(self.directory)?;
-
-                let mut state = ToolState::load(
-                    self.directory,
-                    assignment.profile(),
-                )?;
-
-                state.request(
-                    self.directory,
-                    assignment.profile(),
-                    Self::field(&action, "name")?,
-                    Self::field(&action, "reason")?,
-                )
-            }
+            "request_tool" => ToolRequests::submit(
+                self.directory,
+                access.organization_id(),
+                &access.effective(),
+                Self::field(&action, "name")?,
+                Self::field(&action, "reason")?,
+            ),
 
             "list_hr_requests" => self
                 .human_resources()?
@@ -389,28 +364,14 @@ impl<E: Environment> Environment
             ),
 
             "list_collaborators" => {
-                let team = self.registry()?.list()?;
-
                 let offset = Self::offset(&action)?;
 
-                let entries: Vec<_> = team["collaborators"]
-                    .as_array()
+                let entries: Vec<_> = self
+                    .registry
+                    .colleagues(access.organization_id())?
                     .into_iter()
-                    .flatten()
-                    .filter(|entry| {
-                        entry["status"] == "initialized"
-                    })
                     .skip(offset)
                     .take(10)
-                    .map(|entry| {
-                        json!({
-                            "key": entry["key"],
-                            "name": entry["name"],
-                            "role": entry["role"],
-                            "organization": entry["organization"],
-                            "work_status": entry["work_status"],
-                        })
-                    })
                     .collect();
 
                 Ok(json!({
@@ -420,11 +381,11 @@ impl<E: Environment> Environment
             }
 
             "list_messages" => {
-                self.mailbox()?.list(Self::offset(&action)?)
+                self.mailbox.list(Self::offset(&action)?)
             }
 
             "read_message" => {
-                self.mailbox()?
+                self.mailbox
                     .read(Self::field(&action, "id")?)
             }
 
@@ -432,14 +393,12 @@ impl<E: Environment> Environment
             | "list_tasks"
             | "read_task"
             | "update_task" => {
-                let key = self.key.ok_or_else(|| {
-                    io::Error::other("Missing key")
-                })?;
-
-                TaskAdministration::new(self.registry()?).execute(key, &action)
+                TaskAdministration::new(self.registry, access.organization_id())
+                    .execute(self.key, &action)
             }
 
             "send_message" => self.send(
+                access.organization_id(),
                 Self::field(&action, "recipient")?,
                 Self::field(&action, "subject")?,
                 Self::field(&action, "content")?,
@@ -451,9 +410,10 @@ impl<E: Environment> Environment
                 let id = Self::field(&action, "id")?;
 
                 let (recipient, subject) =
-                    self.mailbox()?.reply_target(id)?;
+                    self.mailbox.reply_target(id)?;
 
                 self.send(
+                    access.organization_id(),
                     &recipient,
                     &subject,
                     Self::field(&action, "content")?,
@@ -462,13 +422,13 @@ impl<E: Environment> Environment
                 )
             }
 
-            _ => self.inner.execute(action),
+            _ => self.inner.execute(action, access),
         }
     }
 
     fn observe(&mut self, result: &Value) -> io::Result<()> {
         self.long_term_memory
-            .observe(result, self.directory)
+            .observe(result, self.professional)
     }
 
     fn finish(
@@ -479,7 +439,7 @@ impl<E: Environment> Environment
         self.inner.finish(model, persona)?;
 
         if let Err(error) = self.long_term_memory.consolidate(
-            self.directory,
+            self.professional,
             model,
             persona,
             &self.memory,

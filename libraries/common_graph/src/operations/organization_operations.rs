@@ -2,7 +2,8 @@ use std::{error::Error, io};
 
 use serde_json::Value;
 
-use crate::{NodeId, Organization, Transaction, TypeqlLiteral};
+use crate::operations::{AdministrativeAct, DecisionOperations};
+use crate::{GraphDocument, NodeId, Organization, Transaction, TypeqlLiteral};
 
 pub struct OrganizationOperations<'a> {
     transaction: &'a Transaction,
@@ -19,17 +20,13 @@ impl<'a> OrganizationOperations<'a> {
     ) -> Result<Value, Box<dyn Error>> {
         let organization = Organization::new(name)?;
 
-        let id = TypeqlLiteral::string(
-            &organization.id().to_string(),
-        )?;
+        let id = TypeqlLiteral::node(organization.id());
 
         let name = TypeqlLiteral::string(
             organization.name(),
         )?;
 
-        let created_at = TypeqlLiteral::datetime(
-            &organization.created_at().to_string(),
-        )?;
+        let created_at = TypeqlLiteral::datetime(organization.created_at());
 
         let query = format!(
             "insert $organization isa organization, \
@@ -38,23 +35,20 @@ impl<'a> OrganizationOperations<'a> {
              has created-at {created_at};"
         );
 
-        self.transaction.execute(&query).await?;
+        self.transaction.write(&query).await?;
 
         self.read(organization.id()).await
     }
 
     pub async fn rename(
         &self,
-        id: NodeId,
+        act: &AdministrativeAct,
         name: &str,
     ) -> Result<Value, Box<dyn Error>> {
+        let id = act.organization();
         let organization = Organization::new(name)?;
 
-        self.read(id).await?;
-
-        let identifier = TypeqlLiteral::string(
-            &id.to_string(),
-        )?;
+        let identifier = TypeqlLiteral::node(id);
 
         let name = TypeqlLiteral::string(
             organization.name(),
@@ -68,7 +62,13 @@ impl<'a> OrganizationOperations<'a> {
              insert $organization has display-name {name};"
         );
 
-        self.transaction.execute(&query).await?;
+        self.transaction
+            .write_once(&query, "Unknown organization")
+            .await?;
+
+        DecisionOperations::new(self.transaction)
+            .record(act, "rename", "organization", &identifier)
+            .await?;
 
         self.read(id).await
     }
@@ -77,9 +77,7 @@ impl<'a> OrganizationOperations<'a> {
         &self,
         id: NodeId,
     ) -> Result<Value, Box<dyn Error>> {
-        let identifier = TypeqlLiteral::string(
-            &id.to_string(),
-        )?;
+        let identifier = TypeqlLiteral::node(id);
 
         let query = format!(
             "match $organization isa organization, \
@@ -98,7 +96,7 @@ impl<'a> OrganizationOperations<'a> {
                 io::ErrorKind::NotFound,
                 "Unknown organization",
             ).into()),
-            1 => Ok(documents.remove(0)),
+            1 => Ok(documents.remove(0).into_value()),
             _ => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "Duplicate organization identifier",
@@ -109,13 +107,18 @@ impl<'a> OrganizationOperations<'a> {
     pub async fn list(
         &self,
     ) -> Result<Vec<Value>, Box<dyn Error>> {
-        self.transaction.documents(
+        let documents = self.transaction.documents(
             "match $organization isa organization; \
              fetch { \
                  \"id\": $organization.graph-id, \
                  \"name\": $organization.display-name, \
                  \"created_at\": $organization.created-at \
              };"
-        ).await
+        ).await?;
+
+        Ok(documents
+            .into_iter()
+            .map(GraphDocument::into_value)
+            .collect())
     }
 }

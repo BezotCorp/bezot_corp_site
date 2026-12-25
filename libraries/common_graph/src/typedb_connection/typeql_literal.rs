@@ -1,46 +1,52 @@
 use std::{error::Error, fmt};
 
+use bezotcorp_site_common::{CalendarDate, Timestamp, invalid_input};
+
+use crate::{EdgeId, NodeId};
+
 /// A value checked and written the way TypeQL expects it, so that nothing
 /// unchecked can be spliced into a query.
 pub struct TypeqlLiteral(String);
 
 impl TypeqlLiteral {
     pub fn string(value: &str) -> Result<Self, Box<dyn Error>> {
-        if value.chars().any(char::is_control) {
-            return Err("Control characters are not supported".into());
-        }
+        let mut literal = String::with_capacity(value.len() + 2);
 
-        let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
-        Ok(Self(format!("\"{escaped}\"")))
-    }
+        literal.push('"');
 
-    pub fn date(value: &str) -> Result<Self, Box<dyn Error>> {
-        if value.len() != 10
-            || !value.chars().enumerate().all(|(index, character)| {
-                if matches!(index, 4 | 7) {
-                    character == '-'
-                } else {
-                    character.is_ascii_digit()
+        for character in value.chars() {
+            match character {
+                '\\' => literal.push_str("\\\\"),
+                '"' => literal.push_str("\\\""),
+                '\n' => literal.push_str("\\n"),
+                '\r' => literal.push_str("\\r"),
+                '\t' => literal.push_str("\\t"),
+                character if character.is_control() => {
+                    return Err(invalid_input("Control characters are not supported").into());
                 }
-            })
-        {
-            return Err("Invalid date literal".into());
+                character => literal.push(character),
+            }
         }
 
-        Ok(Self(value.to_string()))
+        literal.push('"');
+
+        Ok(Self(literal))
     }
 
-    pub fn datetime(value: &str) -> Result<Self, Box<dyn Error>> {
-        if value.is_empty()
-            || !value.chars().all(|character| {
-                character.is_ascii_digit()
-                    || matches!(character, '-' | '+' | ':' | '.' | 'T' | 'Z')
-            })
-        {
-            return Err("Invalid datetime literal".into());
-        }
+    pub fn node(id: NodeId) -> Self {
+        Self(format!("\"{id}\""))
+    }
 
-        Ok(Self(value.to_string()))
+    pub fn edge(id: EdgeId) -> Self {
+        Self(format!("\"{id}\""))
+    }
+
+    pub fn date(value: &CalendarDate) -> Self {
+        Self(value.as_str().to_string())
+    }
+
+    pub(crate) fn datetime(value: Timestamp) -> Self {
+        Self(value.to_string())
     }
 }
 

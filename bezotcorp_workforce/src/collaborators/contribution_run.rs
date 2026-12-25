@@ -23,6 +23,7 @@ pub(crate) struct ContributionRun<'a> {
 impl<'a> ContributionRun<'a> {
     pub(crate) fn open(
         target: &ContributionTarget,
+        personal_directory: &Path,
         state_directory: &Path,
         model: &'a str,
     ) -> io::Result<Self> {
@@ -38,10 +39,10 @@ impl<'a> ContributionRun<'a> {
             ));
         }
 
-        let identity = Identity::load(&state_directory)?
+        let identity = Identity::load(personal_directory)?
             .ok_or_else(|| io::Error::other("Collaborator is not initialized"))?;
 
-        let persona = Persona::load(&state_directory)?
+        let persona = Persona::load(personal_directory)?
             .ok_or_else(|| io::Error::other("Collaborator persona is missing"))?
             .prompt()?;
 
