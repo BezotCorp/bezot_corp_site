@@ -342,3 +342,23 @@ Existing production boundaries must be preserved.
 Tests must exercise actual production behavior without widening
 visibility solely for testing or introducing test-only production
 paths.
+
+
+## Graph integration boundary
+
+TypeDB connectivity and transaction execution are independent of the
+Workforce schema and organizational model. The `initialize-graph` command
+applies the Workforce schema to the configured database.
+
+The graph contains a single Rust organization model and the existing
+contract lifecycle and assignment types. Their current file-backed
+registries remain authoritative until their persistence is replaced.
+Personal state and organizational records are not deleted by graph
+initialization.
+
+The former `sync-graph` command is removed: it was an incomplete copy
+operation, not an authoritative or recoverable migration. In particular,
+it could ignore updated contracts and tasks, miss their dependencies, and
+discard original creation dates. No automatic import or dual-write
+mechanism is enabled. A future migration must explicitly preserve
+identifiers, dates, decisions, revocations and organizational isolation.

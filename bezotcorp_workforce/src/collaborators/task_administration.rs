@@ -4,19 +4,27 @@ use serde_json::Value;
 
 use crate::collaborators::{Attention, DirectoryLock, Registry, Task, TaskBoard};
 
-impl Registry {
-    pub(crate) fn tasks(&self, key: &str, action: &Value) -> io::Result<Value> {
+pub(crate) struct TaskAdministration<'a> {
+    registry: &'a Registry,
+}
+
+impl<'a> TaskAdministration<'a> {
+    pub(crate) fn new(registry: &'a Registry) -> Self {
+        Self { registry }
+    }
+
+    pub(crate) fn execute(&self, key: &str, action: &Value) -> io::Result<Value> {
         let kind = Task::field(action, "type", 32)?;
 
         let write = matches!(kind, "delegate_task" | "update_task");
 
         let _lock = if write {
-            Some(DirectoryLock::session(self.root())?)
+            Some(DirectoryLock::session(self.registry.root())?)
         } else {
             None
         };
 
-        let mut board = TaskBoard::load(self.root())?;
+        let mut board = TaskBoard::load(self.registry.root())?;
 
         let result = match kind {
             "list_tasks" => {
@@ -60,7 +68,7 @@ impl Registry {
             _ => return Err(io::Error::other("Invalid task operation")),
         };
 
-        board.save(self.root())?;
+        board.save(self.registry.root())?;
 
         if write {
             self.notify_task(kind, key, &result)?;
@@ -70,7 +78,7 @@ impl Registry {
     }
 
     fn require_delegable(&self, board: &TaskBoard, key: &str, recipient: &str) -> io::Result<()> {
-        if self.show(recipient)?["status"] != "initialized" || board.would_cycle(key, recipient) {
+        if self.registry.show(recipient)?["status"] != "initialized" || board.would_cycle(key, recipient) {
             return Err(io::Error::other(
                 "Unavailable recipient or delegation cycle",
             ));
@@ -101,7 +109,7 @@ impl Registry {
         let status = result["status"].as_str().unwrap_or("updated");
         let event = format!("{id}:{status}");
 
-        if let Err(error) = Attention::notify(&self.directory(target)?, "task", &event) {
+        if let Err(error) = Attention::notify(&self.registry.directory(target)?, "task", &event) {
             eprintln!("attention notification failed: {error}");
         }
 

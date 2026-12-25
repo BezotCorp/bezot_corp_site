@@ -11,9 +11,8 @@ use bezotcorp_site_filesystem::{
     Directory, File, RelativePath,
 };
 
-use crate::collaborators::{
-    DirectoryLock, Organization,
-};
+use crate::collaborators::DirectoryLock;
+use crate::graphs::{NodeId, Organization};
 
 const MAX_ORGANIZATIONS: usize = 16384;
 const MAX_STORAGE_BYTES: usize = 16 * 1024 * 1024;
@@ -46,7 +45,7 @@ impl OrganizationRegistry {
         id: &str,
         name: &str,
     ) -> io::Result<Value> {
-        Organization::validate_id(id)?;
+        let id = NodeId::parse(id)?;
 
         let _lock = DirectoryLock::session(root)?;
 
@@ -71,7 +70,7 @@ impl OrganizationRegistry {
         root: &Path,
         id: &str,
     ) -> io::Result<Value> {
-        Organization::validate_id(id)?;
+        let id = NodeId::parse(id)?;
 
         let organizations = Self::load(root)?;
 

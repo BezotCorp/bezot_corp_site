@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use bezotcorp_site_common::{invalid_data, new_uuid};
 
 use crate::collaborators::CalendarDate;
-use crate::collaborators::assignment_target::AssignmentTarget;
+use crate::collaborators::AssignmentTarget;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

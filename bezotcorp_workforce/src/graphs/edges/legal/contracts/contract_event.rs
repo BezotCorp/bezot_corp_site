@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use bezotcorp_site_common::invalid_data;
 
 use crate::collaborators::CalendarDate;
-use crate::collaborators::contract_status::ContractStatus;
+use crate::graphs::edges::legal::contracts::ContractStatus;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

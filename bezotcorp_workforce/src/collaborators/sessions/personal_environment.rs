@@ -8,10 +8,10 @@ use bezotcorp_site_common::today_yyyy_mm_dd;
 use crate::collaborators::{
     Assignment, DirectoryLock, EmploymentState, Environment,
     Experience, HumanResources, LongTermMemory, Mailbox, Message,
-    MessageKind, Registry, ToolState, WorkingMemory,
+    MessageKind, Registry, TaskAdministration, ToolState, WorkingMemory,
 };
 use crate::invalid_input::invalid_input;
-use crate::collaborators::assignment_transition::AssignmentTransition;
+use crate::collaborators::AssignmentTransition;
 use crate::tools::{ToolCatalog, WebPage, WebQuery};
 
 pub(crate) struct PersonalEnvironment<'a, E> {
@@ -207,7 +207,7 @@ impl<E: Environment> Environment
             self.human_resources()?.context()?;
 
         let tasks = match (self.registry, self.key) {
-            (Some(team), Some(key)) => team.tasks(
+            (Some(team), Some(key)) => TaskAdministration::new(team).execute(
                 key,
                 &json!({
                     "type": "list_tasks"
@@ -436,7 +436,7 @@ impl<E: Environment> Environment
                     io::Error::other("Missing key")
                 })?;
 
-                self.registry()?.tasks(key, &action)
+                TaskAdministration::new(self.registry()?).execute(key, &action)
             }
 
             "send_message" => self.send(

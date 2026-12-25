@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 use bezotcorp_site_common::{invalid_data, new_uuid};
 
 use crate::collaborators::CalendarDate;
-use crate::collaborators::assignment_target::AssignmentTarget;
-use crate::collaborators::contract_assignment::ContractAssignment;
-use crate::collaborators::contract_event::ContractEvent;
-use crate::collaborators::contract_status::ContractStatus;
+use crate::collaborators::AssignmentTarget;
+use crate::graphs::edges::legal::contracts::ContractAssignment;
+use crate::graphs::edges::legal::contracts::ContractEvent;
+use crate::graphs::edges::legal::contracts::ContractStatus;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

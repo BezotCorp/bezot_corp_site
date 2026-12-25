@@ -1,6 +1,3 @@
-use crate::graphs::Collaborator;
-use crate::graphs::NodeId;
-
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
@@ -14,10 +11,9 @@ use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{Assignment, DirectoryLock, EmploymentState, Identity,
     Persona, ToolState,};
-use crate::graphs::CollaboratorKind;
-use crate::collaborators::contract_registry::ContractRegistry;
+use crate::graphs::{Collaborator, CollaboratorKind, NodeId};
+use crate::collaborators::{AssignmentTransition, ContractRegistry};
 use crate::invalid_input::invalid_input;
-use crate::collaborators::assignment_transition::AssignmentTransition;
 
 #[derive(Debug)]
 pub(crate) struct Registry {

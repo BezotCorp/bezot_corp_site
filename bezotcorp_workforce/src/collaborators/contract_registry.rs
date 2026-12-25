@@ -12,8 +12,7 @@ use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 use crate::collaborators::{
     AssignmentTarget, CalendarDate, DirectoryLock,
 };
-use crate::collaborators::contract::Contract;
-use crate::collaborators::contract_status::ContractStatus;
+use crate::graphs::{Contract, ContractStatus};
 
 const MAX_CONTRACTS: usize = 4096;
 const MAX_STORAGE_BYTES: usize = 16 * 1024 * 1024;

@@ -36,14 +36,14 @@ entity task,
     owns task-status @card(1),
     owns task-subject @card(1),
     owns task-content @card(1),
-    owns task-report,
+    owns task-report;
 
 entity session,
     owns graph-id @key,
     owns created-at @card(1),
     owns model-name @card(1),
     owns session-persona @card(1),
-    owns session-status @card(1),
+    owns session-status @card(1);
 
 entity session-action,
     owns graph-id @key,

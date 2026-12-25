@@ -9,7 +9,7 @@ use crate::collaborators::{
     Assignment, Attention, DirectoryLock, Registry, ToolState,
 };
 
-use crate::collaborators::assignment_transition::AssignmentTransition;
+use crate::collaborators::AssignmentTransition;
 
 pub(crate) struct ToolAdministration<'a> {
     team: &'a Registry,

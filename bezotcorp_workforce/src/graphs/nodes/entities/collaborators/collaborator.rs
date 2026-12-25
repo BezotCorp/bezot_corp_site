@@ -2,8 +2,7 @@ use bezotcorp_site_common::Timestamp;
 
 use serde::{Deserialize, Serialize};
 
-use crate::graphs::nodes::entities::collaborators::CollaboratorKind;
-use crate::graphs::nodes::{NodeBase, NodeId};
+use crate::graphs::nodes::{CollaboratorKind, NodeBase, NodeId};
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

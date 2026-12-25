@@ -13,7 +13,7 @@ use crate::collaborators::{
 };
 use crate::tools::ToolRegistry;
 use crate::collaborators::DirectoryLock;
-use crate::collaborators::assignment_transition::AssignmentTransition;
+use crate::collaborators::AssignmentTransition;
 
 const MAXIMUM_STEPS: usize = 32;
 

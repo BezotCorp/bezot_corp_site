@@ -1,21 +1,21 @@
-use std::io;
-use std::path::Path;
+use std::{env, io, path::Path};
 
 use serde_json::Value;
 
 use crate::cli_options::CliOptions;
 use crate::collaborators::{
-    AssignmentTarget, Responsibility, ContractRegistry, ContractStatus, ContributionTarget, EditorialSession, ForgeIdentity, ForgeRegistry, Hiring,
-    HumanResources, Mailbox, RoleProfile, Scheduler, ToolAdministration,
-    WorkingMemory,
+    AssignmentTarget, AssignmentTransition, ContractRegistry, ContributionTarget,
+    EditorialSession, ForgeIdentity, ForgeRegistry, Hiring, HumanResources,
+    Mailbox, OrganizationRegistry, Responsibility, RoleProfile, Scheduler,
+    TaskAdministration, ToolAdministration, WorkingMemory,
 };
-use crate::collaborators::OrganizationRegistry;
 use crate::invalid_input::invalid_input;
-use crate::typedb_connection::Connection;
+use crate::graphs::ContractStatus;
+use crate::typedb_connection::{Connection, TransactionType};
 
 const USAGE: &str = "bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
 bezotcorp_workforce organizations --create --name <name>\n\
-bezotcorp_workforce sync-graph\n\
+bezotcorp_workforce initialize-graph\n\
 bezotcorp_workforce work --team <key,key> --model <model> [--interval <seconds>]\n\
 bezotcorp_workforce tools --collaborator <key> [--grant <tool> | --revoke <tool> | --decline <tool>]\n\
 bezotcorp_workforce forges --collaborator <key> [--name <name>] [--remove]\n\
@@ -59,7 +59,6 @@ pub(crate) enum Command {
     EditorialSession,
     InitializeCollaborator,
     InitializeGraph,
-    SyncGraph,
     Help,
 }
 
@@ -83,7 +82,6 @@ impl Command {
             "editorial-session" => Ok(Self::EditorialSession),
             "initialize-collaborator" => Ok(Self::InitializeCollaborator),
             "initialize-graph" => Ok(Self::InitializeGraph),
-            "sync-graph" => Ok(Self::SyncGraph),
             "--help" | "-h" => Ok(Self::Help),
 
             value => Err(invalid_input(
@@ -117,7 +115,6 @@ impl Command {
             Self::EditorialSession => Self::editorial_session(options),
             Self::InitializeCollaborator => Self::initialize_collaborator(options),
             Self::InitializeGraph => Self::initialize_graph(),
-            Self::SyncGraph => Self::sync_graph(options),
             Self::Help => {
                 println!("{USAGE}");
                 Ok(())
@@ -455,7 +452,7 @@ impl Command {
             }),
         };
 
-        println!("{}", team.tasks(&key, &action)?);
+        println!("{}", TaskAdministration::new(&team).execute(&key, &action)?);
 
         Ok(())
     }
@@ -507,7 +504,8 @@ impl Command {
             &options.required("--profile")?,
         )?;
 
-        let result = team.change_assignment(
+        let result = AssignmentTransition::change(
+            &team.directory(&key)?,
             &key,
             &organization,
             &role,
@@ -651,21 +649,30 @@ impl Command {
         .run()
     }
 
-    fn sync_graph(options: &CliOptions) -> io::Result<()> {
-        sync_graph::run(options)
-    }
-
     fn initialize_graph() -> io::Result<()> {
         let runtime = tokio::runtime::Runtime::new().map_err(io::Error::other)?;
 
+        let address = env::var("WORKFORCE_TYPEDB_ADDRESS").map_err(io::Error::other)?;
+        let database = env::var("WORKFORCE_TYPEDB_DATABASE").map_err(io::Error::other)?;
+        let username = env::var("WORKFORCE_TYPEDB_USERNAME").map_err(io::Error::other)?;
+        let password = env::var("WORKFORCE_TYPEDB_PASSWORD").map_err(io::Error::other)?;
+        let tls = match env::var("WORKFORCE_TYPEDB_TLS").map_err(io::Error::other)?.as_str() {
+            "true" => true,
+            "false" => false,
+            _ => return Err(invalid_input("WORKFORCE_TYPEDB_TLS must be true or false")),
+        };
+
         runtime.block_on(async {
-            let connection = Connection::from_environment()
+            let connection = Connection::open(&address, &username, &password, tls)
                 .await
                 .map_err(|error| io::Error::other(error.to_string()))?;
-
-            connection
-                .initialize_schema()
+            let transaction = connection.transaction(&database, TransactionType::Schema)
                 .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
+            transaction.execute(include_str!("graphs/schema.tql"))
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
+            transaction.commit().await
                 .map_err(|error| io::Error::other(error.to_string()))
         })?;
 

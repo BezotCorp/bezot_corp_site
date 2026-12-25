@@ -8,7 +8,7 @@ use crate::collaborators::{
     Assignment, DirectoryLock, EmploymentState, RoleProfile, ToolState,
 };
 use crate::collaborators::recruitment::Recruitment;
-use crate::collaborators::assignment_transition::AssignmentTransition;
+use crate::collaborators::AssignmentTransition;
 use crate::invalid_input::invalid_input;
 
 pub(crate) struct Hiring<'a> {

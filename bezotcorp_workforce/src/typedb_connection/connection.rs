@@ -1,67 +1,43 @@
-use std::{env, error::Error};
+use std::error::Error;
 
-use futures_util::TryStreamExt;
 use typedb_driver::{
     Addresses, Credentials, DriverOptions, DriverTlsConfig, TransactionType, TypeDBDriver,
 };
 
+use crate::typedb_connection::Transaction;
+
 pub(crate) struct Connection {
     driver: TypeDBDriver,
-    database: String,
 }
 
 impl Connection {
-    pub(crate) async fn from_environment() -> Result<Self, Box<dyn Error>> {
-        let address = env::var("WORKFORCE_TYPEDB_ADDRESS")?;
-        let database = env::var("WORKFORCE_TYPEDB_DATABASE")?;
-        let username = env::var("WORKFORCE_TYPEDB_USERNAME")?;
-        let password = env::var("WORKFORCE_TYPEDB_PASSWORD")?;
-        let tls = match env::var("WORKFORCE_TYPEDB_TLS")?.as_str() {
-            "true" => DriverTlsConfig::enabled_with_native_root_ca(),
-            "false" => DriverTlsConfig::disabled(),
-            _ => return Err("WORKFORCE_TYPEDB_TLS must be true or false".into()),
+    pub(crate) async fn open(
+        address: &str,
+        username: &str,
+        password: &str,
+        tls: bool,
+    ) -> Result<Self, Box<dyn Error>> {
+        let tls = if tls {
+            DriverTlsConfig::enabled_with_native_root_ca()
+        } else {
+            DriverTlsConfig::disabled()
         };
 
         let driver = TypeDBDriver::new(
-            Addresses::try_from_address_str(&address)?,
-            Credentials::new(&username, &password),
+            Addresses::try_from_address_str(address)?,
+            Credentials::new(username, password),
             DriverOptions::new(tls),
         )
         .await?;
 
-        Ok(Self { driver, database })
+        Ok(Self { driver })
     }
 
-    async fn execute_read_documents(
+    pub(crate) async fn transaction(
         &self,
-        query: &str,
-    ) -> Result<Vec<String>, Box<dyn Error>> {
-        let transaction = self
-            .driver
-            .transaction(&self.database, TransactionType::Read)
-            .await?;
-
-        let documents = transaction
-            .query(query)
-            .await?
-            .into_documents()
-            .try_collect::<Vec<_>>()
-            .await?;
-
-        Ok(documents
-            .into_iter()
-            .map(|document| document.into_json().to_string())
-            .collect())
-    }
-
-    async fn execute_write(&self, query: &str) -> Result<(), Box<dyn Error>> {
-        let transaction = self
-            .driver
-            .transaction(&self.database, TransactionType::Write)
-            .await?;
-
-        transaction.query(query).await?;
-        transaction.commit().await?;
-        Ok(())
+        database: &str,
+        kind: TransactionType,
+    ) -> Result<Transaction, Box<dyn Error>> {
+        Transaction::open(&self.driver, database, kind).await
     }
 }
