@@ -6,7 +6,7 @@ use bezotcorp_common_graph::{
 use bezotcorp_site_common::{CalendarDate, Timestamp, today_yyyy_mm_dd};
 
 use crate::collaborators::{
-    AccessSnapshot, AdministrativeNotification, DirectoryLock, Registry, ToolRequests,
+    AdministrativeNotification, DirectoryLock, Registry,
 };
 
 /// Decisions one collaborator takes for one organization.
@@ -95,9 +95,7 @@ impl<'a> Administration<'a> {
             Ok(result) => {
                 // The decision stands. What fails here is done again by the
                 // next administrative operation or by the sessions.
-                let told = notification
-                    .deliver(self.registry)
-                    .and_then(|()| self.reconcile(collaborator));
+                let told = notification.deliver(self.registry);
 
                 if let Err(error) = told {
                     eprintln!("administrative notification postponed: {error}");
@@ -148,20 +146,6 @@ impl<'a> Administration<'a> {
             self.require(transaction).await?;
             operation(transaction, &self.act).await
         })
-    }
-
-    /// Closes the tool requests that the current rights satisfy.
-    fn reconcile(&self, collaborator: NodeId) -> io::Result<()> {
-        let directory = self.registry.personal_directory(collaborator)?;
-
-        if !directory.is_dir() {
-            return Ok(());
-        }
-
-        let access =
-            AccessSnapshot::load(self.registry.graph()?, self.organization(), collaborator)?;
-
-        ToolRequests::reconcile(&directory, self.organization(), &access.effective())
     }
 
     fn is_refusal(error: &io::Error) -> bool {
