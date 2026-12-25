@@ -82,4 +82,5 @@ pub(crate) use task_administration::TaskAdministration;
 pub(crate) use tool_administration::ToolAdministration;
 pub(crate) use tool_request::ToolRequest;
 pub(crate) use tool_state::ToolState;
-pub(crate) use workspaces::{CalendarDate, Draft, EditorialInstructions, Workspace};
+pub(crate) use bezotcorp_site_common::CalendarDate;
+pub(crate) use workspaces::{ Draft, EditorialInstructions, Workspace};

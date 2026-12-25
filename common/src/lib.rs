@@ -1,4 +1,5 @@
 mod block_definitions;
+mod calendar_date;
 mod card_item;
 mod card_item_field;
 mod commande_mode;
@@ -25,6 +26,7 @@ mod unique_identifier;
 mod uuid_v7;
 
 pub use block_definitions::{BlockComponent, BlockDataset};
+pub use calendar_date::CalendarDate;
 pub use card_item::CardItem;
 pub use card_item_field::CardItemField;
 pub use commande_mode::CommandMode;

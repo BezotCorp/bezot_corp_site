@@ -4,12 +4,12 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(transparent)]
-pub(crate) struct CalendarDate {
+pub struct CalendarDate {
     value: String,
 }
 
 impl CalendarDate {
-    pub(crate) fn parse(value: &str) -> io::Result<Self> {
+    pub fn parse(value: &str) -> io::Result<Self> {
         let invalid = || io::Error::other("Invalid calendar date; expected YYYY-MM-DD");
 
         let bytes = value.as_bytes();
@@ -49,11 +49,11 @@ impl CalendarDate {
         })
     }
 
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.value
     }
 
-    pub(crate) fn into_string(self) -> String {
+    pub fn into_string(self) -> String {
         self.value
     }
 }
