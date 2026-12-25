@@ -118,11 +118,31 @@ position plays contract-assignment:target;
 responsibility plays contract-assignment:target;
 
 relation position-responsibility,
+    owns graph-id @key,
+    owns created-at @card(1),
     relates position @card(1),
     relates responsibility @card(1);
 
 position plays position-responsibility:position;
 responsibility plays position-responsibility:responsibility;
+
+relation organization-service,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates organization @card(1),
+    relates service @card(1);
+
+organization plays organization-service:organization;
+service plays organization-service:service;
+
+relation service-position,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates service @card(1),
+    relates position @card(1);
+
+service plays service-position:service;
+position plays service-position:position;
 
 relation task-delegation,
     owns graph-id @key,
