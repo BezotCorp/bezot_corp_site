@@ -1,3 +1,4 @@
+mod graph_administration;
 mod graph_configuration;
 mod cli_options;
 mod collaborators;

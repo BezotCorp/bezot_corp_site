@@ -14,7 +14,8 @@ use crate::invalid_input::invalid_input;
 use bezotcorp_common_graph::ContractStatus;
 use bezotcorp_common_graph::TransactionType;
 
-const USAGE: &str = "bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
+const USAGE: &str = "bezotcorp_workforce graph-administration --operation <create-service|create-position|create-responsibility|create-permission|attach-service|attach-position|attach-responsibility|attach-permission|assign-position|assign-responsibility|assign-permission|revoke|suspend|restore|effective> [operation options]\n\
+bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
 bezotcorp_workforce organizations --create --name <name>\n\
 bezotcorp_workforce initialize-graph\n\
 bezotcorp_workforce work --team <key,key> --model <model> [--interval <seconds>]\n\
@@ -39,6 +40,7 @@ GitHub App options: --forge-app-id-env <name> --forge-private-key-env <name> --f
 Optional registry directory: --root <path>";
 
 pub(crate) enum Command {
+    GraphAdministration,
     Organizations,
     Work,
     Contracts,
@@ -61,6 +63,7 @@ pub(crate) enum Command {
 impl Command {
     pub(crate) fn parse(value: &str) -> io::Result<Self> {
         match value {
+            "graph-administration" => Ok(Self::GraphAdministration),
             "organizations" => Ok(Self::Organizations),
             "work" => Ok(Self::Work),
             "contracts" => Ok(Self::Contracts),
@@ -91,6 +94,7 @@ impl Command {
 
     pub(crate) fn run(self, options: &CliOptions) -> io::Result<()> {
         match self {
+            Self::GraphAdministration => Self::print(&crate::graph_administration::GraphAdministration::run(options)?),
             Self::Organizations => Self::organizations(options),
             Self::Work => Self::work(options),
             Self::Contracts => Self::contracts(options),
