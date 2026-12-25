@@ -746,6 +746,65 @@ impl Command {
                         )
                         .await
                         .map_err(|error| io::Error::other(error.to_string()))?;
+
+                    if let Some(events) = contract["events"].as_array() {
+                        for (sequence, event) in events.iter().enumerate() {
+                            let status = event["status"]
+                                .as_str()
+                                .ok_or_else(|| io::Error::other("Invalid contract decision status"))?;
+                            let date = event["date"]
+                                .as_str()
+                                .ok_or_else(|| io::Error::other("Invalid contract decision date"))?;
+                            let reason = event["reason"]
+                                .as_str()
+                                .ok_or_else(|| io::Error::other("Invalid contract decision reason"))?;
+
+                            connection
+                                .record_contract_decision(
+                                    &format!("{id}:decision:{sequence}"),
+                                    id,
+                                    date,
+                                    sequence as i64,
+                                    status,
+                                    reason,
+                                )
+                                .await
+                                .map_err(|error| io::Error::other(error.to_string()))?;
+                        }
+                    }
+
+                    if let Some(assignments) = contract["assignments"].as_array() {
+                        for assignment in assignments {
+                            let target = &assignment["target"];
+                            let target_type = target["kind"]
+                                .as_str()
+                                .ok_or_else(|| io::Error::other("Invalid contract assignment target"))?;
+                            let target_id = target["value"]
+                                .as_str()
+                                .ok_or_else(|| io::Error::other("Invalid contract assignment identifier"))?;
+                            let starts_at = assignment["starts_at"]
+                                .as_str()
+                                .ok_or_else(|| io::Error::other("Invalid assignment start date"))?;
+                            let attributed_at = assignment["attributed_at"]
+                                .as_str()
+                                .ok_or_else(|| io::Error::other("Invalid assignment attribution date"))?;
+
+                            connection
+                                .assign_contract_target(
+                                    assignment["id"]
+                                        .as_str()
+                                        .ok_or_else(|| io::Error::other("Invalid assignment identifier"))?,
+                                    id,
+                                    target_type,
+                                    target_id,
+                                    starts_at,
+                                    assignment["ends_at"].as_str(),
+                                    attributed_at,
+                                )
+                                .await
+                                .map_err(|error| io::Error::other(error.to_string()))?;
+                        }
+                    }
                 }
             }
 
