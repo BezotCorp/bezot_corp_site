@@ -240,7 +240,7 @@ impl ToolState {
         self.save(directory)
     }
 
-    pub(in crate::collaborators) fn reconcile_assignment(
+    pub(crate) fn reconcile_assignment(
         &mut self,
         directory: &Path,
         previous: RoleProfile,

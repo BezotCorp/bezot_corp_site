@@ -1,9 +1,6 @@
 use std::error::Error;
 
-use futures_util::TryStreamExt;
-use typedb_driver::TransactionType;
-
-use super::Connection;
+use crate::typedb_connection::Connection;
 
 impl Connection {
     pub(crate) async fn read_collaborators(
@@ -54,38 +51,5 @@ impl Connection {
             "match $session isa session; fetch { $session.* };",
         )
         .await
-    }
-
-    pub(crate) async fn execute_read_documents(
-        &self,
-        query: &str,
-    ) -> Result<Vec<String>, Box<dyn Error>> {
-        let transaction = self
-            .driver
-            .transaction(&self.database, TransactionType::Read)
-            .await?;
-
-        let documents = transaction
-            .query(query)
-            .await?
-            .into_documents()
-            .try_collect::<Vec<_>>()
-            .await?;
-
-        Ok(documents
-            .into_iter()
-            .map(|document| document.into_json().to_string())
-            .collect())
-    }
-
-    pub(crate) async fn execute_write(&self, query: &str) -> Result<(), Box<dyn Error>> {
-        let transaction = self
-            .driver
-            .transaction(&self.database, TransactionType::Write)
-            .await?;
-
-        transaction.query(query).await?;
-        transaction.commit().await?;
-        Ok(())
     }
 }

@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bezotcorp_site_common::{PageEditorState, PostEditorState};
+use bezotcorp_site_common::{Locale, PageEditorState, PostEditorState};
 use bezotcorp_site_communication::{ManagedService, block_on};
 
 use crate::studio_core_runner::studio_core_process;
@@ -59,7 +59,7 @@ pub(crate) fn start_post_preview(
         &source,
     )?;
 
-    wait_until_ready(service, &editor.fr.slug, &editor.en.slug)
+    wait_until_ready(service, editor.locale(Locale::French).slug(), editor.locale(Locale::English).slug())
 }
 
 pub(crate) fn start_page_preview(
@@ -73,7 +73,7 @@ pub(crate) fn start_page_preview(
         &source,
     )?;
 
-    wait_until_ready(service, &editor.fr.slug, &editor.en.slug)
+    wait_until_ready(service, editor.locale(Locale::French).slug(), editor.locale(Locale::English).slug())
 }
 
 /// Stops the whole process tree the preview started (studio_core, the

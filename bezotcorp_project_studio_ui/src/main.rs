@@ -1,23 +1,18 @@
 mod ai_task;
 mod ai_view;
-mod card_item_field;
 mod content_kind_filter;
 mod content_loader;
 mod editor_target;
 mod editorial_ai_client;
 mod editorial_ai_runner;
-mod locale;
 mod media_client;
 mod media_task;
 mod media_view;
 mod message;
 mod page;
-mod page_block_field;
-mod page_field;
 mod page_reader;
 mod page_workspace_view;
 mod page_writer;
-mod post_field;
 mod post_reader;
 mod post_writer;
 mod preview_client;
@@ -36,7 +31,7 @@ mod tests;
 
 use std::{env, io, path::PathBuf};
 
-use bezotcorp_site_common::{PostEditorState, PostLocaleEditor, invalid_input};
+use bezotcorp_site_common::{PostEditorState, invalid_input};
 use iced::{Result, Task, Theme, application};
 
 use ai_task::AiTask;
@@ -281,7 +276,7 @@ async fn save_post_async(
     existed_before_save: bool,
 ) -> std::result::Result<String, String> {
     save_post_with_core(&project_root, &editor)
-        .map(|()| save_notice(existed_before_save, &editor.id))
+        .map(|()| save_notice(existed_before_save, editor.id()))
         .map_err(|error| error.to_string())
 }
 
@@ -291,7 +286,7 @@ async fn save_page_async(
     existed_before_save: bool,
 ) -> std::result::Result<String, String> {
     save_page_with_core(&project_root, &editor)
-        .map(|()| save_page_notice(existed_before_save, &editor.id))
+        .map(|()| save_page_notice(existed_before_save, &editor.id()))
         .map_err(|error| error.to_string())
 }
 
@@ -330,44 +325,6 @@ async fn pick_and_upload_media_async(
 
 fn theme(_state: &StudioState) -> Theme {
     Theme::Dark
-}
-
-fn apply_seo_template(editor: &mut PostEditorState) {
-    editor.status = "draft".to_string();
-    editor.author = "BezotCorp".to_string();
-    editor.fr.description =
-        "Un article BezotCorp conçu pour répondre clairement à une question précise et améliorer la visibilité organique du site.".to_string();
-    editor.en.description =
-        "A BezotCorp article designed to answer a focused question clearly and improve the site's organic visibility.".to_string();
-    editor.fr.paragraphs = vec![
-        "Commence par une réponse directe au problème du lecteur, puis développe les critères de décision, les limites et les étapes concrètes à suivre. L’objectif est de publier un contenu utile, compréhensible et assez précis pour être référencé sur une requête longue traîne.".to_string(),
-    ];
-    editor.en.paragraphs = vec![
-        "Start with a direct answer to the reader's problem, then explain the decision criteria, the limits, and the concrete next steps. The goal is to publish useful, understandable, and precise content that can rank for a long-tail query.".to_string(),
-    ];
-}
-
-fn apply_monetized_template(editor: &mut PostEditorState) {
-    apply_seo_template(editor);
-    editor.fr.affiliate_title = "Ressource recommandée".to_string();
-    editor.fr.affiliate_text =
-        "Un outil ou une ressource complémentaire pour passer plus vite de l’idée à l’action."
-            .to_string();
-    editor.fr.affiliate_label = "Voir l’offre".to_string();
-    editor.fr.affiliate_disclosure = "Lien affilié ou sponsorisé.".to_string();
-    editor.en.affiliate_title = "Recommended resource".to_string();
-    editor.en.affiliate_text =
-        "A complementary tool or resource to move faster from idea to action.".to_string();
-    editor.en.affiliate_label = "View offer".to_string();
-    editor.en.affiliate_disclosure = "Affiliate or sponsored link.".to_string();
-}
-
-fn clear_affiliate_fields(editor: &mut PostLocaleEditor) {
-    editor.affiliate_title.clear();
-    editor.affiliate_text.clear();
-    editor.affiliate_url.clear();
-    editor.affiliate_label.clear();
-    editor.affiliate_disclosure.clear();
 }
 
 fn prepare_site(project_root: &std::path::Path) -> io::Result<()> {

@@ -1,11 +1,10 @@
 use std::{collections::BTreeSet, error, io};
 
-use bezotcorp_site_common::validate_blocks;
+use bezotcorp_site_common::BlockDataset;
 use serde_json::{Map, Value};
 
 use crate::{
     asserts::{assert_non_empty_string, assert_safe_relative_path, assert_status},
-    block_definition::BlockDataset,
 };
 use crate::{content_reader::ContentModel, string_operations::string_field};
 
@@ -248,7 +247,7 @@ fn validate_entry(
         let localized = required_object(localized_content, &label)?;
         let slug = required_string(localized, "slug", &label)?;
         validate_seo(localized.get("seo"), &label)?;
-        validate_blocks(localized.get("blocks"), &label, block_dataset)?;
+        block_dataset.validate_blocks(localized.get("blocks"), &label)?;
 
         let route = if slug.is_empty() {
             format!("/{locale}/")

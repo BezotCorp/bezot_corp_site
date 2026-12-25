@@ -14,7 +14,7 @@ const MAX_JOURNAL_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::collaborators) struct Recruitment {
+pub(crate) struct Recruitment {
     identity: Identity,
     persona: Persona,
     model: String,
@@ -22,7 +22,7 @@ pub(in crate::collaborators) struct Recruitment {
 }
 
 impl Recruitment {
-    pub(in crate::collaborators) fn recover_or_generate(
+    pub(crate) fn recover_or_generate(
         directory_path: &Path,
         model: &str,
         assignment: &Assignment,

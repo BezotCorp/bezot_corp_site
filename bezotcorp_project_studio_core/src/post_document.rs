@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use bezotcorp_site_common::{PageBlock, PostEditorState};
+use bezotcorp_site_common::{Locale, PageBlock, PostEditorState};
 
 #[derive(Debug, Serialize)]
 pub(crate) struct PostDocument {
@@ -40,33 +40,35 @@ struct PostSeoDocument {
 
 impl From<&PostEditorState> for PostDocument {
     fn from(editor: &PostEditorState) -> Self {
+        let fr = editor.locale(Locale::French);
+        let en = editor.locale(Locale::English);
         let mut locales = BTreeMap::new();
         locales.insert(
             bezotcorp_site_common::FRENCH_LOCALE.to_string(),
             PostLocaleDocument::new(
-                editor.fr.slug.clone(),
-                editor.fr.title.clone(),
-                editor.fr.description.clone(),
-                &editor.fr,
+                fr.slug().to_string(),
+                fr.title().to_string(),
+                fr.description().to_string(),
+                fr,
             ),
         );
         locales.insert(
             bezotcorp_site_common::ENGLISH_LOCALE.to_string(),
             PostLocaleDocument::new(
-                editor.en.slug.clone(),
-                editor.en.title.clone(),
-                editor.en.description.clone(),
-                &editor.en,
+                en.slug().to_string(),
+                en.title().to_string(),
+                en.description().to_string(),
+                en,
             ),
         );
 
         Self {
-            id: editor.id.clone(),
-            kind: post_kind(&editor.id),
-            status: editor.status.clone(),
-            author: editor.author.clone(),
-            published_at: editor.date.clone(),
-            updated_at: editor.date.clone(),
+            id: editor.id().to_string(),
+            kind: post_kind(editor.id()),
+            status: editor.status().to_string(),
+            author: editor.author().to_string(),
+            published_at: editor.date().to_string(),
+            updated_at: editor.date().to_string(),
             locales,
         }
     }
@@ -86,20 +88,20 @@ impl PostLocaleDocument {
 
         blocks.extend(
             editor
-                .paragraphs
+                .paragraphs()
                 .iter()
                 .map(|paragraph| PageBlock::Paragraph {
                     text: paragraph.clone(),
                 }),
         );
 
-        if !editor.affiliate_url.trim().is_empty() {
+        if editor.has_affiliate() {
             blocks.push(PageBlock::AffiliateCallout {
-                title: editor.affiliate_title.clone(),
-                text: editor.affiliate_text.clone(),
-                url: editor.affiliate_url.clone(),
-                label: editor.affiliate_label.clone(),
-                disclosure: editor.affiliate_disclosure.clone(),
+                title: editor.affiliate_title().to_string(),
+                text: editor.affiliate_text().to_string(),
+                url: editor.affiliate_url().to_string(),
+                label: editor.affiliate_label().to_string(),
+                disclosure: editor.affiliate_disclosure().to_string(),
             });
         }
 
@@ -120,10 +122,10 @@ impl PostLocaleDocument {
 /// Falls back to the generic placeholder only when the editor did not set
 /// one, the same way hero_subtitle does.
 fn og_image(editor: &bezotcorp_site_common::PostLocaleEditor) -> String {
-    if editor.og_image.trim().is_empty() {
+    if editor.og_image().trim().is_empty() {
         "/og/bezotcorp-default.png".to_string()
     } else {
-        editor.og_image.clone()
+        editor.og_image().to_string()
     }
 }
 
@@ -141,9 +143,9 @@ fn post_kind(id: &str) -> String {
 /// set one — e.g. AI-generated drafts set an honest "written by AI, reviewed
 /// by BezotCorp" subtitle here instead of inheriting this placeholder.
 fn hero_subtitle(editor: &bezotcorp_site_common::PostLocaleEditor) -> String {
-    if editor.subtitle.trim().is_empty() {
+    if editor.subtitle().trim().is_empty() {
         "Édité depuis BezotCorp Project Studio.".to_string()
     } else {
-        editor.subtitle.clone()
+        editor.subtitle().to_string()
     }
 }

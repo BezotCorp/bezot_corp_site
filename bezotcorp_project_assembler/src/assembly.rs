@@ -1,8 +1,9 @@
 use std::io;
 use std::path::Path;
 
+use bezotcorp_site_common::BlockDataset;
+
 use crate::assembler_state::AssemblerState;
-use crate::block_definition::load_block_dataset;
 use crate::content_reader::ContentModel;
 use crate::content_validator::validate_content_model;
 use crate::prebuild_writer::{PrebuildMaterialization, materialize_prebuild_sources};
@@ -52,7 +53,7 @@ impl AssemblyReport {
 
     pub(crate) fn assemble_project(project_root: &Path) -> io::Result<AssemblyReport> {
         let config = ProjectConfig::default_site_project();
-        let block_dataset = load_block_dataset()?;
+        let block_dataset = BlockDataset::load()?;
         let snapshot = ProjectSnapshot::scan_project(project_root, &config)?;
         SourceBoundary::validate(&snapshot)?;
         let content_model = ContentModel::read_content_model(&snapshot.project_root)?;
@@ -74,7 +75,7 @@ impl AssemblyReport {
 
         Ok(Self {
             state: new_state,
-            block_definitions: block_dataset.blocks.len(),
+            block_definitions: block_dataset.block_count(),
             content_pages: content_model.pages.len(),
             content_posts: content_model.posts.len(),
             diff,

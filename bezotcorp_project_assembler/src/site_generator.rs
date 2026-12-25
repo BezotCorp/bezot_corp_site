@@ -1,8 +1,8 @@
 use std::io;
 
+use bezotcorp_site_common::BlockDataset;
 use serde_json::Value;
 
-use crate::block_definition::BlockDataset;
 use crate::content_reader::ContentModel;
 use crate::content_validator::invalid_data;
 
@@ -132,19 +132,20 @@ fn block_registry_source(block_dataset: &BlockDataset) -> String {
 import type { BlockRegistry } from '../src/application/site-contract';\n",
     );
 
-    for definition in block_dataset.blocks.values() {
+    for (_, component) in block_dataset.components() {
         source.push_str(&format!(
             "import {{ {} }} from '../src/{}';\n",
-            definition.component.export, definition.component.module
+            component.export(),
+            component.module()
         ));
     }
 
     source.push_str("\nexport const blockRegistry = {\n");
-    for (block_name, definition) in &block_dataset.blocks {
+    for (block_name, component) in block_dataset.components() {
         source.push_str(&format!(
             "  {}: {},\n",
             quoted_javascript_string(block_name),
-            definition.component.export
+            component.export()
         ));
     }
     source.push_str("} satisfies BlockRegistry;\n");

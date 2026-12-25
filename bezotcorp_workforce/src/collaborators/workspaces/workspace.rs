@@ -2,7 +2,7 @@ use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{invalid_data, PostEditorState};
+use bezotcorp_site_common::{invalid_data, Locale, PostEditorState};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{Draft, Experience, Mission, ResourcePolicy};
@@ -62,12 +62,12 @@ impl Workspace {
         if self
             .drafts
             .iter()
-            .any(|draft| draft.id() == article.id.as_str())
+            .any(|draft| draft.id() == article.id())
         {
             return Err(io::Error::other("Draft already exists"));
         }
-        article.status = "draft".to_string();
-        let id = article.id.clone();
+        article.mark_draft();
+        let id = article.id().to_string();
         self.drafts.push(Draft::new(article));
         Ok(id)
     }
@@ -122,7 +122,7 @@ impl Workspace {
         }
 
         let article = mission.article();
-        let draft = self.draft(&article.id)?;
+        let draft = self.draft(article.id())?;
 
         let requires_save = match draft.submitted_pull_request() {
             Some(previous) if previous == url => false,
@@ -134,7 +134,7 @@ impl Workspace {
             }
 
             None => {
-                self.record_submission(&article.id, url.to_string())?;
+                self.record_submission(article.id(), url.to_string())?;
 
                 true
             }
@@ -142,8 +142,8 @@ impl Workspace {
 
         Experience::ContributionSubmitted {
             date: mission.date().to_string(),
-            article_id: article.id.clone(),
-            title: article.fr.title.clone(),
+            article_id: article.id().to_string(),
+            title: article.locale(Locale::French).title().to_string(),
             pull_request: url.to_string(),
         }
         .record(directory)?;

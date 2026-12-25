@@ -1,11 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use bezotcorp_site_common::{
-    PostEditorState,
-    block_definition::{BlockDataset, load_block_dataset},
-    invalid_data, invalid_input, validate_blocks,
-};
+use bezotcorp_site_common::{BlockDataset, Locale, PostEditorState, invalid_data, invalid_input};
 use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
 
@@ -18,7 +14,7 @@ pub(crate) fn save_post(project_root: &Path, editor: &PostEditorState) -> io::Re
     record_slug_redirects_if_changed(project_root, editor)?;
 
     let project = Directory::open(project_root)?;
-    let post_relative_path = format!("posts/{}/{}.json", editor.date, editor.id);
+    let post_relative_path = format!("posts/{}/{}.json", editor.date(), editor.id());
     let post_path = RelativePath::new(format!("content/blog/{post_relative_path}"))?;
 
     // The document is written before the index lists it: an interruption
@@ -35,39 +31,39 @@ fn record_slug_redirects_if_changed(
     project_root: &Path,
     editor: &PostEditorState,
 ) -> io::Result<()> {
-    let Ok(previous) = load_post_editor(project_root, &editor.id) else {
+    let Ok(previous) = load_post_editor(project_root, editor.id()) else {
         return Ok(());
     };
 
     record_slug_redirect(
         project_root,
         bezotcorp_site_common::FRENCH_LOCALE,
-        &previous.fr.slug,
-        &editor.fr.slug,
+        previous.locale(Locale::French).slug(),
+        editor.locale(Locale::French).slug(),
     )?;
     record_slug_redirect(
         project_root,
         bezotcorp_site_common::ENGLISH_LOCALE,
-        &previous.en.slug,
-        &editor.en.slug,
+        previous.locale(Locale::English).slug(),
+        editor.locale(Locale::English).slug(),
     )
 }
 
 fn validate_editor(editor: &PostEditorState) -> io::Result<()> {
-    validate_slug_part("post id", &editor.id)?;
-    validate_date(&editor.date)?;
-    validate_required("Le statut", &editor.status)?;
-    validate_required("L’auteur", &editor.author)?;
-    validate_required("Le titre français", &editor.fr.title)?;
-    validate_required("Le slug français", &editor.fr.slug)?;
-    validate_paragraphs("français", &editor.fr.paragraphs)?;
-    validate_required("Le titre anglais", &editor.en.title)?;
-    validate_required("Le slug anglais", &editor.en.slug)?;
-    validate_paragraphs("anglais", &editor.en.paragraphs)?;
+    validate_slug_part("post id", editor.id())?;
+    validate_date(editor.date())?;
+    validate_required("Le statut", editor.status())?;
+    validate_required("L’auteur", editor.author())?;
+    validate_required("Le titre français", editor.locale(Locale::French).title())?;
+    validate_required("Le slug français", editor.locale(Locale::French).slug())?;
+    validate_paragraphs("français", editor.locale(Locale::French).paragraphs())?;
+    validate_required("Le titre anglais", editor.locale(Locale::English).title())?;
+    validate_required("Le slug anglais", editor.locale(Locale::English).slug())?;
+    validate_paragraphs("anglais", editor.locale(Locale::English).paragraphs())?;
 
     // The blocks the post will be saved as obey the same dataset rules as the
     // blocks of a page: required fields, non-blank text, https URLs.
-    let dataset = load_block_dataset()?;
+    let dataset = BlockDataset::load()?;
     let document = PostDocument::from(editor);
 
     for (locale_label, locale) in [
@@ -88,7 +84,8 @@ fn validate_document_blocks(
 ) -> io::Result<()> {
     let blocks = serde_json::to_value(&document.locales[locale].blocks).map_err(invalid_data)?;
 
-    validate_blocks(Some(&blocks), &format!("article ({locale_label})"), dataset)
+    dataset
+        .validate_blocks(Some(&blocks), &format!("article ({locale_label})"))
         .map_err(|error| invalid_input(error.to_string()))
 }
 

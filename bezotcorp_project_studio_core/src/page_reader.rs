@@ -43,17 +43,17 @@ pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result
             ))
         })?;
 
-    Ok(PageEditorState {
-        id: page_id.to_string(),
-        fr: locale_editor_from_files(
+    Ok(PageEditorState::new(
+        page_id.to_string(),
+        locale_editor_from_files(
             fr_index,
             &read_locale(&project, &page_dir, bezotcorp_site_common::FRENCH_LOCALE)?,
         )?,
-        en: locale_editor_from_files(
+        locale_editor_from_files(
             en_index,
             &read_locale(&project, &page_dir, bezotcorp_site_common::ENGLISH_LOCALE)?,
         )?,
-    })
+    ))
 }
 
 fn read_locale(project: &Directory, page_dir: &RelativePath, locale: &str) -> io::Result<Value> {
@@ -71,18 +71,22 @@ fn locale_editor_from_files(index_value: &Value, content: &Value) -> io::Result<
         .ok_or_else(|| invalid_data("page locale blocks must be an array"))?;
     let blocks: Vec<PageBlock> = serde_json::from_value(blocks_value).map_err(invalid_data)?;
 
-    Ok(PageLocaleEditor {
-        status: string_field(index_value, "status")?.to_string(),
-        updated_at: string_field(index_value, "updatedAt")?.to_string(),
-        slug: string_field(content, "slug")?.to_string(),
-        title: optional_string(seo, "title"),
-        description: optional_string(seo, "description"),
-        robots: optional_string(seo, "robots"),
-        og_title: optional_string(seo, "ogTitle"),
-        og_description: optional_string(seo, "ogDescription"),
-        og_image: optional_string(seo, "ogImage"),
+    Ok(PageLocaleEditor::new(
+        string_field(index_value, "status")?.to_string(),
+        string_field(index_value, "updatedAt")?.to_string(),
+        string_field(content, "slug")?.to_string(),
+        optional_string(seo, "title"),
         blocks,
-    })
+    )
+    .with_seo(
+        optional_string(seo, "description"),
+        optional_string(seo, "robots"),
+    )
+    .with_open_graph(
+        optional_string(seo, "ogTitle"),
+        optional_string(seo, "ogDescription"),
+        optional_string(seo, "ogImage"),
+    ))
 }
 
 fn optional_string(object: &serde_json::Map<String, Value>, field: &str) -> String {

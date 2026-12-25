@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use super::Connection;
+use crate::typedb_connection::{Connection, TypeqlLiteral};
 
 impl Connection {
     pub(crate) async fn create_task(
@@ -14,15 +14,15 @@ impl Connection {
     ) -> Result<(), Box<dyn Error>> {
         let query = format!(
             "match $sender isa collaborator, has graph-id {},              $recipient isa collaborator, has graph-id {};              insert $task isa task, has graph-id {}, has created-at {},              has task-status {}, has task-subject {}, has task-content {};              insert $delegation (sender: $sender, recipient: $recipient, task: $task)              isa task-delegation, has graph-id {}, has created-at {};",
-            Self::string_literal(sender_id)?,
-            Self::string_literal(recipient_id)?,
-            Self::string_literal(id)?,
-            Self::datetime_literal(created_at)?,
-            Self::string_literal("pending")?,
-            Self::string_literal(subject)?,
-            Self::string_literal(content)?,
-            Self::string_literal(&format!("{id}:delegation"))?,
-            Self::datetime_literal(created_at)?,
+            TypeqlLiteral::string(sender_id)?,
+            TypeqlLiteral::string(recipient_id)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::datetime(created_at)?,
+            TypeqlLiteral::string("pending")?,
+            TypeqlLiteral::string(subject)?,
+            TypeqlLiteral::string(content)?,
+            TypeqlLiteral::string(&format!("{id}:delegation"))?,
+            TypeqlLiteral::datetime(created_at)?,
         );
 
         self.execute_write(&query).await
@@ -74,7 +74,7 @@ impl Connection {
         created_at: &str,
     ) -> Result<(), Box<dyn Error>> {
         let contract = contract_id
-            .map(Self::string_literal)
+            .map(TypeqlLiteral::string)
             .transpose()?
             .map(|id| format!(", $contract isa contract, has graph-id {id}"))
             .unwrap_or_default();
@@ -85,10 +85,10 @@ impl Connection {
 
         let query = format!(
             "match $subject isa {subject_type}, has graph-id {},              $organization isa organization, has graph-id {}{contract};              insert $context (             {subject_type}: $subject, organization: $organization{contract_role})              isa {relation_type}, has graph-id {}, has created-at {};",
-            Self::string_literal(subject_id)?,
-            Self::string_literal(organization_id)?,
-            Self::string_literal(&format!("{subject_id}:context"))?,
-            Self::datetime_literal(created_at)?,
+            TypeqlLiteral::string(subject_id)?,
+            TypeqlLiteral::string(organization_id)?,
+            TypeqlLiteral::string(&format!("{subject_id}:context"))?,
+            TypeqlLiteral::datetime(created_at)?,
         );
 
         self.execute_write(&query).await
@@ -108,10 +108,10 @@ impl Connection {
 
         let query = format!(
             "match $task isa task, has graph-id {},              has task-status $previous;              delete has $previous of $task;              insert $task has task-status {}, has task-report {},              has updated-at {};",
-            Self::string_literal(id)?,
-            Self::string_literal(status)?,
-            Self::string_literal(report)?,
-            Self::date_literal(updated_at)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::string(status)?,
+            TypeqlLiteral::string(report)?,
+            TypeqlLiteral::date(updated_at)?,
         );
 
         self.execute_write(&query).await
@@ -127,14 +127,14 @@ impl Connection {
     ) -> Result<(), Box<dyn Error>> {
         let query = format!(
             "match $collaborator isa collaborator, has graph-id {};              insert $session isa session, has graph-id {}, has created-at {},              has model-name {}, has session-persona {}, has session-status {};              insert $execution (collaborator: $collaborator, session: $session)              isa session-execution, has graph-id {}, has created-at {};",
-            Self::string_literal(collaborator_id)?,
-            Self::string_literal(id)?,
-            Self::datetime_literal(created_at)?,
-            Self::string_literal(model)?,
-            Self::string_literal(persona)?,
-            Self::string_literal("running")?,
-            Self::string_literal(&format!("{id}:execution"))?,
-            Self::datetime_literal(created_at)?,
+            TypeqlLiteral::string(collaborator_id)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::datetime(created_at)?,
+            TypeqlLiteral::string(model)?,
+            TypeqlLiteral::string(persona)?,
+            TypeqlLiteral::string("running")?,
+            TypeqlLiteral::string(&format!("{id}:execution"))?,
+            TypeqlLiteral::datetime(created_at)?,
         );
 
         self.execute_write(&query).await
@@ -152,8 +152,8 @@ impl Connection {
 
         let query = format!(
             "match $session isa session, has graph-id {},              has session-status $previous;              delete has $previous of $session;              insert $session has session-status {};",
-            Self::string_literal(id)?,
-            Self::string_literal(status)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::string(status)?,
         );
 
         self.execute_write(&query).await
@@ -170,14 +170,14 @@ impl Connection {
     ) -> Result<(), Box<dyn Error>> {
         let query = format!(
             "match $session isa session, has graph-id {};              insert $result isa session-action, has graph-id {}, has created-at {},              has action-name {}, has action-success {}, has action-output {};              insert $relation (session: $session, action: $result)              isa session-action-result, has graph-id {}, has created-at {};",
-            Self::string_literal(session_id)?,
-            Self::string_literal(id)?,
-            Self::datetime_literal(created_at)?,
-            Self::string_literal(action)?,
+            TypeqlLiteral::string(session_id)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::datetime(created_at)?,
+            TypeqlLiteral::string(action)?,
             success,
-            Self::string_literal(output)?,
-            Self::string_literal(&format!("{id}:relation"))?,
-            Self::datetime_literal(created_at)?,
+            TypeqlLiteral::string(output)?,
+            TypeqlLiteral::string(&format!("{id}:relation"))?,
+            TypeqlLiteral::datetime(created_at)?,
         );
 
         self.execute_write(&query).await
@@ -194,13 +194,13 @@ impl Connection {
 
         let mut query = format!(
             "match $responsibility isa responsibility, has graph-id {};              insert $responsibility",
-            Self::string_literal(responsibility_id)?,
+            TypeqlLiteral::string(responsibility_id)?,
         );
 
         for permission in permissions {
             query.push_str(&format!(
                 " has permission-name {}",
-                Self::string_literal(permission)?,
+                TypeqlLiteral::string(permission)?,
             ));
         }
 
@@ -215,8 +215,8 @@ impl Connection {
     ) -> Result<(), Box<dyn Error>> {
         let query = format!(
             "match $position isa position, has graph-id {},              $responsibility isa responsibility, has graph-id {};              insert $assignment (position: $position, responsibility: $responsibility)              isa position-responsibility;",
-            Self::string_literal(position_id)?,
-            Self::string_literal(responsibility_id)?,
+            TypeqlLiteral::string(position_id)?,
+            TypeqlLiteral::string(responsibility_id)?,
         );
 
         self.execute_write(&query).await
@@ -233,19 +233,19 @@ impl Connection {
         created_at: &str,
     ) -> Result<(), Box<dyn Error>> {
         let end = ends_at
-            .map(Self::date_literal)
+            .map(TypeqlLiteral::date)
             .transpose()?
             .map(|value| format!(", has ends-at {value}"))
             .unwrap_or_default();
 
         let query = format!(
             "match $organization isa organization, has graph-id {},              $collaborator isa collaborator, has graph-id {};              insert $contract (organization: $organization, collaborator: $collaborator)              isa contract, has graph-id {}, has created-at {}, has starts-at {},              has contract-terms {}{};",
-            Self::string_literal(organization_id)?,
-            Self::string_literal(collaborator_id)?,
-            Self::string_literal(id)?,
-            Self::datetime_literal(created_at)?,
-            Self::date_literal(starts_at)?,
-            Self::string_literal(terms)?,
+            TypeqlLiteral::string(organization_id)?,
+            TypeqlLiteral::string(collaborator_id)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::datetime(created_at)?,
+            TypeqlLiteral::date(starts_at)?,
+            TypeqlLiteral::string(terms)?,
             end,
         );
 
@@ -272,12 +272,12 @@ impl Connection {
 
         let query = format!(
             "match $contract isa contract, has graph-id {};              insert $decision (contract: $contract) isa contract-decision,              has graph-id {}, has decision-date {}, has decision-sequence {},              has contract-status {}, has decision-reason {};",
-            Self::string_literal(contract_id)?,
-            Self::string_literal(id)?,
-            Self::date_literal(decision_date)?,
+            TypeqlLiteral::string(contract_id)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::date(decision_date)?,
             sequence,
-            Self::string_literal(status)?,
-            Self::string_literal(reason)?,
+            TypeqlLiteral::string(status)?,
+            TypeqlLiteral::string(reason)?,
         );
 
         self.execute_write(&query).await
@@ -299,18 +299,18 @@ impl Connection {
         };
 
         let end = ends_at
-            .map(Self::date_literal)
+            .map(TypeqlLiteral::date)
             .transpose()?
             .map(|value| format!(", has ends-at {value}"))
             .unwrap_or_default();
 
         let query = format!(
             "match $contract isa contract, has graph-id {},              $target isa {target_type}, has graph-id {};              insert $assignment (contract: $contract, target: $target)              isa contract-assignment, has graph-id {}, has starts-at {},              has attributed-at {}{};",
-            Self::string_literal(contract_id)?,
-            Self::string_literal(target_id)?,
-            Self::string_literal(id)?,
-            Self::date_literal(starts_at)?,
-            Self::date_literal(attributed_at)?,
+            TypeqlLiteral::string(contract_id)?,
+            TypeqlLiteral::string(target_id)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::date(starts_at)?,
+            TypeqlLiteral::date(attributed_at)?,
             end,
         );
 

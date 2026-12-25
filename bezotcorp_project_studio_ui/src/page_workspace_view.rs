@@ -1,13 +1,10 @@
 use iced::widget::{button, column, container, row, text};
 use iced::{Element, Fill};
 
+use bezotcorp_site_common::{CardItemField, Locale, PageBlockField, PageField};
 use bezotcorp_site_common::{CardItem, PageBlock, PageBlockKind, PageLocaleEditor};
 
-use crate::card_item_field::CardItemField;
-use crate::locale::Locale;
 use crate::message::Message;
-use crate::page_block_field::PageBlockField;
-use crate::page_field::PageField;
 use crate::preview_view::real_preview_panel;
 use crate::studio_state::StudioState;
 use crate::styles::accent_panel_style;
@@ -17,7 +14,7 @@ use crate::widgets::{
 
 pub(crate) fn page_workspace_view(state: &StudioState) -> Element<'_, Message> {
     let editor = &state.page_editor;
-    let will_publish = editor.fr.status == "published" || editor.en.status == "published";
+    let will_publish = editor.has_published_locale();
     let save_label = save_button_label(
         state.saving,
         will_publish,
@@ -31,8 +28,8 @@ pub(crate) fn page_workspace_view(state: &StudioState) -> Element<'_, Message> {
             section_title("Page"),
             current_page_banner(state, save_label),
             real_preview_panel(state),
-            page_locale_view("Version française", &editor.fr, Locale::French),
-            page_locale_view("Version anglaise", &editor.en, Locale::English),
+            page_locale_view("Version française", editor.locale(Locale::French), Locale::French),
+            page_locale_view("Version anglaise", editor.locale(Locale::English), Locale::English),
         ]
         .spacing(14),
     )
@@ -60,7 +57,7 @@ fn current_page_banner<'a>(state: &'a StudioState, save_label: String) -> Elemen
             row![
                 metadata_input(
                     "Identifiant (id)",
-                    &state.page_editor.id,
+                    state.page_editor.id(),
                     Message::PageIdChanged
                 ),
                 metadata_value("Sélection bibliothèque", selected),
@@ -111,7 +108,7 @@ fn page_locale_view<'a>(
         column![
             row![
                 text(title).size(18),
-                status_chip(format!("Statut : {}", editor.status)),
+                status_chip(format!("Statut : {}", editor.status())),
             ]
             .spacing(10),
             row![
@@ -120,18 +117,18 @@ fn page_locale_view<'a>(
             ]
             .spacing(8),
             row![
-                page_field_input("Slug", &editor.slug, locale, PageField::Slug),
+                page_field_input("Slug", editor.slug(), locale, PageField::Slug),
                 page_field_input(
                     "Date de mise à jour",
-                    &editor.updated_at,
+                    editor.updated_at(),
                     locale,
                     PageField::UpdatedAt
                 ),
             ]
             .spacing(10),
             seo_editor_view(editor, locale),
-            reading_preview_view(&editor.blocks),
-            block_list_view(locale, &editor.blocks),
+            reading_preview_view(editor.blocks()),
+            block_list_view(locale, editor.blocks()),
         ]
         .spacing(10),
     )
@@ -142,27 +139,27 @@ fn seo_editor_view(editor: &PageLocaleEditor, locale: Locale) -> Element<'_, Mes
         column![
             text("SEO").size(16),
             row![
-                page_field_input("Titre SEO", &editor.title, locale, PageField::Title),
-                page_field_input("Robots", &editor.robots, locale, PageField::Robots),
+                page_field_input("Titre SEO", editor.title(), locale, PageField::Title),
+                page_field_input("Robots", editor.robots(), locale, PageField::Robots),
             ]
             .spacing(10),
             page_field_input(
                 "Description SEO",
-                &editor.description,
+                editor.description(),
                 locale,
                 PageField::Description
             ),
             row![
-                page_field_input("Titre OG", &editor.og_title, locale, PageField::OgTitle),
+                page_field_input("Titre OG", editor.og_title(), locale, PageField::OgTitle),
                 page_field_input(
                     "Description OG",
-                    &editor.og_description,
+                    editor.og_description(),
                     locale,
                     PageField::OgDescription
                 ),
             ]
             .spacing(10),
-            page_field_input("Image OG", &editor.og_image, locale, PageField::OgImage),
+            page_field_input("Image OG", editor.og_image(), locale, PageField::OgImage),
         ]
         .spacing(8),
     )
@@ -226,8 +223,8 @@ fn block_reading_preview(block: &PageBlock) -> Element<'_, Message> {
             for item in items {
                 grid = grid.push(
                     column![
-                        text(item.title.clone()).size(14),
-                        text(item.text.clone()).size(12),
+                        text(item.title().to_string()).size(14),
+                        text(item.text().to_string()).size(12),
                     ]
                     .spacing(2),
                 );
@@ -506,7 +503,7 @@ fn card_grid_editor_view(
             row![
                 card_item_input(
                     "Titre",
-                    &item.title,
+                    item.title(),
                     locale,
                     block_index,
                     item_index,
@@ -514,7 +511,7 @@ fn card_grid_editor_view(
                 ),
                 card_item_input(
                     "Texte",
-                    &item.text,
+                    item.text(),
                     locale,
                     block_index,
                     item_index,
@@ -522,7 +519,7 @@ fn card_grid_editor_view(
                 ),
                 card_item_input(
                     "Outil (id)",
-                    &item.tool,
+                    item.tool(),
                     locale,
                     block_index,
                     item_index,
@@ -530,7 +527,7 @@ fn card_grid_editor_view(
                 ),
                 card_item_input(
                     "Lien",
-                    &item.href,
+                    item.href(),
                     locale,
                     block_index,
                     item_index,

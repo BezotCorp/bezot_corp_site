@@ -1,3 +1,4 @@
+use bezotcorp_site_common::Locale;
 use serde_json::json;
 
 use crate::draft_generator::{
@@ -24,28 +25,28 @@ fn builds_an_editor_state_from_a_well_formed_model_reply() {
 
     let editor = editor_from_value(value).unwrap();
 
-    assert!(editor.id.starts_with("ai-editorial-"));
-    assert_eq!(editor.status, "draft");
-    assert_eq!(editor.author, "BezotCorp AI");
-    assert_eq!(editor.fr.title, "Édito IA : Titre FR");
+    assert!(editor.id().starts_with("ai-editorial-"));
+    assert_eq!(editor.status(), "draft");
+    assert_eq!(editor.author(), "BezotCorp AI");
+    assert_eq!(editor.locale(Locale::French).title(), "Édito IA : Titre FR");
     assert_eq!(
-        editor.fr.subtitle,
+        editor.locale(Locale::French).subtitle(),
         "Texte généré par IA, relu et publié par BezotCorp."
     );
-    assert_eq!(editor.fr.slug, "blog/titre-fr");
+    assert_eq!(editor.locale(Locale::French).slug(), "blog/titre-fr");
     assert_eq!(
-        editor.fr.paragraphs,
+        editor.locale(Locale::French).paragraphs(),
         vec![
             "Paragraphe FR un".to_string(),
             "Paragraphe FR deux".to_string()
         ]
     );
-    assert_eq!(editor.en.title, "AI Editorial: Title EN");
+    assert_eq!(editor.locale(Locale::English).title(), "AI Editorial: Title EN");
     assert_eq!(
-        editor.en.subtitle,
+        editor.locale(Locale::English).subtitle(),
         "AI-generated, reviewed, and published by BezotCorp."
     );
-    assert_eq!(editor.en.paragraphs, vec!["Paragraph EN".to_string()]);
+    assert_eq!(editor.locale(Locale::English).paragraphs(), vec!["Paragraph EN".to_string()]);
 }
 
 #[test]
@@ -80,7 +81,7 @@ fn draft_content_is_unescaped() {
     let editor = editor_from_value(value).unwrap();
 
     assert_eq!(
-        editor.fr.paragraphs,
+        editor.locale(Locale::French).paragraphs(),
         vec!["L'article parle de Rust & WebAssembly.".to_string()]
     );
 }
@@ -119,10 +120,10 @@ fn assisted_draft_has_no_editorial_branding() {
 
     let editor = build_editor(value, false).unwrap();
 
-    assert!(!editor.id.starts_with("ai-editorial-"));
-    assert_eq!(editor.status, "draft");
-    assert_eq!(editor.fr.title, "Titre FR");
-    assert_eq!(editor.en.title, "Title EN");
+    assert!(!editor.id().starts_with("ai-editorial-"));
+    assert_eq!(editor.status(), "draft");
+    assert_eq!(editor.locale(Locale::French).title(), "Titre FR");
+    assert_eq!(editor.locale(Locale::English).title(), "Title EN");
 }
 
 #[test]

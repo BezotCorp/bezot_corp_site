@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use bezotcorp_site_common::{new_uuid, today_yyyy_mm_dd, PostEditorState};
+use bezotcorp_site_common::{new_uuid, today_yyyy_mm_dd, Locale, PostEditorState};
 
 use crate::collaborators::{
     ContributionMessage, ContributionTarget, Experience, Identity, Mission,
@@ -78,7 +78,7 @@ impl<'a> ContributionRun<'a> {
 
     fn begin(&self, selected_article: &PostEditorState, today: &str) -> io::Result<MissionStart> {
         match Mission::load(&self.state_directory)? {
-            Some(mission) if mission.article().id == selected_article.id => {
+            Some(mission) if mission.article().id() == selected_article.id() => {
                 if let Some(url) = mission.pull_request() {
                     return Ok(MissionStart::Submitted(url.to_string()));
                 }
@@ -125,9 +125,9 @@ impl<'a> ContributionRun<'a> {
 
         let mut article = selected_article.clone();
 
-        article.author = self.identity.full_name();
-        article.date = today.to_string();
-        article.status = "published".to_string();
+        article.change_author(self.identity.full_name());
+        article.change_date(today.to_string());
+        article.publish();
 
         let message = ContributionMessage::generate(
             self.model,
@@ -176,8 +176,8 @@ impl<'a> ContributionRun<'a> {
             let tree = self.repository.prepare_content(
                 mission.branch(),
                 &content_root,
-                &mission.article().date,
-                &mission.article().id,
+                mission.article().date(),
+                mission.article().id(),
             )?;
 
             mission.record_prepared_tree(tree);
@@ -237,8 +237,8 @@ impl<'a> ContributionRun<'a> {
 
         Experience::ContributionSubmitted {
             date: mission.date().to_string(),
-            article_id: mission.article().id.clone(),
-            title: mission.article().fr.title.clone(),
+            article_id: mission.article().id().to_string(),
+            title: mission.article().locale(Locale::French).title().to_string(),
             pull_request: url.clone(),
         }
         .record(&self.state_directory)?;

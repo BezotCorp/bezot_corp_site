@@ -5,6 +5,7 @@ use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, RelativePath, Json, File};
 use serde_json::Value;
 
+use bezotcorp_site_common::Locale;
 use crate::gone_route_writer::record_gone_route;
 use crate::post_reader::load_post_editor;
 
@@ -12,7 +13,7 @@ pub(crate) fn delete_post(project_root: &Path, post_id: &str) -> io::Result<()> 
     let editor = load_post_editor(project_root, post_id)?;
 
     let project = Directory::open(project_root)?;
-    let post_relative_path = format!("posts/{}/{}.json", editor.date, editor.id);
+    let post_relative_path = format!("posts/{}/{}.json", editor.date(), editor.id());
     let post_path = RelativePath::new(format!("content/blog/{post_relative_path}"))?;
 
     File::remove(&project, &post_path)?;
@@ -22,16 +23,16 @@ pub(crate) fn delete_post(project_root: &Path, post_id: &str) -> io::Result<()> 
         &post_relative_path,
     )?;
 
-    if editor.status == "published" {
+    if editor.status() == "published" {
         record_gone_route(
             project_root,
             bezotcorp_site_common::FRENCH_LOCALE,
-            &editor.fr.slug,
+            editor.locale(Locale::French).slug(),
         )?;
         record_gone_route(
             project_root,
             bezotcorp_site_common::ENGLISH_LOCALE,
-            &editor.en.slug,
+            editor.locale(Locale::English).slug(),
         )?;
     }
 

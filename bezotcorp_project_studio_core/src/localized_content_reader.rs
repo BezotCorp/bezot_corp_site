@@ -21,7 +21,7 @@ pub(crate) fn read_page_locales(
         locales.push(localized_summary(locale, metadata, &content)?);
     }
 
-    locales.sort_by(|left, right| left.locale.cmp(&right.locale));
+    locales.sort_by(|left, right| left.locale().cmp(right.locale()));
     Ok(locales)
 }
 
@@ -58,22 +58,12 @@ pub(crate) fn localized_summary(
         .and_then(Value::as_array)
         .map_or(0, Vec::len);
 
-    Ok(LocalizedContentSummary {
-        locale: locale.to_string(),
+    Ok(LocalizedContentSummary::new(
+        locale.to_string(),
         status,
         title,
         slug,
         updated_at,
         block_count,
-    })
-}
-
-pub(crate) fn entry_status(locales: &[LocalizedContentSummary]) -> String {
-    if locales.iter().any(|locale| locale.status == "published") {
-        "published".to_string()
-    } else if let Some(locale) = locales.first() {
-        locale.status.clone()
-    } else {
-        "unknown".to_string()
-    }
+    ))
 }

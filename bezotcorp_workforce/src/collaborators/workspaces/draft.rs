@@ -2,7 +2,7 @@ use std::io;
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::PostEditorState;
+use bezotcorp_site_common::{Locale, PostEditorState};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Draft {
@@ -24,8 +24,8 @@ impl Draft {
 
     pub(crate) fn summary(&self) -> serde_json::Value {
         serde_json::json!({
-            "id": self.article.id,
-            "title": self.article.fr.title,
+            "id": self.article.id(),
+            "title": self.article.locale(Locale::French).title(),
             "scheduled_date": self.scheduled_date,
             "submitted_pull_request": self.submitted_pull_request,
             "abandoned": self.abandoned,
@@ -33,7 +33,7 @@ impl Draft {
     }
 
     pub(crate) fn id(&self) -> &str {
-        &self.article.id
+        self.article.id()
     }
 
     pub(crate) fn article(&self) -> &PostEditorState {
@@ -65,10 +65,8 @@ impl Draft {
     pub(crate) fn revise(&mut self, mut article: PostEditorState) -> io::Result<()> {
         self.require_editable()?;
 
-        article.id = self.article.id.clone();
-        article.author = self.article.author.clone();
-        article.date = self.article.date.clone();
-        article.status = "draft".to_string();
+        article.continue_from(&self.article);
+        article.mark_draft();
 
         self.article = article;
 

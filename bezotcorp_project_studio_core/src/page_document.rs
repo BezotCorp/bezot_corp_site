@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use bezotcorp_site_common::{PageBlock, PageEditorState, PageLocaleEditor};
+use bezotcorp_site_common::{Locale, PageBlock, PageEditorState, PageLocaleEditor};
 
 #[derive(Debug, Serialize)]
 pub(crate) struct PageIndexDocument {
@@ -41,11 +41,11 @@ impl From<&PageEditorState> for PageIndexDocument {
         let mut locales = BTreeMap::new();
         locales.insert(
             bezotcorp_site_common::FRENCH_LOCALE.to_string(),
-            PageLocaleIndexDocument::from(&editor.fr),
+            PageLocaleIndexDocument::from(editor.locale(Locale::French)),
         );
         locales.insert(
             bezotcorp_site_common::ENGLISH_LOCALE.to_string(),
-            PageLocaleIndexDocument::from(&editor.en),
+            PageLocaleIndexDocument::from(editor.locale(Locale::English)),
         );
 
         Self { locales }
@@ -55,8 +55,8 @@ impl From<&PageEditorState> for PageIndexDocument {
 impl From<&PageLocaleEditor> for PageLocaleIndexDocument {
     fn from(editor: &PageLocaleEditor) -> Self {
         Self {
-            status: editor.status.clone(),
-            updated_at: editor.updated_at.clone(),
+            status: editor.status().to_string(),
+            updated_at: editor.updated_at().to_string(),
         }
     }
 }
@@ -64,16 +64,16 @@ impl From<&PageLocaleEditor> for PageLocaleIndexDocument {
 impl From<&PageLocaleEditor> for PageLocaleContentDocument {
     fn from(editor: &PageLocaleEditor) -> Self {
         Self {
-            slug: editor.slug.clone(),
+            slug: editor.slug().to_string(),
             seo: PageSeoDocument {
-                title: editor.title.clone(),
-                description: editor.description.clone(),
-                robots: editor.robots.clone(),
-                og_title: editor.og_title.clone(),
-                og_description: editor.og_description.clone(),
-                og_image: editor.og_image.clone(),
+                title: editor.title().to_string(),
+                description: editor.description().to_string(),
+                robots: editor.robots().to_string(),
+                og_title: editor.og_title().to_string(),
+                og_description: editor.og_description().to_string(),
+                og_image: editor.og_image().to_string(),
             },
-            blocks: editor.blocks.clone(),
+            blocks: editor.blocks().to_vec(),
         }
     }
 }

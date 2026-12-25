@@ -16,7 +16,7 @@ const MAXIMUM_BYTES: usize = 16384;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::collaborators) struct AssignmentTransition {
+pub(crate) struct AssignmentTransition {
     operation_id: String,
     date: String,
     previous: Assignment,
@@ -26,7 +26,7 @@ pub(in crate::collaborators) struct AssignmentTransition {
 impl AssignmentTransition {
     // The caller must hold the tool administration lock.
     // Creating a transition additionally requires the session lock.
-    pub(in crate::collaborators) fn begin(
+    pub(crate) fn begin(
         directory: &Path,
         previous: Assignment,
         next: Assignment,
@@ -66,7 +66,7 @@ impl AssignmentTransition {
         Self::recover(directory)
     }
 
-    pub(in crate::collaborators) fn recover(
+    pub(crate) fn recover(
         directory: &Path,
     ) -> io::Result<()> {
         let storage = Directory::open(directory)?;

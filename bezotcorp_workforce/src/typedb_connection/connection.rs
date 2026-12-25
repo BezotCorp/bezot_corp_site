@@ -1,6 +1,14 @@
+mod entities;
+mod queries;
+mod relations;
+mod schema;
+
 use std::{env, error::Error};
 
-use typedb_driver::{Addresses, Credentials, DriverOptions, DriverTlsConfig, TypeDBDriver};
+use futures_util::TryStreamExt;
+use typedb_driver::{
+    Addresses, Credentials, DriverOptions, DriverTlsConfig, TransactionType, TypeDBDriver,
+};
 
 pub(crate) struct Connection {
     driver: TypeDBDriver,
@@ -27,5 +35,38 @@ impl Connection {
         .await?;
 
         Ok(Self { driver, database })
+    }
+
+    async fn execute_read_documents(
+        &self,
+        query: &str,
+    ) -> Result<Vec<String>, Box<dyn Error>> {
+        let transaction = self
+            .driver
+            .transaction(&self.database, TransactionType::Read)
+            .await?;
+
+        let documents = transaction
+            .query(query)
+            .await?
+            .into_documents()
+            .try_collect::<Vec<_>>()
+            .await?;
+
+        Ok(documents
+            .into_iter()
+            .map(|document| document.into_json().to_string())
+            .collect())
+    }
+
+    async fn execute_write(&self, query: &str) -> Result<(), Box<dyn Error>> {
+        let transaction = self
+            .driver
+            .transaction(&self.database, TransactionType::Write)
+            .await?;
+
+        transaction.query(query).await?;
+        transaction.commit().await?;
+        Ok(())
     }
 }

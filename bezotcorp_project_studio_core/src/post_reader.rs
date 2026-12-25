@@ -49,14 +49,14 @@ fn editor_from_post(post: &Value) -> io::Result<PostEditorState> {
             ))
         })?;
 
-    Ok(PostEditorState {
-        id: string_field(post, "id")?.to_string(),
-        date: string_field(post, "publishedAt")?.to_string(),
-        status: string_field(post, "status")?.to_string(),
-        author: string_field(post, "author")?.to_string(),
-        fr: locale_editor_from_value(fr)?,
-        en: locale_editor_from_value(en)?,
-    })
+    Ok(PostEditorState::new(
+        string_field(post, "id")?.to_string(),
+        string_field(post, "publishedAt")?.to_string(),
+        string_field(post, "status")?.to_string(),
+        string_field(post, "author")?.to_string(),
+        locale_editor_from_value(fr)?,
+        locale_editor_from_value(en)?,
+    ))
 }
 
 fn locale_editor_from_value(locale: &Value) -> io::Result<PostLocaleEditor> {
@@ -65,31 +65,28 @@ fn locale_editor_from_value(locale: &Value) -> io::Result<PostLocaleEditor> {
         .and_then(Value::as_object)
         .ok_or_else(|| invalid_data("locale seo must be an object"))?;
 
-    Ok(PostLocaleEditor {
-        title: seo
-            .get("title")
+    let seo_field = |field: &str| {
+        seo.get(field)
             .and_then(Value::as_str)
             .unwrap_or("")
-            .to_string(),
-        subtitle: hero_field(locale, "subtitle").unwrap_or_default(),
-        slug: string_field(locale, "slug")?.to_string(),
-        description: seo
-            .get("description")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
-        og_image: seo
-            .get("ogImage")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
-        paragraphs: all_paragraphs(locale),
-        affiliate_title: affiliate_field(locale, "title").unwrap_or_default(),
-        affiliate_text: affiliate_field(locale, "text").unwrap_or_default(),
-        affiliate_url: affiliate_field(locale, "url").unwrap_or_default(),
-        affiliate_label: affiliate_field(locale, "label").unwrap_or_default(),
-        affiliate_disclosure: affiliate_field(locale, "disclosure").unwrap_or_default(),
-    })
+            .to_string()
+    };
+
+    Ok(PostLocaleEditor::new(
+        seo_field("title"),
+        string_field(locale, "slug")?.to_string(),
+        seo_field("description"),
+        all_paragraphs(locale),
+    )
+    .with_subtitle(hero_field(locale, "subtitle").unwrap_or_default())
+    .with_og_image(seo_field("ogImage"))
+    .with_affiliate(
+        affiliate_field(locale, "title").unwrap_or_default(),
+        affiliate_field(locale, "text").unwrap_or_default(),
+        affiliate_field(locale, "url").unwrap_or_default(),
+        affiliate_field(locale, "label").unwrap_or_default(),
+        affiliate_field(locale, "disclosure").unwrap_or_default(),
+    ))
 }
 
 fn all_paragraphs(locale: &Value) -> Vec<String> {

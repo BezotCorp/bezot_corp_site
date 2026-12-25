@@ -1,27 +1,24 @@
 use crate::ai_task::AiTask;
-use crate::card_item_field::{self, CardItemField};
 use crate::content_kind_filter::ContentKindFilter;
 use crate::content_loader::load_content_entries;
 use crate::editor_target::EditorTarget;
 use crate::editorial_ai_client::{OllamaModel, PostReview};
-use crate::locale::{self, Locale};
+use bezotcorp_site_common::Locale;
 use crate::media_client::{self, MediaAsset};
 use crate::media_task::MediaTask;
 use crate::page::Page;
-use crate::page_block_field::{self, PageBlockField};
-use crate::page_field::{self, PageField};
 use crate::page_reader::load_page_editor;
 use crate::page_writer::delete_page_with_core;
-use crate::post_field::{self, PostField};
 use crate::post_reader::load_post_editor;
 use crate::post_writer::delete_post_with_core;
 use crate::preview_client::PreviewSession;
 use crate::studio_state::StudioState;
 use crate::{
-    apply_monetized_template, apply_seo_template, clear_affiliate_fields, prepare_site,
+    prepare_site,
     preview_client,
 };
-use bezotcorp_site_common::{PageBlockKind, PostEditorState};
+use bezotcorp_site_common::{CardItemField, PageBlockField, PageField};
+use bezotcorp_site_common::{PageBlockKind, PostEditorState, PostField};
 
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
@@ -130,7 +127,7 @@ impl Message {
                 state.ai_task = AiTask::Idle;
                 match *result {
                     Ok(editor) => {
-                        state.notice = Some(format!("Brouillon IA créé : {}.", editor.id));
+                        state.notice = Some(format!("Brouillon IA créé : {}.", editor.id()));
                         state.post_editor = editor;
                         state.editor_target = EditorTarget::Post;
                         state.selected_entry_id = None;
@@ -220,8 +217,8 @@ impl Message {
                 let selected_kind = state
                     .entries
                     .iter()
-                    .find(|entry| entry.id == id)
-                    .map(|entry| entry.kind.as_str());
+                    .find(|entry| entry.id() == id)
+                    .map(|entry| entry.kind());
 
                 state.selected_entry_id = Some(id);
                 state.confirm_delete = false;
@@ -302,62 +299,42 @@ impl Message {
             }
             Self::PreviousPage => state.previous_page(),
             Self::NextPage => state.next_page(),
-            Self::MarkDraft => state.post_editor.status = "draft".to_string(),
-            Self::MarkPublished => state.post_editor.status = "published".to_string(),
-            Self::MarkArchived => state.post_editor.status = "archived".to_string(),
+            Self::MarkDraft => state.post_editor.mark_draft(),
+            Self::MarkPublished => state.post_editor.publish(),
+            Self::MarkArchived => state.post_editor.archive(),
             Self::ApplySeoTemplate => {
-                apply_seo_template(&mut state.post_editor);
+                state.post_editor.apply_seo_template();
                 state.notice = Some("Modèle SEO appliqué.".to_string());
                 state.error = None;
             }
             Self::ApplyMonetizedTemplate => {
-                apply_monetized_template(&mut state.post_editor);
+                state.post_editor.apply_monetized_template();
                 state.notice = Some("Modèle monétisé appliqué.".to_string());
                 state.error = None;
             }
             Self::ClearAffiliateFields => {
-                clear_affiliate_fields(&mut state.post_editor.fr);
-                clear_affiliate_fields(&mut state.post_editor.en);
+                state.post_editor.clear_affiliate();
                 state.notice = Some("Champs affiliation vidés.".to_string());
                 state.error = None;
             }
-            Self::PostDateChanged(value) => state.post_editor.date = value,
-            Self::PostStatusChanged(value) => state.post_editor.status = value,
-            Self::PostAuthorChanged(value) => state.post_editor.author = value,
+            Self::PostDateChanged(value) => state.post_editor.change_date(value),
+            Self::PostStatusChanged(value) => state.post_editor.change_status(value),
+            Self::PostAuthorChanged(value) => state.post_editor.change_author(value),
             Self::PostFieldChanged(locale, field, value) => {
-                *post_field::PostField::field_mut(
-                    locale::locale_mut(&mut state.post_editor, locale),
-                    field,
-                ) = value;
+                state.post_editor.change_field(locale, field, value);
             }
-            Self::AddParagraph(locale) => {
-                locale::locale_mut(&mut state.post_editor, locale)
-                    .paragraphs
-                    .push(String::new());
-            }
+            Self::AddParagraph(locale) => state.post_editor.add_paragraph(locale),
             Self::RemoveParagraph(locale, index) => {
-                let paragraphs = &mut locale::locale_mut(&mut state.post_editor, locale).paragraphs;
-                if index < paragraphs.len() {
-                    paragraphs.remove(index);
-                }
+                state.post_editor.remove_paragraph(locale, index);
             }
             Self::MoveParagraphUp(locale, index) => {
-                let paragraphs = &mut locale::locale_mut(&mut state.post_editor, locale).paragraphs;
-                if index > 0 && index < paragraphs.len() {
-                    paragraphs.swap(index - 1, index);
-                }
+                state.post_editor.move_paragraph_up(locale, index);
             }
             Self::MoveParagraphDown(locale, index) => {
-                let paragraphs = &mut locale::locale_mut(&mut state.post_editor, locale).paragraphs;
-                if index + 1 < paragraphs.len() {
-                    paragraphs.swap(index, index + 1);
-                }
+                state.post_editor.move_paragraph_down(locale, index);
             }
             Self::ParagraphChanged(locale, index, value) => {
-                let paragraphs = &mut locale::locale_mut(&mut state.post_editor, locale).paragraphs;
-                if let Some(paragraph) = paragraphs.get_mut(index) {
-                    *paragraph = value;
-                }
+                state.post_editor.change_paragraph(locale, index, value);
             }
             Self::PostSaved(result) => {
                 state.saving = false;
@@ -390,7 +367,7 @@ impl Message {
                     return;
                 }
 
-                let post_id = state.post_editor.id.clone();
+                let post_id = state.post_editor.id().to_string();
                 state.confirm_delete = false;
 
                 match delete_post_with_core(&state.project_root, &post_id) {
@@ -411,93 +388,37 @@ impl Message {
                 }
             }
 
-            Self::PageIdChanged(value) => state.page_editor.id = value,
+            Self::PageIdChanged(value) => state.page_editor.change_id(value),
             Self::PageFieldChanged(locale, field, value) => {
-                *page_field::field_mut(
-                    locale::page_locale_mut(&mut state.page_editor, locale),
-                    field,
-                ) = value;
+                state.page_editor.change_field(locale, field, value);
             }
-            Self::MarkPageDraft(locale) => {
-                locale::page_locale_mut(&mut state.page_editor, locale).status =
-                    "draft".to_string();
-            }
-            Self::MarkPagePublished(locale) => {
-                locale::page_locale_mut(&mut state.page_editor, locale).status =
-                    "published".to_string();
-            }
-            Self::AddPageBlock(locale, kind) => {
-                locale::page_locale_mut(&mut state.page_editor, locale)
-                    .blocks
-                    .push(kind.new_block());
-            }
-            Self::RemovePageBlock(locale, index) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if index < blocks.len() {
-                    blocks.remove(index);
-                }
-            }
-            Self::MovePageBlockUp(locale, index) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if index > 0 && index < blocks.len() {
-                    blocks.swap(index - 1, index);
-                }
-            }
+            Self::MarkPageDraft(locale) => state.page_editor.mark_draft(locale),
+            Self::MarkPagePublished(locale) => state.page_editor.publish_locale(locale),
+            Self::AddPageBlock(locale, kind) => state.page_editor.add_block(locale, kind),
+            Self::RemovePageBlock(locale, index) => state.page_editor.remove_block(locale, index),
+            Self::MovePageBlockUp(locale, index) => state.page_editor.move_block_up(locale, index),
             Self::MovePageBlockDown(locale, index) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if index + 1 < blocks.len() {
-                    blocks.swap(index, index + 1);
-                }
+                state.page_editor.move_block_down(locale, index);
             }
             Self::PageBlockTextChanged(locale, index, field, value) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if let Some(block) = blocks.get_mut(index)
-                    && let Some(target) = page_block_field::text_field_mut(block, field)
-                {
-                    *target = value;
-                }
+                state.page_editor.change_block_text(locale, index, field, value);
             }
             Self::PageBlockNumberChanged(locale, index, field, value) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if let Some(block) = blocks.get_mut(index)
-                    && let Some(target) = page_block_field::number_field_mut(block, field)
-                {
-                    *target = value.trim().parse().ok();
-                }
+                state.page_editor.change_block_number(locale, index, field, &value);
             }
             Self::PageBlockFlagToggled(locale, index, field) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if let Some(block) = blocks.get_mut(index)
-                    && let Some(target) = page_block_field::flag_mut(block, field)
-                {
-                    *target = !*target;
-                }
+                state.page_editor.toggle_block_flag(locale, index, field);
             }
             Self::AddCardItem(locale, block_index) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if let Some(bezotcorp_site_common::PageBlock::CardGrid { items }) =
-                    blocks.get_mut(block_index)
-                {
-                    items.push(Default::default());
-                }
+                state.page_editor.add_card(locale, block_index);
             }
             Self::RemoveCardItem(locale, block_index, item_index) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if let Some(bezotcorp_site_common::PageBlock::CardGrid { items }) =
-                    blocks.get_mut(block_index)
-                    && item_index < items.len()
-                {
-                    items.remove(item_index);
-                }
+                state.page_editor.remove_card(locale, block_index, item_index);
             }
             Self::CardItemFieldChanged(locale, block_index, item_index, field, value) => {
-                let blocks = &mut locale::page_locale_mut(&mut state.page_editor, locale).blocks;
-                if let Some(bezotcorp_site_common::PageBlock::CardGrid { items }) =
-                    blocks.get_mut(block_index)
-                    && let Some(item) = items.get_mut(item_index)
-                {
-                    *card_item_field::CardItemField::field_mut(item, field) = value;
-                }
+                state
+                    .page_editor
+                    .change_card(locale, block_index, item_index, field, value);
             }
             Self::PageSaved(result) => {
                 state.saving = false;
@@ -530,7 +451,7 @@ impl Message {
                     return;
                 }
 
-                let page_id = state.page_editor.id.clone();
+                let page_id = state.page_editor.id().to_string();
                 state.confirm_delete = false;
 
                 match delete_page_with_core(&state.project_root, &page_id) {

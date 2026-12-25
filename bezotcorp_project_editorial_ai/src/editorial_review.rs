@@ -1,6 +1,6 @@
 use std::{io, path::Path};
 
-use bezotcorp_site_common::invalid_data;
+use bezotcorp_site_common::{Locale, invalid_data};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -44,32 +44,32 @@ fn collect_reviews(project_root: &Path, model: &str) -> io::Result<Vec<PostRevie
     let entries = load_content_entries(project_root)?;
     let published_posts = entries
         .iter()
-        .filter(|entry| entry.kind == "post" && entry.status == "published");
+        .filter(|entry| entry.is_post() && entry.is_published());
 
     let mut reviews = Vec::new();
 
     for entry in published_posts {
-        let editor = match load_post_via_core(project_root, &entry.id) {
+        let editor = match load_post_via_core(project_root, entry.id()) {
             Ok(editor) => editor,
             Err(error) => {
-                eprintln!("could not load {}: {error}", entry.id);
+                eprintln!("could not load {}: {error}", entry.id());
                 continue;
             }
         };
 
-        let fr_body = editor.fr.paragraphs.join("\n\n");
-        let en_body = editor.en.paragraphs.join("\n\n");
+        let fr_body = editor.locale(Locale::French).paragraphs().join("\n\n");
+        let en_body = editor.locale(Locale::English).paragraphs().join("\n\n");
         let locales = [
             (
                 bezotcorp_site_common::FRENCH_LOCALE,
-                &editor.fr.title,
-                &editor.fr.description,
+                editor.locale(Locale::French).title(),
+                editor.locale(Locale::French).description(),
                 &fr_body,
             ),
             (
                 bezotcorp_site_common::ENGLISH_LOCALE,
-                &editor.en.title,
-                &editor.en.description,
+                editor.locale(Locale::English).title(),
+                editor.locale(Locale::English).description(),
                 &en_body,
             ),
         ];
@@ -77,13 +77,13 @@ fn collect_reviews(project_root: &Path, model: &str) -> io::Result<Vec<PostRevie
         for (locale, title, description, paragraph) in locales {
             match review_locale(model, title, description, paragraph) {
                 Ok(review) => reviews.push(PostReview {
-                    id: entry.id.clone(),
+                    id: entry.id().to_string(),
                     locale: locale.to_string(),
                     seo_score: review.seo_score,
                     needs_update: review.needs_update,
                     suggestions: review.suggestions,
                 }),
-                Err(error) => eprintln!("[{}/{locale}] review failed: {error}", entry.id),
+                Err(error) => eprintln!("[{}/{locale}] review failed: {error}", entry.id()),
             }
         }
     }

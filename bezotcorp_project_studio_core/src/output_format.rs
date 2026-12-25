@@ -35,17 +35,7 @@ impl OutputFormat {
             }
             Self::Text => {
                 for entry in entries {
-                    println!("{} {}", entry.kind, entry.id);
-                    for locale in &entry.locales {
-                        println!(
-                            "  {} [{}] {} /{} blocks:{}",
-                            locale.locale,
-                            locale.status,
-                            locale.title,
-                            locale.slug.trim_start_matches('/'),
-                            locale.block_count
-                        );
-                    }
+                    println!("{entry}");
                 }
             }
         }

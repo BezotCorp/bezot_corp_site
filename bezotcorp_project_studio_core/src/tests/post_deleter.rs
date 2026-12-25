@@ -1,6 +1,6 @@
 use std::fs;
 
-use bezotcorp_site_common::PostEditorState;
+use bezotcorp_site_common::{Locale, PostEditorState};
 use serde_json::Value;
 
 use crate::post_deleter::delete_post;
@@ -25,11 +25,11 @@ fn deletes_a_draft_post_without_recording_a_gone_route() {
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date)
-        .join(format!("{}.json", editor.id));
+        .join(&editor.date())
+        .join(format!("{}.json", editor.id()));
     assert!(post_path.exists());
 
-    delete_post(&project_root, &editor.id).unwrap();
+    delete_post(&project_root, &editor.id()).unwrap();
 
     assert!(!post_path.exists());
     let index = read_json(&blog_dir.join("index.json")).unwrap();
@@ -60,22 +60,22 @@ fn deleting_a_published_post_records_gone_routes() {
     fs::write(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
 
     let mut editor = PostEditorState::default();
-    editor.status = "published".to_string();
+    editor.publish();
     save_post(&project_root, &editor).unwrap();
 
-    delete_post(&project_root, &editor.id).unwrap();
+    delete_post(&project_root, &editor.id()).unwrap();
 
     let gone = read_json(&project_root.join("content/gone-routes.json")).unwrap();
     let routes = gone.as_array().unwrap();
     assert!(
         routes
             .iter()
-            .any(|value| value.as_str() == Some(format!("/fr-fr/{}", editor.fr.slug).as_str()))
+            .any(|value| value.as_str() == Some(format!("/fr-fr/{}", editor.locale(Locale::French).slug()).as_str()))
     );
     assert!(
         routes
             .iter()
-            .any(|value| value.as_str() == Some(format!("/en-us/{}", editor.en.slug).as_str()))
+            .any(|value| value.as_str() == Some(format!("/en-us/{}", editor.locale(Locale::English).slug()).as_str()))
     );
 
     fs::remove_dir_all(project_root).unwrap();

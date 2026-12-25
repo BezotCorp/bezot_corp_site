@@ -3,17 +3,16 @@ use iced::{
     widget::{button, column, container, row, scrollable, text, text_input},
 };
 
-use bezotcorp_site_common::{PostEditorState, PostLocaleEditor, PostQualityReport};
+use bezotcorp_site_common::{Locale};
+use bezotcorp_site_common::{PostEditorState, PostField, PostLocaleEditor, PostQualityReport};
 
 use crate::ai_view::ai_page_view;
 use crate::content_kind_filter::ContentKindFilter;
 use crate::editor_target::EditorTarget;
-use crate::locale::Locale;
 use crate::media_view::media_page_view;
 use crate::message::Message;
 use crate::page::Page;
 use crate::page_workspace_view::page_workspace_view;
-use crate::post_field::PostField;
 use crate::preview_view::real_preview_panel;
 use crate::studio_state::StudioState;
 use crate::styles::{
@@ -127,14 +126,14 @@ fn notification_view<'a>(label: &'a str, value: &'a str) -> Element<'a, Message>
 }
 
 fn dashboard_page_view(state: &StudioState) -> Element<'_, Message> {
-    let published = count_entries(state, |entry| entry.status == "published");
-    let drafts = count_entries(state, |entry| entry.status == "draft");
-    let archived = count_entries(state, |entry| entry.status == "archived");
-    let pages = count_entries(state, |entry| entry.kind == "page");
-    let posts = count_entries(state, |entry| entry.kind == "post");
+    let published = count_entries(state, ContentEntry::is_published);
+    let drafts = count_entries(state, ContentEntry::is_draft);
+    let archived = count_entries(state, ContentEntry::is_archived);
+    let pages = count_entries(state, ContentEntry::is_page);
+    let posts = count_entries(state, ContentEntry::is_post);
     let posts_total = posts.max(1);
     let posts_with_both_locales = count_entries(state, |entry| {
-        entry.kind == "post" && entry.locales.len() >= 2
+        entry.is_post() && entry.is_bilingual()
     });
     let posts_incomplete = posts.saturating_sub(posts_with_both_locales);
     let status_max = published.max(drafts).max(archived);
@@ -216,7 +215,7 @@ fn draft_posts_panel(state: &StudioState) -> Element<'_, Message> {
     let drafts = state
         .entries
         .iter()
-        .filter(|entry| entry.kind == "post" && entry.status == "draft");
+        .filter(|entry| entry.is_post() && entry.is_draft());
 
     let mut list = column![text("Brouillons à terminer").size(16)].spacing(8);
     let mut has_drafts = false;
@@ -224,17 +223,13 @@ fn draft_posts_panel(state: &StudioState) -> Element<'_, Message> {
     for entry in drafts {
         has_drafts = true;
         let title = entry
-            .locales
-            .iter()
-            .find(|locale| locale.locale == bezotcorp_site_common::FRENCH_LOCALE)
-            .or_else(|| entry.locales.first())
-            .map(|locale| locale.title.as_str())
-            .unwrap_or("(sans titre)");
+            .primary_locale()
+            .map_or("(sans titre)", |locale| locale.title());
 
         list = list.push(
             row![
-                text(format!("{title} · {}", entry.id)).size(13),
-                button("Ouvrir").on_press(Message::SelectEntry(entry.id.clone())),
+                text(format!("{title} · {}", entry.id())).size(13),
+                button("Ouvrir").on_press(Message::SelectEntry(entry.id().to_string())),
             ]
             .spacing(10),
         );
@@ -280,12 +275,12 @@ fn content_sidebar_view(state: &StudioState) -> Element<'_, Message> {
     let pages = state
         .entries
         .iter()
-        .filter(|entry| entry.kind == "page")
+        .filter(|entry| entry.is_page())
         .count();
     let posts = state
         .entries
         .iter()
-        .filter(|entry| entry.kind == "post")
+        .filter(|entry| entry.is_post())
         .count();
     let mut list = column![
         row![
@@ -349,34 +344,26 @@ fn entry_card<'a>(
     entry: &'a ContentEntry,
     selected_entry_id: Option<&str>,
 ) -> Element<'a, Message> {
-    let selected = selected_entry_id == Some(entry.id.as_str());
-    let primary_locale = entry
-        .locales
-        .iter()
-        .find(|locale| locale.locale == bezotcorp_site_common::FRENCH_LOCALE)
-        .or_else(|| entry.locales.first());
-    let title = primary_locale
-        .map(|locale| locale.title.as_str())
-        .unwrap_or("(sans titre)");
-    let slug = primary_locale
-        .map(|locale| locale.slug.as_str())
-        .unwrap_or("");
+    let selected = selected_entry_id == Some(entry.id());
+    let primary_locale = entry.primary_locale();
+    let title = primary_locale.map_or("(sans titre)", |locale| locale.title());
+    let slug = primary_locale.map_or("", |locale| locale.slug());
     let language_summary = entry
-        .locales
+        .locales()
         .iter()
-        .map(|locale| locale.locale.as_str())
+        .map(|locale| locale.locale())
         .collect::<Vec<_>>()
         .join(", ");
     let mut locales = column![];
 
-    for locale in &entry.locales {
+    for locale in entry.locales() {
         locales = locales.push(
             text(format!(
                 "{} · {} · /{} · {} bloc(s)",
-                locale.locale,
-                status_label(&locale.status),
-                locale.slug.trim_start_matches('/'),
-                locale.block_count
+                locale.locale(),
+                status_label(locale.status()),
+                locale.slug().trim_start_matches('/'),
+                locale.block_count()
             ))
             .size(12),
         );
@@ -385,16 +372,16 @@ fn entry_card<'a>(
     panel(
         column![
             row![
-                status_chip(content_kind_label(&entry.kind).to_string()),
-                status_chip(status_label(&entry.status).to_string()),
+                status_chip(content_kind_label(entry.kind()).to_string()),
+                status_chip(status_label(entry.status()).to_string()),
                 status_chip(language_summary),
             ]
             .spacing(8),
             text(title).size(18),
-            text(format!("{} · /{}", entry.id, slug.trim_start_matches('/'))).size(12),
+            text(format!("{} · /{}", entry.id(), slug.trim_start_matches('/'))).size(12),
             locales.spacing(4),
             button(if selected { "Sélectionné" } else { "Ouvrir" })
-                .on_press(Message::SelectEntry(entry.id.clone())),
+                .on_press(Message::SelectEntry(entry.id().to_string())),
         ]
         .spacing(8),
     )
@@ -435,7 +422,7 @@ fn post_workspace_view(state: &StudioState) -> Element<'_, Message> {
     let report = PostQualityReport::analyze(editor);
     let save_label = save_button_label(
         state.saving,
-        editor.status == "published",
+        editor.status() == "published",
         state.edited_post_exists(),
         "Mettre à jour l’article existant",
         "Enregistrer ce nouveau brouillon",
@@ -450,8 +437,8 @@ fn post_workspace_view(state: &StudioState) -> Element<'_, Message> {
                     quick_actions_view(),
                     publication_workflow_view(editor),
                     base_metadata_view(editor),
-                    locale_editor_view("Version française", &editor.fr, Locale::French),
-                    locale_editor_view("Version anglaise", &editor.en, Locale::English),
+                    locale_editor_view("Version française", editor.locale(Locale::French), Locale::French),
+                    locale_editor_view("Version anglaise", editor.locale(Locale::English), Locale::English),
                 ]
                 .spacing(14)
                 .width(Length::FillPortion(2)),
@@ -491,7 +478,7 @@ fn current_article_banner<'a>(state: &'a StudioState, save_label: String) -> Ele
     panel(
         column![
             text(format!("Mode : {mode}")).size(16),
-            text(format!("Article courant : {}", state.post_editor.id)).size(13),
+            text(format!("Article courant : {}", state.post_editor.id())).size(13),
             text(format!("Sélection bibliothèque : {selected}")).size(13),
             row![
                 button("Nouveau brouillon").on_press(Message::NewPost),
@@ -530,8 +517,8 @@ fn publication_workflow_view(editor: &PostEditorState) -> Element<'_, Message> {
         column![
             text("Workflow de publication").size(16),
             row![
-                status_chip(format!("Statut : {}", editor.status)),
-                status_chip(format!("Auteur : {}", editor.author)),
+                status_chip(format!("Statut : {}", editor.status())),
+                status_chip(format!("Auteur : {}", editor.author())),
             ]
             .spacing(8),
             row![
@@ -550,13 +537,13 @@ fn base_metadata_view(editor: &PostEditorState) -> Element<'_, Message> {
         column![
             text("Métadonnées").size(16),
             row![
-                metadata_value("Identifiant stable", &editor.id),
-                labeled_input("Date", &editor.date, Message::PostDateChanged),
+                metadata_value("Identifiant stable", editor.id()),
+                labeled_input("Date", editor.date(), Message::PostDateChanged),
             ]
             .spacing(10),
             row![
-                labeled_input("Statut", &editor.status, Message::PostStatusChanged),
-                labeled_input("Auteur", &editor.author, Message::PostAuthorChanged),
+                labeled_input("Statut", editor.status(), Message::PostStatusChanged),
+                labeled_input("Auteur", editor.author(), Message::PostAuthorChanged),
             ]
             .spacing(10),
         ]
@@ -580,29 +567,29 @@ fn locale_editor_view<'a>(
         column![
             text(title).size(18),
             row![
-                field_input("Titre", &editor.title, locale, PostField::Title),
-                field_input("Slug", &editor.slug, locale, PostField::Slug),
+                field_input("Titre", editor.title(), locale, PostField::Title),
+                field_input("Slug", editor.slug(), locale, PostField::Slug),
             ]
             .spacing(10),
             field_input(
                 "Sous-titre (affiché sous le titre — utilisé pour la mention « généré par IA » sur les édito IA)",
-                &editor.subtitle,
+                editor.subtitle(),
                 locale,
                 PostField::Subtitle
             ),
             field_input(
                 "Description SEO",
-                &editor.description,
+                editor.description(),
                 locale,
                 PostField::Description
             ),
             field_input(
                 "Image de partage (og:image, chemin public)",
-                &editor.og_image,
+                editor.og_image(),
                 locale,
                 PostField::OgImage
             ),
-            paragraphs_editor_view(&editor.paragraphs, locale),
+            paragraphs_editor_view(editor.paragraphs(), locale),
             monetization_editor_view(editor, locale),
         ]
         .spacing(10),
@@ -654,13 +641,13 @@ fn monetization_editor_view<'a>(
             row![
                 field_input(
                     "Titre encart",
-                    &editor.affiliate_title,
+                    editor.affiliate_title(),
                     locale,
                     PostField::AffiliateTitle
                 ),
                 field_input(
                     "Libellé bouton",
-                    &editor.affiliate_label,
+                    editor.affiliate_label(),
                     locale,
                     PostField::AffiliateLabel
                 ),
@@ -668,19 +655,19 @@ fn monetization_editor_view<'a>(
             .spacing(10),
             field_input(
                 "URL affiliée ou sponsorisée",
-                &editor.affiliate_url,
+                editor.affiliate_url(),
                 locale,
                 PostField::AffiliateUrl
             ),
             field_input(
                 "Texte encart",
-                &editor.affiliate_text,
+                editor.affiliate_text(),
                 locale,
                 PostField::AffiliateText
             ),
             field_input(
                 "Mention visible",
-                &editor.affiliate_disclosure,
+                editor.affiliate_disclosure(),
                 locale,
                 PostField::AffiliateDisclosure
             ),
@@ -706,19 +693,19 @@ fn field_input<'a>(
 
 fn editorial_score_view(report: &PostQualityReport) -> Element<'static, Message> {
     let checks = report
-        .checks
+        .checks()
         .iter()
-        .map(|check| checklist_line(check.label, check.passed))
+        .map(|check| checklist_line(check.label(), check.passed()))
         .collect::<Vec<_>>()
         .join("\n");
     let reading = format!(
         "{} min · FR {} mots · EN {} mots",
-        report.reading_minutes, report.french_words, report.english_words
+        report.reading_minutes(), report.french_words(), report.english_words()
     );
 
     panel(
         column![
-            text(format!("Score éditorial {}", report.score)).size(30),
+            text(format!("Score éditorial {}", report.score())).size(30),
             text("/ 100").size(14),
             text(reading).size(13),
             text(checks).size(13),
@@ -738,8 +725,8 @@ fn reading_preview_view(editor: &PostEditorState) -> Element<'_, Message> {
     panel(
         column![
             text("Aperçu de lecture").size(16),
-            locale_reading_preview("Français", &editor.fr),
-            locale_reading_preview("English", &editor.en),
+            locale_reading_preview("Français", editor.locale(Locale::French)),
+            locale_reading_preview("English", editor.locale(Locale::English)),
         ]
         .spacing(14),
     )
@@ -751,19 +738,19 @@ fn locale_reading_preview<'a>(
 ) -> Element<'a, Message> {
     let mut content = column![
         status_chip(label.to_string()),
-        text(editor.title.clone()).size(20),
+        text(editor.title().to_string()).size(20),
     ]
     .spacing(6);
 
-    if !editor.subtitle.trim().is_empty() {
-        content = content.push(text(editor.subtitle.clone()).size(13));
+    if !editor.subtitle().trim().is_empty() {
+        content = content.push(text(editor.subtitle().to_string()).size(13));
     }
 
-    for paragraph in &editor.paragraphs {
+    for paragraph in editor.paragraphs() {
         content = content.push(text(paragraph.clone()).size(13));
     }
 
-    if !editor.affiliate_url.trim().is_empty() {
+    if !editor.affiliate_url().trim().is_empty() {
         content = content.push(affiliate_reading_preview(editor));
     }
 
@@ -773,10 +760,10 @@ fn locale_reading_preview<'a>(
 fn affiliate_reading_preview(editor: &PostLocaleEditor) -> Element<'_, Message> {
     container(
         column![
-            text(editor.affiliate_disclosure.clone()).size(11),
-            text(editor.affiliate_title.clone()).size(15),
-            text(editor.affiliate_text.clone()).size(13),
-            status_chip(editor.affiliate_label.clone()),
+            text(editor.affiliate_disclosure().to_string()).size(11),
+            text(editor.affiliate_title().to_string()).size(15),
+            text(editor.affiliate_text().to_string()).size(13),
+            status_chip(editor.affiliate_label().to_string()),
         ]
         .spacing(6),
     )
@@ -790,7 +777,7 @@ fn publication_preview_view(
     editor: &PostEditorState,
     report: &PostQualityReport,
 ) -> Element<'static, Message> {
-    let advised_state = if report.score >= 75 {
+    let advised_state = if report.score() >= 75 {
         "publiable après relecture"
     } else {
         "à renforcer avant publication"
@@ -799,9 +786,9 @@ fn publication_preview_view(
     panel(
         column![
             text("Aperçu publication").size(16),
-            status_chip(format!("FR /{}", editor.fr.slug.trim_start_matches('/'))),
-            status_chip(format!("EN /{}", editor.en.slug.trim_start_matches('/'))),
-            status_chip(format!("Monétisation : {}", monetization_label(editor))),
+            status_chip(format!("FR /{}", editor.locale(Locale::French).slug().trim_start_matches('/'))),
+            status_chip(format!("EN /{}", editor.locale(Locale::English).slug().trim_start_matches('/'))),
+            status_chip(format!("Monétisation : {}", editor.monetization().label())),
             text(format!("Conseil : {advised_state}")).size(13),
         ]
         .spacing(8),
@@ -811,23 +798,11 @@ fn publication_preview_view(
 fn recommendations_view(report: &PostQualityReport) -> Element<'static, Message> {
     let mut list = column![text("Recommandations").size(16)].spacing(8);
 
-    for recommendation in &report.recommendations {
+    for recommendation in report.recommendations() {
         list = list.push(text(format!("• {recommendation}")).size(13));
     }
 
     panel(list)
-}
-
-fn monetization_label(editor: &PostEditorState) -> &'static str {
-    let fr = !editor.fr.affiliate_url.trim().is_empty();
-    let en = !editor.en.affiliate_url.trim().is_empty();
-
-    match (fr, en) {
-        (true, true) => "FR + EN",
-        (true, false) => "FR uniquement",
-        (false, true) => "EN uniquement",
-        (false, false) => "aucun encart",
-    }
 }
 
 fn content_kind_label(kind: &str) -> &'static str {

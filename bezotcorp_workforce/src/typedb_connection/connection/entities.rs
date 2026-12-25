@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use super::Connection;
+use crate::typedb_connection::{Connection, TypeqlLiteral};
 
 impl Connection {
     pub(crate) async fn create_organization(
@@ -9,14 +9,14 @@ impl Connection {
         name: &str,
         created_at: &str,
     ) -> Result<(), Box<dyn Error>> {
-        let created_at = Self::date_literal(created_at)?;
+        let created_at = TypeqlLiteral::date(created_at)?;
         let created_at = format!("{created_at}T00:00:00Z");
 
         let query = format!(
             "insert $organization isa organization,              has graph-id {},              has display-name {},              has created-at {};",
-            Self::string_literal(id)?,
-            Self::string_literal(name)?,
-            Self::datetime_literal(&created_at)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::string(name)?,
+            TypeqlLiteral::datetime(&created_at)?,
         );
 
         self.execute_write(&query).await
@@ -37,7 +37,7 @@ impl Connection {
             "collaborator",
             id,
             created_at,
-            &[("collaborator-kind", Self::string_literal(kind)?)],
+            &[("collaborator-kind", TypeqlLiteral::string(kind)?)],
         )
         .await
     }
@@ -54,8 +54,8 @@ impl Connection {
             id,
             created_at,
             &[
-                ("display-name", Self::string_literal(name)?),
-                ("service-kind", Self::string_literal(kind)?),
+                ("display-name", TypeqlLiteral::string(name)?),
+                ("service-kind", TypeqlLiteral::string(kind)?),
             ],
         )
         .await
@@ -71,7 +71,7 @@ impl Connection {
             "position",
             id,
             created_at,
-            &[("display-name", Self::string_literal(name)?)],
+            &[("display-name", TypeqlLiteral::string(name)?)],
         )
         .await
     }
@@ -86,7 +86,7 @@ impl Connection {
             "responsibility",
             id,
             created_at,
-            &[("display-name", Self::string_literal(name)?)],
+            &[("display-name", TypeqlLiteral::string(name)?)],
         )
         .await
     }
@@ -98,8 +98,8 @@ impl Connection {
     ) -> Result<(), Box<dyn Error>> {
         let query = format!(
             "match $organization isa organization,              has graph-id {},              has display-name $previous;              delete has $previous of $organization;              insert $organization has display-name {};",
-            Self::string_literal(id)?,
-            Self::string_literal(name)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::string(name)?,
         );
 
         self.execute_write(&query).await
@@ -110,12 +110,12 @@ impl Connection {
         entity_type: &str,
         id: &str,
         created_at: &str,
-        attributes: &[(&str, String)],
+        attributes: &[(&str, TypeqlLiteral)],
     ) -> Result<(), Box<dyn Error>> {
         let mut query = format!(
             "insert $entity isa {entity_type}, has graph-id {}, has created-at {}",
-            Self::string_literal(id)?,
-            Self::datetime_literal(created_at)?,
+            TypeqlLiteral::string(id)?,
+            TypeqlLiteral::datetime(created_at)?,
         );
 
         for (attribute, value) in attributes {
