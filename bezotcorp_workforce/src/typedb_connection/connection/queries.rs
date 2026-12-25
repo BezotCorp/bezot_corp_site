@@ -3,6 +3,15 @@ use std::error::Error;
 use crate::typedb_connection::Connection;
 
 impl Connection {
+    pub(crate) async fn read_contracts(
+        &self,
+    ) -> Result<Vec<String>, Box<dyn Error>> {
+        self.execute_read_documents(
+            "match $contract isa contract; fetch { $contract.* };",
+        )
+        .await
+    }
+
     pub(crate) async fn read_collaborators(
         &self,
     ) -> Result<Vec<String>, Box<dyn Error>> {
