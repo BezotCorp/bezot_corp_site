@@ -185,6 +185,13 @@ impl ContractRegistry {
         Ok(identifiers)
     }
 
+    pub(crate) fn all(
+        directory: &Path,
+    ) -> io::Result<Value> {
+        serde_json::to_value(Self::load(directory)?)
+            .map_err(invalid_data)
+    }
+
     pub(crate) fn context(
         directory: &Path,
         date: &str,
