@@ -109,4 +109,95 @@ impl<'a> AuthorizationOperations<'a> {
         self.transaction.execute(&format!("match {matching} insert $assignment (organization: $org, collaborator: $person, {kind}: $target) isa {kind}-assignment, has graph-id {identifier}, has created-at {created}, has starts-at {start}, has attributed-at {at}{end};")).await?;
         Ok(id)
     }
+
+    pub async fn revoke_assignment(
+        &self, organization: NodeId, collaborator: NodeId, id: EdgeId,
+        date: &CalendarDate, reason: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let org = TypeqlLiteral::string(&organization.to_string())?;
+        let person = TypeqlLiteral::string(&collaborator.to_string())?;
+        let id = TypeqlLiteral::string(&id.to_string())?;
+        let date = TypeqlLiteral::date(date.as_str())?;
+        let reason = Self::reason(reason)?;
+        for kind in ["position", "responsibility", "permission"] {
+            let matching = format!(
+                "$org isa organization, has graph-id {org}; \
+                 $person isa collaborator, has graph-id {person}; \
+                 $assignment (organization: $org, collaborator: $person) isa {kind}-assignment, \
+                 has graph-id {id}, has attributed-at $at; $at <= {date}; \
+                 not {{ $assignment has revoked-at $old; }};"
+            );
+            if !self.transaction.documents(&format!(
+                "match {matching} fetch {{ \"id\": $assignment.graph-id }};"
+            )).await?.is_empty() {
+                self.transaction.execute(&format!(
+                    "match {matching} insert $assignment has revoked-at {date}, has revocation-reason {reason};"
+                )).await?;
+                return Ok(());
+            }
+        }
+        Err(io::Error::new(io::ErrorKind::NotFound, "Revocable assignment not found").into())
+    }
+
+    pub async fn suspend(
+        &self, organization: NodeId, collaborator: NodeId,
+        permission: Option<NodeId>, reason: &str,
+    ) -> Result<EdgeId, Box<dyn Error>> {
+        let org = TypeqlLiteral::string(&organization.to_string())?;
+        let person = TypeqlLiteral::string(&collaborator.to_string())?;
+        let reason = Self::reason(reason)?;
+        let mut matching = format!(
+            "$org isa organization, has graph-id {org}; \
+             $person isa collaborator, has graph-id {person};"
+        );
+        let mut roles = String::from("organization: $org, collaborator: $person");
+        if let Some(permission) = permission {
+            let permission = TypeqlLiteral::string(&permission.to_string())?;
+            matching.push_str(&format!(" $permission isa permission, has graph-id {permission};"));
+            roles.push_str(", permission: $permission");
+        }
+        if self.transaction.documents(&format!(
+            "match {matching} fetch {{ \"id\": $person.graph-id }};"
+        )).await?.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "Suspension participants not found").into());
+        }
+        let id = EdgeId::new();
+        let identifier = TypeqlLiteral::string(&id.to_string())?;
+        let now = TypeqlLiteral::datetime(&Timestamp::now().to_string())?;
+        self.transaction.execute(&format!(
+            "match {matching} insert $suspension ({roles}) isa access-suspension, \
+             has graph-id {identifier}, has created-at {now}, has suspended-at {now}, has security-reason {reason};"
+        )).await?;
+        Ok(id)
+    }
+
+    pub async fn restore_access(
+        &self, organization: NodeId, collaborator: NodeId, suspension: EdgeId,
+    ) -> Result<(), Box<dyn Error>> {
+        let org = TypeqlLiteral::string(&organization.to_string())?;
+        let person = TypeqlLiteral::string(&collaborator.to_string())?;
+        let id = TypeqlLiteral::string(&suspension.to_string())?;
+        let now = TypeqlLiteral::datetime(&Timestamp::now().to_string())?;
+        let matching = format!(
+            "$org isa organization, has graph-id {org}; \
+             $person isa collaborator, has graph-id {person}; \
+             $suspension (organization: $org, collaborator: $person) isa access-suspension, \
+             has graph-id {id}; not {{ $suspension has restored-at $old; }};"
+        );
+        if self.transaction.documents(&format!(
+            "match {matching} fetch {{ \"id\": $suspension.graph-id }};"
+        )).await?.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "Active suspension not found").into());
+        }
+        self.transaction.execute(&format!(
+            "match {matching} insert $suspension has restored-at {now};"
+        )).await
+    }
+
+    fn reason(reason: &str) -> Result<TypeqlLiteral, Box<dyn Error>> {
+        if reason.trim().is_empty() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "A decision reason is required").into());
+        }
+        TypeqlLiteral::string(reason)
+    }
 }

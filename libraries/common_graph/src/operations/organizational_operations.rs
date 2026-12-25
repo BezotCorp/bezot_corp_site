@@ -3,8 +3,8 @@ use std::{error::Error, io};
 use serde_json::Value;
 
 use crate::{
-    EdgeId, NodeId, OrganizationService, Position,
-    PositionResponsibility, Responsibility, Service,
+    EdgeId, NodeId, OrganizationService, Permission, Position,
+    PositionResponsibility, Responsibility, ResponsibilityPermission, Service,
     ServicePosition, Transaction, TypeqlLiteral,
 };
 
@@ -359,5 +359,36 @@ impl<'a> OrganizationalOperations<'a> {
                 format!("Duplicate {kind}: {id}"),
             ).into()),
         }
+    }
+
+    pub async fn create_permission(&self, name: &str) -> Result<NodeId, Box<dyn Error>> {
+        let permission = Permission::new(name)?;
+        let name = TypeqlLiteral::string(permission.name())?;
+        let id = TypeqlLiteral::string(&permission.id().to_string())?;
+        let created = TypeqlLiteral::datetime(&permission.created_at().to_string())?;
+        self.transaction.execute(&format!(
+            "insert $permission isa permission, has graph-id {id}, \
+             has permission-name {name}, has created-at {created};"
+        )).await?;
+        Ok(permission.id())
+    }
+
+    pub async fn attach_permission(
+        &self, responsibility: NodeId, permission: NodeId,
+    ) -> Result<EdgeId, Box<dyn Error>> {
+        self.require_node("responsibility", responsibility).await?;
+        self.require_node("permission", permission).await?;
+        let relation = ResponsibilityPermission::new(responsibility, permission);
+        let responsibility = TypeqlLiteral::string(&responsibility.to_string())?;
+        let permission = TypeqlLiteral::string(&permission.to_string())?;
+        let id = TypeqlLiteral::string(&relation.id().to_string())?;
+        let created = TypeqlLiteral::datetime(&relation.created_at().to_string())?;
+        self.transaction.execute(&format!(
+            "match $responsibility isa responsibility, has graph-id {responsibility}; \
+             $permission isa permission, has graph-id {permission}; \
+             insert $mapping (responsibility: $responsibility, permission: $permission) \
+             isa responsibility-permission, has graph-id {id}, has created-at {created};"
+        )).await?;
+        Ok(relation.id())
     }
 }
