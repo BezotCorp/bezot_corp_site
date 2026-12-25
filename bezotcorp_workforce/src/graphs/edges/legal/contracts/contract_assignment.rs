@@ -2,15 +2,17 @@ use std::io;
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{invalid_data, new_uuid};
+use bezotcorp_site_common::{invalid_data};
 
 use crate::collaborators::CalendarDate;
+use crate::graphs::edges::{EdgeBase, EdgeId};
 use crate::collaborators::AssignmentTarget;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ContractAssignment {
-    id: String,
+    base: EdgeBase,
+    contract_id: EdgeId,
     target: AssignmentTarget,
     starts_at: String,
     ends_at: Option<String>,
@@ -21,13 +23,15 @@ pub(crate) struct ContractAssignment {
 
 impl ContractAssignment {
     pub(crate) fn new(
+        contract_id: EdgeId,
         target: AssignmentTarget,
         starts_at: &str,
         ends_at: Option<&str>,
         attributed_at: &str,
     ) -> io::Result<Self> {
         let assignment = Self {
-            id: new_uuid(),
+            base: EdgeBase::new(),
+            contract_id,
             target,
             starts_at: starts_at.to_string(),
             ends_at: ends_at.map(str::to_string),
@@ -41,8 +45,12 @@ impl ContractAssignment {
         Ok(assignment)
     }
 
-    pub(crate) fn id(&self) -> &str {
-        &self.id
+    pub(crate) fn id(&self) -> EdgeId {
+        self.base.id()
+    }
+
+    pub(crate) fn contract_id(&self) -> EdgeId {
+        self.contract_id
     }
 
     pub(crate) fn target(&self) -> AssignmentTarget {
@@ -111,20 +119,6 @@ impl ContractAssignment {
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        if self.id.len() != 36
-            || !self.id.bytes().enumerate().all(|(index, byte)| {
-                if matches!(index, 8 | 13 | 18 | 23) {
-                    byte == b'-'
-                } else {
-                    byte.is_ascii_hexdigit()
-                }
-            })
-        {
-            return Err(invalid_data(
-                "Invalid assignment identifier",
-            ));
-        }
-
         CalendarDate::parse(&self.starts_at)?;
         CalendarDate::parse(&self.attributed_at)?;
 

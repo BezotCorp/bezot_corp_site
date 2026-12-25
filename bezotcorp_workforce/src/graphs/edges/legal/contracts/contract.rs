@@ -2,9 +2,11 @@ use std::{collections::BTreeSet, io};
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{invalid_data, new_uuid};
+use bezotcorp_site_common::{invalid_data};
 
 use crate::collaborators::CalendarDate;
+use crate::graphs::edges::{EdgeBase, EdgeId};
+use crate::graphs::nodes::NodeId;
 use crate::collaborators::AssignmentTarget;
 use crate::graphs::edges::legal::contracts::ContractAssignment;
 use crate::graphs::edges::legal::contracts::ContractEvent;
@@ -13,8 +15,9 @@ use crate::graphs::edges::legal::contracts::ContractStatus;
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Contract {
-    id: String,
-    organization_id: String,
+    base: EdgeBase,
+    organization_id: NodeId,
+    collaborator_id: NodeId,
     starts_at: String,
     ends_at: Option<String>,
     terms: String,
@@ -25,20 +28,26 @@ pub(crate) struct Contract {
 
 impl Contract {
     pub(crate) fn propose(
-        organization_id: &str,
+        organization_id: NodeId,
+        collaborator_id: NodeId,
         starts_at: &str,
         ends_at: Option<&str>,
         terms: &str,
         proposed_at: &str,
     ) -> io::Result<Self> {
+        let base = EdgeBase::new();
+        let id = base.id();
         let contract = Self {
-            id: new_uuid(),
-            organization_id: organization_id.trim().to_string(),
+            base,
+            organization_id,
+            collaborator_id,
             starts_at: starts_at.to_string(),
             ends_at: ends_at.map(str::to_string),
             terms: terms.trim().to_string(),
             assignments: Vec::new(),
             events: vec![ContractEvent::new(
+                id,
+                0,
                 ContractStatus::Proposed,
                 proposed_at,
                 "Contract proposed",
@@ -50,12 +59,16 @@ impl Contract {
         Ok(contract)
     }
 
-    pub(crate) fn id(&self) -> &str {
-        &self.id
+    pub(crate) fn id(&self) -> EdgeId {
+        self.base.id()
     }
 
-    pub(crate) fn organization_id(&self) -> &str {
-        &self.organization_id
+    pub(crate) fn organization_id(&self) -> NodeId {
+        self.organization_id
+    }
+
+    pub(crate) fn collaborator_id(&self) -> NodeId {
+        self.collaborator_id
     }
 
     pub(crate) fn status(&self) -> io::Result<ContractStatus> {
@@ -117,7 +130,7 @@ impl Contract {
         }
 
         self.events.push(
-            ContractEvent::new(status, date, reason)?,
+            ContractEvent::new(self.id(), self.events.len(), status, date, reason)?,
         );
 
         Ok(())
@@ -129,7 +142,7 @@ impl Contract {
         starts_at: &str,
         ends_at: Option<&str>,
         date: &str,
-    ) -> io::Result<String> {
+    ) -> io::Result<EdgeId> {
         self.validate()?;
 
         if !matches!(
@@ -160,6 +173,7 @@ impl Contract {
         }
 
         let assignment = ContractAssignment::new(
+            self.id(),
             target,
             starts_at,
             ends_at.or(self.ends_at.as_deref()),
@@ -168,7 +182,7 @@ impl Contract {
 
         self.validate_assignment(&assignment)?;
 
-        let id = assignment.id().to_string();
+        let id = assignment.id();
 
         if self.assignments.iter().any(|entry| entry.id() == id) {
             return Err(invalid_data(
@@ -183,7 +197,7 @@ impl Contract {
 
     pub(crate) fn revoke_assignment(
         &mut self,
-        id: &str,
+        id: EdgeId,
         date: &str,
         reason: &str,
     ) -> io::Result<()> {
@@ -228,6 +242,9 @@ impl Contract {
         assignment: &ContractAssignment,
     ) -> io::Result<()> {
         assignment.validate()?;
+        if assignment.contract_id() != self.id() {
+            return Err(invalid_data("Assignment belongs to another contract"));
+        }
 
         if assignment.starts_at() < self.starts_at.as_str() {
             return Err(invalid_data(
@@ -266,29 +283,6 @@ impl Contract {
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        if self.id.len() != 36
-            || !self.id.bytes().enumerate().all(|(index, byte)| {
-                if matches!(index, 8 | 13 | 18 | 23) {
-                    byte == b'-'
-                } else {
-                    byte.is_ascii_hexdigit()
-                }
-            })
-        {
-            return Err(invalid_data("Invalid contract identifier"));
-        }
-
-        if self.organization_id.is_empty()
-            || self.organization_id.len() > 128
-            || !self.organization_id.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || matches!(byte, b'-' | b'_')
-            })
-        {
-            return Err(invalid_data("Invalid organization identifier"));
-        }
-
         CalendarDate::parse(&self.starts_at)?;
 
         if let Some(end) = &self.ends_at {
@@ -312,8 +306,11 @@ impl Contract {
             return Err(invalid_data("Invalid contract history"));
         }
 
-        for event in &self.events {
+        for (sequence, event) in self.events.iter().enumerate() {
             event.validate()?;
+            if event.contract_id() != self.id() || event.sequence() != sequence {
+                return Err(invalid_data("Invalid contract decision identity or sequence"));
+            }
 
             if self.ends_at.as_deref().is_some_and(
                 |end| event.date() > end,
