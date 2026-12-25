@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{Attention, Registry};
+use crate::collaborators::{AccessSnapshot, Attention, Registry, ToolRequests};
 
 const DIRECTORY: &str = "notifications";
 
@@ -57,12 +57,19 @@ impl AdministrativeNotification {
         File::replace(&storage, &path, &content).map_err(io::Error::from)
     }
 
-    /// Does not need the graph: the decision was already taken.
+    /// Reconciles current rights before acknowledging the pending notification.
     pub(crate) fn deliver(&self, registry: &Registry) -> io::Result<()> {
         let directory = registry.personal_directory(self.collaborator_id)?;
 
         // Nobody watches a collaborator without a personal environment.
         if directory.is_dir() {
+            let access = AccessSnapshot::load(
+                registry.graph()?,
+                self.organization_id,
+                self.collaborator_id,
+            )?;
+            ToolRequests::reconcile(&directory, self.organization_id, &access.effective())?;
+
             Attention::notify(
                 &Registry::partition(&directory, self.organization_id)?,
                 &self.kind,
