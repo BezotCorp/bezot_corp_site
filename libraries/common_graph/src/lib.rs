@@ -15,3 +15,5 @@ pub use operations::{
 };
 pub use operations::OrganizationalOperations;
 pub use graphs::{Permission, ResponsibilityPermission};
+
+pub use operations::AuthorizationOperations;
