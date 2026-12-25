@@ -12,7 +12,7 @@ use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 use crate::collaborators::{
     AssignmentTarget, CalendarDate, DirectoryLock,
 };
-use crate::graphs::{Contract, ContractStatus};
+use crate::graphs::{Contract, ContractStatus, EdgeId, NodeId};
 
 const MAX_CONTRACTS: usize = 4096;
 const MAX_STORAGE_BYTES: usize = 16 * 1024 * 1024;
@@ -23,6 +23,7 @@ impl ContractRegistry {
     pub(crate) fn propose(
         directory: &Path,
         organization_id: &str,
+        collaborator_id: NodeId,
         starts_at: &str,
         ends_at: Option<&str>,
         terms: &str,
@@ -37,14 +38,15 @@ impl ContractRegistry {
         }
 
         let contract = Contract::propose(
-            organization_id,
+            NodeId::parse(organization_id)?,
+            collaborator_id,
             starts_at,
             ends_at,
             terms,
             proposed_at,
         )?;
 
-        let id = contract.id().to_string();
+        let id = contract.id();
 
         if contracts.iter().any(|entry| entry.id() == id) {
             return Err(invalid_data("Contract identifier collision"));
@@ -54,7 +56,7 @@ impl ContractRegistry {
 
         Self::save(directory, &contracts)?;
 
-        Ok(id)
+        Ok(id.to_string())
     }
 
     pub(crate) fn transition(
@@ -64,12 +66,14 @@ impl ContractRegistry {
         date: &str,
         reason: &str,
     ) -> io::Result<()> {
+        let identifier = EdgeId::parse(id)?;
+
         let _lock = DirectoryLock::tool_administration(directory)?;
 
         let mut contracts = Self::load(directory)?;
 
         let contract = contracts.iter_mut()
-            .find(|contract| contract.id() == id)
+            .find(|contract| contract.id() == identifier)
             .ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::NotFound,
@@ -90,12 +94,14 @@ impl ContractRegistry {
         ends_at: Option<&str>,
         date: &str,
     ) -> io::Result<String> {
+        let identifier = EdgeId::parse(contract_id)?;
+
         let _lock = DirectoryLock::tool_administration(directory)?;
 
         let mut contracts = Self::load(directory)?;
 
         let contract = contracts.iter_mut()
-            .find(|contract| contract.id() == contract_id)
+            .find(|contract| contract.id() == identifier)
             .ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::NotFound,
@@ -112,7 +118,7 @@ impl ContractRegistry {
 
         Self::save(directory, &contracts)?;
 
-        Ok(id)
+        Ok(id.to_string())
     }
 
     pub(crate) fn revoke_assignment(
@@ -122,12 +128,14 @@ impl ContractRegistry {
         date: &str,
         reason: &str,
     ) -> io::Result<()> {
+        let identifier = EdgeId::parse(contract_id)?;
+
         let _lock = DirectoryLock::tool_administration(directory)?;
 
         let mut contracts = Self::load(directory)?;
 
         let contract = contracts.iter_mut()
-            .find(|contract| contract.id() == contract_id)
+            .find(|contract| contract.id() == identifier)
             .ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::NotFound,
@@ -136,7 +144,7 @@ impl ContractRegistry {
             })?;
 
         contract.revoke_assignment(
-            assignment_id,
+            EdgeId::parse(assignment_id)?,
             date,
             reason,
         )?;
@@ -149,6 +157,7 @@ impl ContractRegistry {
         organization_id: &str,
         date: &str,
     ) -> io::Result<Vec<String>> {
+        let organization_id = NodeId::parse(organization_id)?;
         CalendarDate::parse(date)?;
 
         let mut permissions = BTreeSet::new();
@@ -169,6 +178,7 @@ impl ContractRegistry {
         organization_id: &str,
         date: &str,
     ) -> io::Result<Vec<String>> {
+        let organization_id = NodeId::parse(organization_id)?;
         CalendarDate::parse(date)?;
 
         let mut identifiers = Vec::new();
@@ -234,10 +244,12 @@ impl ContractRegistry {
         directory: &Path,
         id: &str,
     ) -> io::Result<Value> {
+        let identifier = EdgeId::parse(id)?;
+
         let contracts = Self::load(directory)?;
 
         let contract = contracts.iter()
-            .find(|contract| contract.id() == id)
+            .find(|contract| contract.id() == identifier)
             .ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::NotFound,

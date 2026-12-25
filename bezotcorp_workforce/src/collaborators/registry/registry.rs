@@ -76,6 +76,13 @@ impl Registry {
         Ok(id.to_string())
     }
 
+    pub(crate) fn collaborator_id(&self, key: &str) -> io::Result<NodeId> {
+        Self::validate_key(key)?;
+        self.load()?.get(key).map(Collaborator::id).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, format!("Unknown collaborator: {key}"))
+        })
+    }
+
     pub(crate) fn directory(&self, key: &str) -> io::Result<PathBuf> {
         Self::validate_key(key)?;
 

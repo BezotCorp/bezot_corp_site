@@ -255,9 +255,14 @@ impl Command {
 
             let terms = options.required("--terms")?;
 
+            let collaborator_id = options.registry()?.collaborator_id(
+                &options.required("--collaborator")?,
+            )?;
+
             let id = ContractRegistry::propose(
                 &directory,
                 &organization,
+                collaborator_id,
                 &starts_at,
                 ends_at.as_deref(),
                 &terms,
