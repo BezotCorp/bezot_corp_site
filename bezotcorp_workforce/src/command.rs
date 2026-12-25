@@ -652,10 +652,35 @@ impl Command {
     }
 
     fn sync_graph(options: &CliOptions) -> io::Result<()> {
-        let organizations = options.registry()?.list()?;
+        let registry = options.registry()?;
+        let organizations = registry.list()?;
         let organizations = organizations["organizations"]
             .as_array()
-            .ok_or_else(|| io::Error::other("Invalid organization registry"))?;
+            .ok_or_else(|| io::Error::other("Invalid organization registry"))?
+            .clone();
+
+        let collaborators = registry.list()?;
+        let collaborators = collaborators["collaborators"]
+            .as_array()
+            .ok_or_else(|| io::Error::other("Invalid collaborator registry"))?
+            .clone();
+
+        let contract_sources = collaborators
+            .iter()
+            .map(|collaborator| {
+                let key = collaborator["key"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid collaborator key"))?;
+                let id = collaborator["id"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid collaborator identifier"))?;
+                let contracts = ContractRegistry::all(
+                    &registry.directory(key)?,
+                )?;
+
+                Ok::<_, io::Error>((id.to_owned(), contracts))
+            })
+            .collect::<io::Result<Vec<_>>>()?;
 
         let runtime = tokio::runtime::Runtime::new().map_err(io::Error::other)?;
 
@@ -663,6 +688,66 @@ impl Command {
             let connection = Connection::from_environment()
                 .await
                 .map_err(|error| io::Error::other(error.to_string()))?;
+
+            let existing_contracts = connection
+                .read_contracts()
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
+
+            let existing_contracts = existing_contracts
+                .into_iter()
+                .filter_map(|value| serde_json::from_str::<Value>(&value).ok())
+                .filter_map(|value| {
+                    value["graph-id"]
+                        .as_str()
+                        .map(str::to_owned)
+                })
+                .collect::<std::collections::BTreeSet<_>>();
+
+            for (collaborator_id, contracts) in &contract_sources {
+                let contracts = contracts
+                    .as_array()
+                    .ok_or_else(|| io::Error::other("Invalid contract registry"))?;
+
+                for contract in contracts {
+                    let id = contract["id"]
+                        .as_str()
+                        .ok_or_else(|| io::Error::other("Invalid contract identifier"))?;
+
+                    if existing_contracts.contains(id) {
+                        continue;
+                    }
+
+                    let organization_id = contract["organization_id"]
+                        .as_str()
+                        .ok_or_else(|| io::Error::other("Invalid contract organization"))?;
+                    let starts_at = contract["starts_at"]
+                        .as_str()
+                        .ok_or_else(|| io::Error::other("Invalid contract start date"))?;
+                    let ends_at = contract["ends_at"].as_str();
+                    let terms = contract["terms"]
+                        .as_str()
+                        .ok_or_else(|| io::Error::other("Invalid contract terms"))?;
+                    let created_at = contract["events"]
+                        .as_array()
+                        .and_then(|events| events.first())
+                        .and_then(|event| event["date"].as_str())
+                        .ok_or_else(|| io::Error::other("Invalid contract creation date"))?;
+
+                    connection
+                        .create_contract(
+                            id,
+                            organization_id,
+                            collaborator_id,
+                            starts_at,
+                            ends_at,
+                            terms,
+                            created_at,
+                        )
+                        .await
+                        .map_err(|error| io::Error::other(error.to_string()))?;
+                }
+            }
 
             let existing = connection
                 .read_organizations()
