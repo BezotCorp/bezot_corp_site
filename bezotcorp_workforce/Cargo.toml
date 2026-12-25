@@ -10,7 +10,7 @@ serde_json = "1"
 url = { version = "2", features = ["serde"] }
 jsonwebtoken = "9"
 
-bezotcorp_site_common = { path = "../common" }
+bezotcorp_site_common = { path = "../libraries/common" }
 bezotcorp_site_communication = { path = "../communication" }
 bezotcorp_ollama = { path = "../ollama" }
 bezotcorp_site_filesystem = { path = "../filesystem" }
@@ -18,3 +18,4 @@ bezotcorp_site_filesystem = { path = "../filesystem" }
 typedb-driver = "3.14.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 futures-util = "0.3"
+bezotcorp_common_graph = { version = "0.1.0", path = "../libraries/common_graph" }

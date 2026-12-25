@@ -21,6 +21,6 @@ serde_json = { version = "1", features = ["preserve_order"] }
 time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
 url = "2"
 
-bezotcorp_site_common = { path = "../common" }
+bezotcorp_site_common = { path = "../libraries/common" }
 bezotcorp_site_communication = { path = "../communication" }
 bezotcorp_site_filesystem = { path = "../filesystem" }

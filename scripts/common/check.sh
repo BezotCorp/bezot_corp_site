@@ -6,7 +6,8 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
 for crate in \
-    common \
+    libraries/common \
+    libraries/common_graph \
     filesystem \
     communication \
     ollama \
