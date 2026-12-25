@@ -115,7 +115,7 @@ impl<'a> AssignmentOperations<'a> {
         Ok(false)
     }
 
-    /// Unrevoked assignments of the same target sharing at least one day with
+    /// Assignments of the same target effectively sharing at least one day with
     /// the period, with their `id`, `starts_at` and `ends_at`. Whether one of
     /// them is the very same assignment is for the caller to compare.
     pub async fn overlapping(
@@ -269,8 +269,6 @@ impl<'a> AssignmentOperations<'a> {
             .into());
         }
 
-        period.require_decided_at(date)?;
-
         // Same principle as the assignments: see `insert`.
         let rank = self.exclusion_count(assignment, responsibility).await?;
         let key = TypeqlLiteral::string(&format!(
@@ -370,8 +368,6 @@ impl<'a> AssignmentOperations<'a> {
         period: &ValidityPeriod,
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
-        period.require_decided_at(date)?;
-
         OrganizationalOperations::new(self.transaction)
             .require_assignable(act.organization(), kind, target)
             .await?;
