@@ -1,5 +1,9 @@
 use std::io;
 
+use serde::{Deserialize, Deserializer, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(transparent)]
 pub(crate) struct CalendarDate {
     value: String,
 }
@@ -45,7 +49,21 @@ impl CalendarDate {
         })
     }
 
+    pub(crate) fn as_str(&self) -> &str {
+        &self.value
+    }
+
     pub(crate) fn into_string(self) -> String {
         self.value
+    }
+}
+
+impl<'de> Deserialize<'de> for CalendarDate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = String::deserialize(deserializer)?;
+        Self::parse(&value).map_err(serde::de::Error::custom)
     }
 }

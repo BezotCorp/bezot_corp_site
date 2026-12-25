@@ -15,7 +15,7 @@ pub(crate) struct ContractEvent {
     contract_id: EdgeId,
     sequence: usize,
     status: ContractStatus,
-    date: String,
+    date: CalendarDate,
     reason: String,
 }
 
@@ -32,7 +32,7 @@ impl ContractEvent {
             contract_id,
             sequence,
             status,
-            date: date.to_string(),
+            date: CalendarDate::parse(date)?,
             reason: reason.trim().to_string(),
         };
 
@@ -58,11 +58,10 @@ impl ContractEvent {
     }
 
     pub(crate) fn date(&self) -> &str {
-        &self.date
+        self.date.as_str()
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        CalendarDate::parse(&self.date)?;
 
         if self.reason.trim().is_empty()
             || self.reason.len() > 4096

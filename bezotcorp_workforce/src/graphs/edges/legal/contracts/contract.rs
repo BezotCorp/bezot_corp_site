@@ -18,8 +18,8 @@ pub(crate) struct Contract {
     base: EdgeBase,
     organization_id: NodeId,
     collaborator_id: NodeId,
-    starts_at: String,
-    ends_at: Option<String>,
+    starts_at: CalendarDate,
+    ends_at: Option<CalendarDate>,
     terms: String,
     events: Vec<ContractEvent>,
     #[serde(default)]
@@ -41,8 +41,8 @@ impl Contract {
             base,
             organization_id,
             collaborator_id,
-            starts_at: starts_at.to_string(),
-            ends_at: ends_at.map(str::to_string),
+            starts_at: CalendarDate::parse(starts_at)?,
+            ends_at: ends_at.map(CalendarDate::parse).transpose()?,
             terms: terms.trim().to_string(),
             assignments: Vec::new(),
             events: vec![ContractEvent::new(
@@ -93,7 +93,7 @@ impl Contract {
         CalendarDate::parse(date)?;
 
         if date < self.starts_at.as_str()
-            || self.ends_at.as_deref().is_some_and(|end| date > end)
+            || self.ends_at.as_ref().map(CalendarDate::as_str).is_some_and(|end| date > end)
         {
             return Ok(false);
         }
@@ -121,7 +121,7 @@ impl Contract {
             return Err(invalid_data("Contract history cannot move backwards"));
         }
 
-        if self.ends_at.as_deref().is_some_and(|end| date > end) {
+        if self.ends_at.as_ref().map(CalendarDate::as_str).is_some_and(|end| date > end) {
             return Err(invalid_data("Contract has expired"));
         }
 
@@ -154,7 +154,7 @@ impl Contract {
             ));
         }
 
-        if self.ends_at.as_deref().is_some_and(|end| date > end) {
+        if self.ends_at.as_ref().map(CalendarDate::as_str).is_some_and(|end| date > end) {
             return Err(invalid_data("Contract has expired"));
         }
 
@@ -176,7 +176,7 @@ impl Contract {
             self.id(),
             target,
             starts_at,
-            ends_at.or(self.ends_at.as_deref()),
+            ends_at.or(self.ends_at.as_ref().map(CalendarDate::as_str)),
             date,
         )?;
 
@@ -252,7 +252,7 @@ impl Contract {
             ));
         }
 
-        if let Some(contract_end) = self.ends_at.as_deref() {
+        if let Some(contract_end) = self.ends_at.as_ref().map(CalendarDate::as_str) {
             if assignment.ends_at()
                 .is_none_or(|end| end > contract_end)
                 || assignment.attributed_at() > contract_end
@@ -283,10 +283,8 @@ impl Contract {
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        CalendarDate::parse(&self.starts_at)?;
 
         if let Some(end) = &self.ends_at {
-            CalendarDate::parse(end)?;
 
             if end < &self.starts_at {
                 return Err(invalid_data("Invalid contract validity period"));
@@ -312,7 +310,7 @@ impl Contract {
                 return Err(invalid_data("Invalid contract decision identity or sequence"));
             }
 
-            if self.ends_at.as_deref().is_some_and(
+            if self.ends_at.as_ref().map(CalendarDate::as_str).is_some_and(
                 |end| event.date() > end,
             ) {
                 return Err(invalid_data("Invalid contract event"));
