@@ -51,7 +51,7 @@ impl ValidityPeriod {
         }
     }
 
-    /// Pattern keeping the unrevoked records of `variable` that share at
+    /// Pattern keeping records of `variable` that effectively share at
     /// least one day with this period.
     pub(crate) fn overlap(&self, variable: &str) -> String {
         let start = TypeqlLiteral::date(&self.starts_at);
@@ -64,7 +64,8 @@ impl ValidityPeriod {
         format!(
             "${variable} has starts-at ${variable}-from; {before_end} \
              not {{ ${variable} has ends-at ${variable}-until; ${variable}-until < {start}; }}; \
-             not {{ ${variable} has revoked-at ${variable}-closing; }};"
+             not {{ ${variable} has revoked-at ${variable}-closing; ${variable}-closing <= {start}; }}; \
+             not {{ ${variable} has revoked-at ${variable}-cancelled; ${variable}-cancelled <= ${variable}-from; }};"
         )
     }
 }
