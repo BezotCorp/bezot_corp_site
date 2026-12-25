@@ -7,7 +7,7 @@ use crate::cli_options::CliOptions;
 use crate::collaborators::{
     AssignmentTarget, Responsibility, ContractRegistry, ContractStatus, ContributionTarget, EditorialSession, ForgeIdentity, ForgeRegistry, Hiring,
     HumanResources, Mailbox, RoleProfile, Scheduler, ToolAdministration,
-    WorkingMemory,
+    WorkingMemory, TaskBoard,
 };
 use crate::collaborators::OrganizationRegistry;
 use crate::invalid_input::invalid_input;
@@ -688,6 +688,81 @@ impl Command {
             let connection = Connection::from_environment()
                 .await
                 .map_err(|error| io::Error::other(error.to_string()))?;
+
+            let existing_tasks = connection
+                .read_tasks()
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
+
+            let existing_tasks = existing_tasks
+                .into_iter()
+                .filter_map(|value| serde_json::from_str::<Value>(&value).ok())
+                .filter_map(|value| value["graph-id"].as_str().map(str::to_owned))
+                .collect::<std::collections::BTreeSet<_>>();
+
+            let collaborators_by_key = collaborators
+                .iter()
+                .filter_map(|collaborator| {
+                    Some((
+                        collaborator["key"].as_str()?.to_owned(),
+                        collaborator["id"].as_str()?.to_owned(),
+                    ))
+                })
+                .collect::<std::collections::BTreeMap<_, _>>();
+
+            for collaborator in collaborators {
+                let key = collaborator["key"]
+                    .as_str()
+                    .ok_or_else(|| io::Error::other("Invalid collaborator key"))?;
+                let tasks = TaskBoard::load(&registry.directory(key)?)?.all();
+
+                for task in tasks {
+                    let id = task["id"]
+                        .as_str()
+                        .ok_or_else(|| io::Error::other("Invalid task identifier"))?;
+
+                    if existing_tasks.contains(id) {
+                        continue;
+                    }
+
+                    let sender_id = collaborators_by_key
+                        .get(task["sender"].as_str().unwrap_or_default())
+                        .ok_or_else(|| io::Error::other("Unknown task sender"))?;
+                    let recipient_id = collaborators_by_key
+                        .get(task["recipient"].as_str().unwrap_or_default())
+                        .ok_or_else(|| io::Error::other("Unknown task recipient"))?;
+                    let created_at = task["created"]
+                        .as_str()
+                        .ok_or_else(|| io::Error::other("Invalid task creation date"))?;
+
+                    connection
+                        .create_task(
+                            id,
+                            sender_id,
+                            recipient_id,
+                            task["subject"].as_str().unwrap_or_default(),
+                            task["content"].as_str().unwrap_or_default(),
+                            &format!("{created_at}T00:00:00Z"),
+                        )
+                        .await
+                        .map_err(|error| io::Error::other(error.to_string()))?;
+
+                    let status = task["status"].as_str().unwrap_or("pending");
+                    if status != "pending" {
+                        connection
+                            .update_task(
+                                id,
+                                status,
+                                task["report"].as_str().unwrap_or_default(),
+                                task["updated"]
+                                    .as_str()
+                                    .unwrap_or(created_at),
+                            )
+                            .await
+                            .map_err(|error| io::Error::other(error.to_string()))?;
+                    }
+                }
+            }
 
             let existing_contracts = connection
                 .read_contracts()
