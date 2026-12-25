@@ -1,0 +1,279 @@
+define
+
+attribute graph-id value string;
+attribute collaborator-key value string;
+attribute created-at value datetime-tz;
+attribute display-name value string;
+attribute collaborator-kind value string @values("human", "artificial_intelligence");
+attribute service-kind value string;
+attribute starts-at value date;
+attribute ends-at value date;
+attribute contract-terms value string;
+attribute decision-date value date;
+attribute decision-sequence value integer @range(0..);
+attribute contract-status value string @values("proposed", "accepted", "refused", "suspended", "terminated");
+attribute decision-reason value string;
+attribute attributed-at value date;
+attribute revoked-at value date;
+attribute revocation-reason value string;
+attribute permission-name value string;
+attribute task-status value string @values("pending", "accepted", "declined", "completed", "cancelled");
+attribute task-subject value string;
+attribute task-content value string;
+attribute task-report value string;
+attribute updated-at value date;
+attribute model-name value string;
+attribute session-status value string @values("running", "completed", "failed");
+attribute session-persona value string;
+attribute action-name value string;
+attribute action-success value boolean;
+attribute action-output value string;
+
+
+entity task,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns updated-at,
+    owns task-status @card(1),
+    owns task-subject @card(1),
+    owns task-content @card(1),
+    owns task-report;
+
+entity session,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns model-name @card(1),
+    owns session-persona @card(1),
+    owns session-status @card(1);
+
+entity session-action,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns action-name @card(1),
+    owns action-success @card(1),
+    owns action-output;
+
+entity collaborator,
+    owns graph-id @key,
+    owns collaborator-key @key,
+    owns created-at @card(1),
+    owns collaborator-kind @card(1);
+
+entity organization,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1);
+
+entity service,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1),
+    owns service-kind @card(1);
+
+entity position,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1);
+
+entity responsibility,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns display-name @card(1);
+
+relation contract,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns starts-at @card(1),
+    owns ends-at,
+    owns contract-terms @card(1),
+    relates organization @card(1),
+    relates collaborator @card(1);
+
+organization plays contract:organization;
+collaborator plays contract:collaborator;
+
+relation contract-decision,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns decision-date @card(1),
+    owns decision-sequence @card(1),
+    owns contract-status @card(1),
+    owns decision-reason @card(1),
+    relates contract @card(1);
+
+contract plays contract-decision:contract;
+
+
+relation position-responsibility,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates position @card(1),
+    relates responsibility @card(1);
+
+position plays position-responsibility:position;
+responsibility plays position-responsibility:responsibility;
+
+relation organization-service,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates organization @card(1),
+    relates service @card(1);
+
+organization plays organization-service:organization;
+service plays organization-service:service;
+
+relation service-position,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates service @card(1),
+    relates position @card(1);
+
+service plays service-position:service;
+position plays service-position:position;
+
+relation task-delegation,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates sender @card(1),
+    relates recipient @card(1),
+    relates task @card(1);
+
+relation session-execution,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates collaborator @card(1),
+    relates session @card(1);
+
+relation session-action-result,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates session @card(1),
+    relates action @card(1);
+
+collaborator plays task-delegation:sender;
+collaborator plays task-delegation:recipient;
+task plays task-delegation:task;
+collaborator plays session-execution:collaborator;
+session plays session-execution:session;
+session plays session-action-result:session;
+session-action plays session-action-result:action;
+
+relation task-context,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates task @card(1),
+    relates organization @card(1),
+    relates contract @card(0..1);
+
+relation session-context,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates session @card(1),
+    relates organization @card(1),
+    relates contract @card(0..1);
+
+task plays task-context:task;
+session plays session-context:session;
+organization plays task-context:organization;
+organization plays session-context:organization;
+contract plays task-context:contract;
+contract plays session-context:contract;
+
+
+attribute security-reason value string;
+attribute suspended-at value datetime-tz;
+attribute restored-at value datetime-tz;
+
+entity permission,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns permission-name @key;
+
+
+relation position-assignment,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns starts-at @card(1),
+    owns ends-at @card(0..1),
+    owns attributed-at @card(1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
+    relates organization @card(1),
+    relates collaborator @card(1),
+    relates position @card(1);
+
+organization plays position-assignment:organization;
+collaborator plays position-assignment:collaborator;
+position plays position-assignment:position;
+
+relation responsibility-assignment,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns starts-at @card(1),
+    owns ends-at @card(0..1),
+    owns attributed-at @card(1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
+    relates organization @card(1),
+    relates collaborator @card(1),
+    relates responsibility @card(1);
+
+organization plays responsibility-assignment:organization;
+collaborator plays responsibility-assignment:collaborator;
+responsibility plays responsibility-assignment:responsibility;
+
+relation permission-assignment,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns starts-at @card(1),
+    owns ends-at @card(0..1),
+    owns attributed-at @card(1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
+    relates organization @card(1),
+    relates collaborator @card(1),
+    relates permission @card(1);
+
+organization plays permission-assignment:organization;
+collaborator plays permission-assignment:collaborator;
+permission plays permission-assignment:permission;
+
+
+relation responsibility-exclusion,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns starts-at @card(1),
+    owns ends-at @card(0..1),
+    owns attributed-at @card(1),
+    owns revoked-at @card(0..1),
+    owns revocation-reason @card(0..1),
+    owns decision-reason @card(1),
+    relates assignment @card(1),
+    relates responsibility @card(1);
+
+position-assignment plays responsibility-exclusion:assignment;
+responsibility plays responsibility-exclusion:responsibility;
+
+relation access-suspension,
+    owns graph-id @key,
+    owns created-at @card(1),
+    owns suspended-at @card(1),
+    owns restored-at @card(0..1),
+    owns security-reason @card(1),
+    relates organization @card(1),
+    relates collaborator @card(1),
+    relates permission @card(0..1);
+
+organization plays access-suspension:organization;
+collaborator plays access-suspension:collaborator;
+permission plays access-suspension:permission;
+
+
+relation responsibility-permission,
+    owns graph-id @key,
+    owns created-at @card(1),
+    relates responsibility @card(1),
+    relates permission @card(1);
+
+responsibility plays responsibility-permission:responsibility;
+permission plays responsibility-permission:permission;

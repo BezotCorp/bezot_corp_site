@@ -1,17 +1,18 @@
-use std::{env, io, path::Path};
+use std::{io, path::Path};
 
 use serde_json::Value;
 
 use crate::cli_options::CliOptions;
+use crate::graph_configuration::GraphConfiguration;
 use crate::collaborators::{
-    AssignmentTarget, AssignmentTransition, ContractRegistry, ContributionTarget,
+    AssignmentTransition, ContractRegistry, ContributionTarget,
     EditorialSession, ForgeIdentity, ForgeRegistry, Hiring, HumanResources,
-    Mailbox, OrganizationRegistry, Responsibility, RoleProfile, Scheduler,
+    Mailbox, OrganizationRegistry, RoleProfile, Scheduler,
     TaskAdministration, ToolAdministration, WorkingMemory,
 };
 use crate::invalid_input::invalid_input;
-use crate::graphs::ContractStatus;
-use crate::typedb_connection::{Connection, TransactionType};
+use bezotcorp_common_graph::ContractStatus;
+use bezotcorp_common_graph::TransactionType;
 
 const USAGE: &str = "bezotcorp_workforce organizations [--id <uuid>] [--name <name>]\n\
 bezotcorp_workforce organizations --create --name <name>\n\
@@ -27,10 +28,6 @@ bezotcorp_workforce hire --collaborator <key> --organization <name> --role <role
 bezotcorp_workforce contracts --collaborator <key> [--date <YYYY-MM-DD>] [--organization-id <id>]\n\
 bezotcorp_workforce contracts --collaborator <key> --propose --organization-id <id> --starts-at <YYYY-MM-DD> [--ends-at <YYYY-MM-DD>] --terms <text>\n\
 bezotcorp_workforce contracts --collaborator <key> --id <id> [--decision <accepted|refused|suspended|terminated> --reason <text>]\n\
-bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id>\n\
-bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id> --position <profile> [--starts-at <YYYY-MM-DD>] [--ends-at <YYYY-MM-DD>]\n\
-bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id> --responsibility <name> [--starts-at <YYYY-MM-DD>] [--ends-at <YYYY-MM-DD>]\n\
-bezotcorp_workforce contract-assignments --collaborator <key> --contract-id <id> --revoke <assignment-id> --reason <text>\n\
 bezotcorp_workforce list\n\
 bezotcorp_workforce notes --collaborator <key> [--id <id>] [--offset <n>]\n\
 bezotcorp_workforce inbox --collaborator <key> [--id <id>] [--offset <n>]\n\
@@ -45,7 +42,6 @@ pub(crate) enum Command {
     Organizations,
     Work,
     Contracts,
-    ContractAssignments,
     Forges,
     Tools,
     Tasks,
@@ -68,7 +64,6 @@ impl Command {
             "organizations" => Ok(Self::Organizations),
             "work" => Ok(Self::Work),
             "contracts" => Ok(Self::Contracts),
-            "contract-assignments" => Ok(Self::ContractAssignments),
             "forges" => Ok(Self::Forges),
             "tools" => Ok(Self::Tools),
             "tasks" => Ok(Self::Tasks),
@@ -99,9 +94,6 @@ impl Command {
             Self::Organizations => Self::organizations(options),
             Self::Work => Self::work(options),
             Self::Contracts => Self::contracts(options),
-            Self::ContractAssignments => {
-                Self::contract_assignments(options)
-            },
             Self::Forges => Self::forges(options),
             Self::Tools => Self::tools(options),
             Self::Tasks => Self::tasks(options),
@@ -120,92 +112,6 @@ impl Command {
                 Ok(())
             }
         }
-    }
-
-    fn contract_assignments(
-        options: &CliOptions,
-    ) -> io::Result<()> {
-        let directory = options.collaborator_directory(false)?;
-        let today = bezotcorp_site_common::today_yyyy_mm_dd();
-
-        let contract_id = options.required("--contract-id")?;
-        let position = options.optional("--position");
-        let responsibility = options.optional("--responsibility");
-        let revoke = options.optional("--revoke");
-
-        let operations = usize::from(position.is_some())
-            + usize::from(responsibility.is_some())
-            + usize::from(revoke.is_some());
-
-        if operations > 1 {
-            return Err(invalid_input(
-                "Choose one assignment operation",
-            ));
-        }
-
-        let result = if let Some(id) = revoke {
-            ContractRegistry::revoke_assignment(
-                &directory,
-                &contract_id,
-                &id,
-                &today,
-                &options.required("--reason")?,
-            )?;
-
-            ContractRegistry::read(
-                &directory,
-                &contract_id,
-            )?
-        } else if operations == 1 {
-            let target = match (position, responsibility) {
-                (Some(profile), None) => {
-                    AssignmentTarget::Position(
-                        RoleProfile::parse(&profile)?,
-                    )
-                }
-
-                (None, Some(responsibility)) => {
-                    AssignmentTarget::Responsibility(
-                        Responsibility::parse(&responsibility)?,
-                    )
-                }
-
-                _ => {
-                    return Err(invalid_input(
-                        "Invalid assignment target",
-                    ));
-                }
-            };
-
-            let starts_at = options.optional("--starts-at")
-                .unwrap_or_else(|| today.clone());
-
-            let ends_at = options.optional("--ends-at");
-
-            let id = ContractRegistry::assign(
-                &directory,
-                &contract_id,
-                target,
-                &starts_at,
-                ends_at.as_deref(),
-                &today,
-            )?;
-
-            serde_json::json!({
-                "assignment_id": id,
-                "contract": ContractRegistry::read(
-                    &directory,
-                    &contract_id,
-                )?,
-            })
-        } else {
-            ContractRegistry::read(
-                &directory,
-                &contract_id,
-            )?
-        };
-
-        Self::print(&result)
     }
 
     fn contracts(options: &CliOptions) -> io::Result<()> {
@@ -296,12 +202,6 @@ impl Command {
                             &organization,
                             &date,
                         )?,
-                    "effective_permissions":
-                        ContractRegistry::effective_permissions(
-                            &directory,
-                            &organization,
-                            &date,
-                        )?,
                 })
             } else {
                 ContractRegistry::context(&directory, &date)?
@@ -312,8 +212,9 @@ impl Command {
     }
 
     fn organizations(options: &CliOptions) -> io::Result<()> {
-        let registry = options.registry()?;
-        let root = registry.root();
+        let configuration = GraphConfiguration::load()?;
+        let runtime = tokio::runtime::Runtime::new()
+            .map_err(io::Error::other)?;
 
         let create = options.has("--create");
         let id = options.optional("--id");
@@ -327,25 +228,27 @@ impl Command {
             ));
         }
 
-        let result = match (create, id, name) {
+        let result = runtime.block_on(async {
+            match (create, id, name) {
             (true, None, Some(name)) => {
-                OrganizationRegistry::create(root, &name)?
+                OrganizationRegistry::create(&configuration, &name).await
             }
             (false, Some(id), Some(name)) => {
-                OrganizationRegistry::rename(root, &id, &name)?
+                OrganizationRegistry::rename(&configuration, &id, &name).await
             }
             (false, Some(id), None) => {
-                OrganizationRegistry::read(root, &id)?
+                OrganizationRegistry::read(&configuration, &id).await
             }
             (false, None, None) => {
-                OrganizationRegistry::list(root)?
+                OrganizationRegistry::list(&configuration).await
             }
             _ => {
                 return Err(invalid_input(
                     "Invalid organization operation",
                 ));
             }
-        };
+            }
+        })?;
 
         Self::print(&result)
     }
@@ -655,28 +558,25 @@ impl Command {
     }
 
     fn initialize_graph() -> io::Result<()> {
-        let runtime = tokio::runtime::Runtime::new().map_err(io::Error::other)?;
+        let runtime = tokio::runtime::Runtime::new()
+            .map_err(io::Error::other)?;
 
-        let address = env::var("WORKFORCE_TYPEDB_ADDRESS").map_err(io::Error::other)?;
-        let database = env::var("WORKFORCE_TYPEDB_DATABASE").map_err(io::Error::other)?;
-        let username = env::var("WORKFORCE_TYPEDB_USERNAME").map_err(io::Error::other)?;
-        let password = env::var("WORKFORCE_TYPEDB_PASSWORD").map_err(io::Error::other)?;
-        let tls = match env::var("WORKFORCE_TYPEDB_TLS").map_err(io::Error::other)?.as_str() {
-            "true" => true,
-            "false" => false,
-            _ => return Err(invalid_input("WORKFORCE_TYPEDB_TLS must be true or false")),
-        };
+        let configuration = GraphConfiguration::load()?;
 
         runtime.block_on(async {
-            let connection = Connection::open(&address, &username, &password, tls)
+            let connection = configuration.connect().await?;
+
+            let transaction = connection.transaction(
+                configuration.database(),
+                TransactionType::Schema,
+            )
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))?;
+
+            transaction.execute(bezotcorp_common_graph::SCHEMA)
                 .await
                 .map_err(|error| io::Error::other(error.to_string()))?;
-            let transaction = connection.transaction(&database, TransactionType::Schema)
-                .await
-                .map_err(|error| io::Error::other(error.to_string()))?;
-            transaction.execute(include_str!("graphs/schema.tql"))
-                .await
-                .map_err(|error| io::Error::other(error.to_string()))?;
+
             transaction.commit().await
                 .map_err(|error| io::Error::other(error.to_string()))
         })?;

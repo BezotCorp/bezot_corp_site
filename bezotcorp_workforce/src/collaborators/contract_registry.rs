@@ -10,9 +10,9 @@ use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{
-    AssignmentTarget, CalendarDate, DirectoryLock,
+    CalendarDate, DirectoryLock,
 };
-use crate::graphs::{Contract, ContractStatus, EdgeId, NodeId};
+use bezotcorp_common_graph::{Contract, ContractStatus, EdgeId, NodeId};
 
 const MAX_CONTRACTS: usize = 4096;
 const MAX_STORAGE_BYTES: usize = 16 * 1024 * 1024;
@@ -84,93 +84,6 @@ impl ContractRegistry {
         contract.transition(status, date, reason)?;
 
         Self::save(directory, &contracts)
-    }
-
-    pub(crate) fn assign(
-        directory: &Path,
-        contract_id: &str,
-        target: AssignmentTarget,
-        starts_at: &str,
-        ends_at: Option<&str>,
-        date: &str,
-    ) -> io::Result<String> {
-        let identifier = EdgeId::parse(contract_id)?;
-
-        let _lock = DirectoryLock::tool_administration(directory)?;
-
-        let mut contracts = Self::load(directory)?;
-
-        let contract = contracts.iter_mut()
-            .find(|contract| contract.id() == identifier)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    "Unknown contract",
-                )
-            })?;
-
-        let id = contract.assign(
-            target,
-            starts_at,
-            ends_at,
-            date,
-        )?;
-
-        Self::save(directory, &contracts)?;
-
-        Ok(id.to_string())
-    }
-
-    pub(crate) fn revoke_assignment(
-        directory: &Path,
-        contract_id: &str,
-        assignment_id: &str,
-        date: &str,
-        reason: &str,
-    ) -> io::Result<()> {
-        let identifier = EdgeId::parse(contract_id)?;
-
-        let _lock = DirectoryLock::tool_administration(directory)?;
-
-        let mut contracts = Self::load(directory)?;
-
-        let contract = contracts.iter_mut()
-            .find(|contract| contract.id() == identifier)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    "Unknown contract",
-                )
-            })?;
-
-        contract.revoke_assignment(
-            EdgeId::parse(assignment_id)?,
-            date,
-            reason,
-        )?;
-
-        Self::save(directory, &contracts)
-    }
-
-    pub(crate) fn effective_permissions(
-        directory: &Path,
-        organization_id: &str,
-        date: &str,
-    ) -> io::Result<Vec<String>> {
-        let organization_id = NodeId::parse(organization_id)?;
-        CalendarDate::parse(date)?;
-
-        let mut permissions = BTreeSet::new();
-
-        for contract in Self::load(directory)? {
-            if contract.organization_id() == organization_id {
-                permissions.extend(
-                    contract.effective_permissions(date)?,
-                );
-            }
-        }
-
-        Ok(permissions.into_iter().collect())
     }
 
     pub(crate) fn effective_contracts(

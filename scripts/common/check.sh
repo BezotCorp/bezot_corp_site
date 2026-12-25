@@ -8,9 +8,9 @@ cd "$root"
 for crate in \
     libraries/common \
     libraries/common_graph \
-    filesystem \
-    communication \
-    ollama \
+    libraries/ollama \
+    libraries/filesystem \
+    libraries/communication \
     bezotcorp_project_assembler \
     bezotcorp_project_editorial_ai \
     bezotcorp_workforce \

@@ -163,6 +163,10 @@ name = "bezotcorp_common_graph"
 version = "0.1.0"
 dependencies = [
  "bezotcorp_site_common",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "typedb-driver",
 ]
 
 [[package]]
@@ -222,12 +226,10 @@ dependencies = [
  "bezotcorp_site_common",
  "bezotcorp_site_communication",
  "bezotcorp_site_filesystem",
- "futures-util",
  "jsonwebtoken",
  "serde",
  "serde_json",
  "tokio",
- "typedb-driver",
  "url",
 ]
 

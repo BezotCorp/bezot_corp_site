@@ -1,172 +1,106 @@
-use std::{
-    collections::BTreeSet,
-    io,
-    path::Path,
+use std::io;
+
+use serde_json::{Value, json};
+
+use bezotcorp_common_graph::{
+    NodeId, OrganizationOperations, TransactionType,
 };
 
-use serde_json::{json, Value};
-
-use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{
-    Directory, File, RelativePath,
-};
-
-use crate::collaborators::DirectoryLock;
-use crate::graphs::{NodeId, Organization};
-
-const MAX_ORGANIZATIONS: usize = 16384;
-const MAX_STORAGE_BYTES: usize = 16 * 1024 * 1024;
+use crate::graph_configuration::GraphConfiguration;
 
 pub(crate) struct OrganizationRegistry;
 
 impl OrganizationRegistry {
-    pub(crate) fn create(
-        root: &Path,
+    pub(crate) async fn create(
+        configuration: &GraphConfiguration,
         name: &str,
     ) -> io::Result<Value> {
-        let _lock = DirectoryLock::session(root)?;
+        let connection = configuration.connect().await?;
 
-        let mut organizations = Self::load(root)?;
+        let transaction = connection.transaction(
+            configuration.database(),
+            TransactionType::Write,
+        )
+        .await
+        .map_err(|error| io::Error::other(error.to_string()))?;
 
-        let organization = Organization::new(name)?;
+        let result = OrganizationOperations::new(&transaction)
+            .create(name)
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))?;
 
-        let result = serde_json::to_value(&organization)
-            .map_err(invalid_data)?;
-
-        organizations.push(organization);
-
-        Self::save(root, &organizations)?;
+        transaction.commit().await
+            .map_err(|error| io::Error::other(error.to_string()))?;
 
         Ok(result)
     }
 
-    pub(crate) fn rename(
-        root: &Path,
+    pub(crate) async fn rename(
+        configuration: &GraphConfiguration,
         id: &str,
         name: &str,
     ) -> io::Result<Value> {
         let id = NodeId::parse(id)?;
+        let connection = configuration.connect().await?;
 
-        let _lock = DirectoryLock::session(root)?;
+        let transaction = connection.transaction(
+            configuration.database(),
+            TransactionType::Write,
+        )
+        .await
+        .map_err(|error| io::Error::other(error.to_string()))?;
 
-        let mut organizations = Self::load(root)?;
+        let result = OrganizationOperations::new(&transaction)
+            .rename(id, name)
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))?;
 
-        let organization = organizations
-            .iter_mut()
-            .find(|entry| entry.id() == id)
-            .ok_or_else(Self::not_found)?;
-
-        organization.rename(name)?;
-
-        let result = serde_json::to_value(organization)
-            .map_err(invalid_data)?;
-
-        Self::save(root, &organizations)?;
+        transaction.commit().await
+            .map_err(|error| io::Error::other(error.to_string()))?;
 
         Ok(result)
     }
 
-    pub(crate) fn read(
-        root: &Path,
+    pub(crate) async fn read(
+        configuration: &GraphConfiguration,
         id: &str,
     ) -> io::Result<Value> {
         let id = NodeId::parse(id)?;
+        let connection = configuration.connect().await?;
 
-        let organizations = Self::load(root)?;
+        let transaction = connection.transaction(
+            configuration.database(),
+            TransactionType::Read,
+        )
+        .await
+        .map_err(|error| io::Error::other(error.to_string()))?;
 
-        let organization = organizations
-            .iter()
-            .find(|entry| entry.id() == id)
-            .ok_or_else(Self::not_found)?;
-
-        serde_json::to_value(organization)
-            .map_err(invalid_data)
+        OrganizationOperations::new(&transaction)
+            .read(id)
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))
     }
 
-    pub(crate) fn list(root: &Path) -> io::Result<Value> {
-        let organizations = Self::load(root)?;
+    pub(crate) async fn list(
+        configuration: &GraphConfiguration,
+    ) -> io::Result<Value> {
+        let connection = configuration.connect().await?;
+
+        let transaction = connection.transaction(
+            configuration.database(),
+            TransactionType::Read,
+        )
+        .await
+        .map_err(|error| io::Error::other(error.to_string()))?;
+
+        let organizations = OrganizationOperations::new(&transaction)
+            .list()
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))?;
 
         Ok(json!({
             "count": organizations.len(),
             "organizations": organizations,
         }))
-    }
-
-    fn not_found() -> io::Error {
-        io::Error::new(
-            io::ErrorKind::NotFound,
-            "Unknown organization",
-        )
-    }
-
-    fn load(root: &Path) -> io::Result<Vec<Organization>> {
-        let directory = Directory::open(root)?;
-        let path = RelativePath::new("organizations.json")?;
-
-        if directory.entry_kind(&path)?.is_none() {
-            return Ok(Vec::new());
-        }
-
-        let content = File::read(&directory, &path)?;
-
-        if content.len() > MAX_STORAGE_BYTES {
-            return Err(invalid_data(
-                "Organization storage limit exceeded",
-            ));
-        }
-
-        let organizations: Vec<Organization> =
-            serde_json::from_slice(&content)
-                .map_err(invalid_data)?;
-
-        Self::validate(&organizations)?;
-
-        Ok(organizations)
-    }
-
-    fn validate(
-        organizations: &[Organization],
-    ) -> io::Result<()> {
-        if organizations.len() > MAX_ORGANIZATIONS {
-            return Err(invalid_data(
-                "Organization capacity exceeded",
-            ));
-        }
-
-        let mut identifiers = BTreeSet::new();
-
-        for organization in organizations {
-            organization.validate()?;
-
-            if !identifiers.insert(organization.id()) {
-                return Err(invalid_data(
-                    "Duplicate organization identifier",
-                ));
-            }
-        }
-
-        Ok(())
-    }
-
-    fn save(
-        root: &Path,
-        organizations: &[Organization],
-    ) -> io::Result<()> {
-        Self::validate(organizations)?;
-
-        let content = serde_json::to_vec_pretty(organizations)
-            .map_err(invalid_data)?;
-
-        if content.len() > MAX_STORAGE_BYTES {
-            return Err(invalid_data(
-                "Organization storage limit exceeded",
-            ));
-        }
-
-        let directory = Directory::open(root)?;
-        let path = RelativePath::new("organizations.json")?;
-
-        File::replace(&directory, &path, &content)
-            .map_err(io::Error::from)
     }
 }

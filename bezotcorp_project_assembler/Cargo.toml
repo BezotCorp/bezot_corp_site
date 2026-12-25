@@ -22,5 +22,5 @@ time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
 url = "2"
 
 bezotcorp_site_common = { path = "../libraries/common" }
-bezotcorp_site_communication = { path = "../communication" }
-bezotcorp_site_filesystem = { path = "../filesystem" }
+bezotcorp_site_communication = { path = "../libraries/communication" }
+bezotcorp_site_filesystem = { path = "../libraries/filesystem" }

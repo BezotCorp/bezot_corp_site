@@ -1,18 +1,21 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
 };
 
 use serde_json::{json, Value};
 
-use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{Directory, File, RelativePath};
+use bezotcorp_site_filesystem::{Directory, RelativePath};
 
 use crate::collaborators::{Assignment, DirectoryLock, EmploymentState, Identity,
     Persona, ToolState,};
-use crate::graphs::{Collaborator, CollaboratorKind, NodeId};
+use bezotcorp_common_graph::{
+    Collaborator, CollaboratorKind, CollaboratorOperations,
+    NodeId, TransactionType,
+};
 use crate::collaborators::{AssignmentTransition, ContractRegistry};
+use crate::graph_configuration::GraphConfiguration;
 use crate::invalid_input::invalid_input;
 
 #[derive(Debug)]
@@ -49,51 +52,42 @@ impl Registry {
     ) -> io::Result<String> {
         Self::validate_key(key)?;
 
-        let _lock = DirectoryLock::session(&self.root)?;
-        let mut records = self.load()?;
+        let configuration = GraphConfiguration::load()?;
 
-        if let Some(record) = records.get(key) {
-            if record.kind() != kind {
-                return Err(invalid_input(
-                    "Collaborator kind cannot be changed",
-                ));
-            }
+        let runtime = tokio::runtime::Runtime::new()
+            .map_err(io::Error::other)?;
 
-            return Ok(record.id().to_string());
-        }
+        runtime.block_on(async {
+            let connection = configuration.connect().await?;
 
-        let record = Collaborator::new(kind);
-        let id = record.id();
+            let transaction = connection.transaction(
+                configuration.database(),
+                TransactionType::Write,
+            )
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))?;
 
-        if records.values().any(|entry| entry.id() == id) {
-            return Err(io::Error::other("Collaborator identifier collision"));
-        }
+            let id = CollaboratorOperations::new(&transaction)
+                .register(key, kind)
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?;
 
-        records.insert(key.to_string(), record);
+            transaction.commit().await
+                .map_err(|error| io::Error::other(error.to_string()))?;
 
-        self.save(&records)?;
-
-        Ok(id.to_string())
+            Ok(id.to_string())
+        })
     }
 
     pub(crate) fn collaborator_id(&self, key: &str) -> io::Result<NodeId> {
         Self::validate_key(key)?;
-        self.load()?.get(key).map(Collaborator::id).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, format!("Unknown collaborator: {key}"))
-        })
+        Ok(self.load_collaborator(key)?.id())
     }
 
     pub(crate) fn directory(&self, key: &str) -> io::Result<PathBuf> {
         Self::validate_key(key)?;
 
-        let records = self.load()?;
-
-        let record = records.get(key).ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("Unknown collaborator: {key}"),
-            )
-        })?;
+        let record = self.load_collaborator(key)?;
 
         self.personal_directory(record.id())
     }
@@ -129,16 +123,9 @@ impl Registry {
     pub(crate) fn show(&self, key: &str) -> io::Result<Value> {
         Self::validate_key(key)?;
 
-        let records = self.load()?;
+        let record = self.load_collaborator(key)?;
 
-        let record = records.get(key).ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("Unknown collaborator: {key}"),
-            )
-        })?;
-
-        self.describe(key, record)
+        self.describe(key, &record)
     }
 
     fn describe(&self, key: &str, record: &Collaborator) -> io::Result<Value> {
@@ -237,38 +224,56 @@ impl Registry {
     }
 
     fn load(&self) -> io::Result<BTreeMap<String, Collaborator>> {
-        let directory = Directory::open(&self.root)?;
-        let path = RelativePath::new("registry.json")?;
+        let configuration = GraphConfiguration::load()?;
 
-        if directory.entry_kind(&path)?.is_none() {
-            return Ok(BTreeMap::new());
-        }
+        let runtime = tokio::runtime::Runtime::new()
+            .map_err(io::Error::other)?;
 
-        let content = File::read(&directory, &path)?;
+        runtime.block_on(async {
+            let connection = configuration.connect().await?;
 
-        let records: BTreeMap<String, Collaborator> =
-            serde_json::from_slice(&content).map_err(invalid_data)?;
+            let transaction = connection.transaction(
+                configuration.database(),
+                TransactionType::Read,
+            )
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))?;
 
-        let mut identifiers = BTreeSet::new();
-
-        for (key, record) in &records {
-            Self::validate_key(key)?;
-
-            if !identifiers.insert(record.id()) {
-                return Err(invalid_data("Duplicate collaborator identifier"));
-            }
-        }
-
-        Ok(records)
+            CollaboratorOperations::new(&transaction)
+                .list()
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))
+        })
     }
 
-    fn save(&self, records: &BTreeMap<String, Collaborator>) -> io::Result<()> {
-        let directory = Directory::open(&self.root)?;
-        let path = RelativePath::new("registry.json")?;
+    fn load_collaborator(
+        &self,
+        key: &str,
+    ) -> io::Result<Collaborator> {
+        let configuration = GraphConfiguration::load()?;
 
-        let content = serde_json::to_vec_pretty(records).map_err(invalid_data)?;
+        let runtime = tokio::runtime::Runtime::new()
+            .map_err(io::Error::other)?;
 
-        File::replace(&directory, &path, &content).map_err(io::Error::from)
+        runtime.block_on(async {
+            let connection = configuration.connect().await?;
+
+            let transaction = connection.transaction(
+                configuration.database(),
+                TransactionType::Read,
+            )
+            .await
+            .map_err(|error| io::Error::other(error.to_string()))?;
+
+            CollaboratorOperations::new(&transaction)
+                .read(key)
+                .await
+                .map_err(|error| io::Error::other(error.to_string()))?
+                .ok_or_else(|| io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("Unknown collaborator: {key}"),
+                ))
+        })
     }
 
     fn validate_key(key: &str) -> io::Result<()> {
