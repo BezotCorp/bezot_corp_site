@@ -1,0 +1,23 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageBlockField {
+    Title,
+    Subtitle,
+    Text,
+    Email,
+    Label,
+    Url,
+    Disclosure,
+    Tool,
+    Install,
+    LinkUrl,
+    LinkLabel,
+    DocLabel,
+    FullLabel,
+    VersionsOnly,
+    Limit,
+    Page,
+    ShowDescription,
+    ShowAuthor,
+    ShowDate,
+    HidePagination,
+}

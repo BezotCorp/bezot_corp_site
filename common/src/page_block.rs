@@ -1,16 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
-pub struct CardItem {
-    pub title: String,
-    pub text: String,
-    /// Optional id of a tool in `versions.json`; shows its latest version.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub tool: String,
-    /// Optional link; turns the card title into a link.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub href: String,
-}
+use crate::card_item::CardItem;
+use crate::card_item_field::CardItemField;
+use crate::page_block_field::PageBlockField;
+use crate::page_block_kind::PageBlockKind;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", content = "props", rename_all = "snake_case")]
@@ -60,7 +53,11 @@ pub enum PageBlock {
         install: String,
         #[serde(default, rename = "linkUrl", skip_serializing_if = "String::is_empty")]
         link_url: String,
-        #[serde(default, rename = "linkLabel", skip_serializing_if = "String::is_empty")]
+        #[serde(
+            default,
+            rename = "linkLabel",
+            skip_serializing_if = "String::is_empty"
+        )]
         link_label: String,
         /// Label of an optional link to the repository README.
         #[serde(default, rename = "docLabel", skip_serializing_if = "String::is_empty")]
@@ -76,7 +73,11 @@ pub enum PageBlock {
         #[serde(default, rename = "versionsOnly", skip_serializing_if = "is_false")]
         versions_only: bool,
         /// Label of an optional link to the full CHANGELOG.md.
-        #[serde(default, rename = "fullLabel", skip_serializing_if = "String::is_empty")]
+        #[serde(
+            default,
+            rename = "fullLabel",
+            skip_serializing_if = "String::is_empty"
+        )]
         full_label: String,
     },
 }
@@ -98,89 +99,106 @@ impl PageBlock {
             Self::ToolChangelog { .. } => PageBlockKind::ToolChangelog,
         }
     }
-}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PageBlockKind {
-    Hero,
-    Paragraph,
-    MailLink,
-    CardGrid,
-    AffiliateCallout,
-    PostList,
-    ToolRelease,
-    ToolChangelog,
-}
-
-impl PageBlockKind {
-    pub const ALL: [PageBlockKind; 8] = [
-        Self::Hero,
-        Self::Paragraph,
-        Self::MailLink,
-        Self::CardGrid,
-        Self::AffiliateCallout,
-        Self::PostList,
-        Self::ToolRelease,
-        Self::ToolChangelog,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Hero => "Introduction (hero)",
-            Self::Paragraph => "Paragraphe",
-            Self::MailLink => "Lien email",
-            Self::CardGrid => "Grille de cartes",
-            Self::AffiliateCallout => "Encart affilié",
-            Self::PostList => "Liste d’articles",
-            Self::ToolRelease => "Version d’un outil",
-            Self::ToolChangelog => "Changelog d’un outil",
+    pub(crate) fn change_text(&mut self, field: PageBlockField, value: String) {
+        if let Some(target) = self.text_target(field) {
+            *target = value;
         }
     }
 
-    pub fn new_block(self) -> PageBlock {
-        match self {
-            Self::Hero => PageBlock::Hero {
-                title: String::new(),
-                subtitle: String::new(),
-            },
-            Self::Paragraph => PageBlock::Paragraph {
-                text: String::new(),
-            },
-            Self::MailLink => PageBlock::MailLink {
-                email: String::new(),
-                label: String::new(),
-            },
-            Self::CardGrid => PageBlock::CardGrid { items: Vec::new() },
-            Self::AffiliateCallout => PageBlock::AffiliateCallout {
-                title: String::new(),
-                text: String::new(),
-                url: String::new(),
-                label: String::new(),
-                disclosure: String::new(),
-            },
-            Self::PostList => PageBlock::PostList {
-                limit: None,
-                page: None,
-                show_description: false,
-                show_author: false,
-                show_date: false,
-                hide_pagination: false,
-            },
-            Self::ToolRelease => PageBlock::ToolRelease {
-                title: String::new(),
-                tool: String::new(),
-                install: String::new(),
-                link_url: String::new(),
-                link_label: String::new(),
-                doc_label: String::new(),
-            },
-            Self::ToolChangelog => PageBlock::ToolChangelog {
-                title: String::new(),
-                tool: String::new(),
-                limit: None,
-                versions_only: false,
-                full_label: String::new(),
-            },
+    /// A value that is not a number clears the field.
+    pub(crate) fn change_number(&mut self, field: PageBlockField, value: &str) {
+        if let Some(target) = self.number_target(field) {
+            *target = value.trim().parse().ok();
+        }
+    }
+
+    pub(crate) fn toggle(&mut self, field: PageBlockField) {
+        if let Some(target) = self.flag_target(field) {
+            *target = !*target;
+        }
+    }
+
+    pub(crate) fn add_card(&mut self) {
+        if let Self::CardGrid { items } = self {
+            items.push(CardItem::default());
+        }
+    }
+
+    pub(crate) fn remove_card(&mut self, index: usize) {
+        if let Self::CardGrid { items } = self
+            && index < items.len()
+        {
+            items.remove(index);
+        }
+    }
+
+    pub(crate) fn change_card(&mut self, index: usize, field: CardItemField, value: String) {
+        if let Self::CardGrid { items } = self
+            && let Some(item) = items.get_mut(index)
+        {
+            item.change(field, value);
+        }
+    }
+
+    fn text_target(&mut self, field: PageBlockField) -> Option<&mut String> {
+        match (self, field) {
+            (PageBlock::Hero { title, .. }, PageBlockField::Title) => Some(title),
+            (PageBlock::Hero { subtitle, .. }, PageBlockField::Subtitle) => Some(subtitle),
+            (PageBlock::Paragraph { text }, PageBlockField::Text) => Some(text),
+            (PageBlock::MailLink { email, .. }, PageBlockField::Email) => Some(email),
+            (PageBlock::MailLink { label, .. }, PageBlockField::Label) => Some(label),
+            (PageBlock::AffiliateCallout { title, .. }, PageBlockField::Title) => Some(title),
+            (PageBlock::AffiliateCallout { text, .. }, PageBlockField::Text) => Some(text),
+            (PageBlock::AffiliateCallout { url, .. }, PageBlockField::Url) => Some(url),
+            (PageBlock::AffiliateCallout { label, .. }, PageBlockField::Label) => Some(label),
+            (PageBlock::AffiliateCallout { disclosure, .. }, PageBlockField::Disclosure) => {
+                Some(disclosure)
+            }
+            (PageBlock::ToolRelease { title, .. }, PageBlockField::Title) => Some(title),
+            (PageBlock::ToolRelease { tool, .. }, PageBlockField::Tool) => Some(tool),
+            (PageBlock::ToolRelease { install, .. }, PageBlockField::Install) => Some(install),
+            (PageBlock::ToolRelease { link_url, .. }, PageBlockField::LinkUrl) => Some(link_url),
+            (PageBlock::ToolRelease { link_label, .. }, PageBlockField::LinkLabel) => Some(link_label),
+            (PageBlock::ToolRelease { doc_label, .. }, PageBlockField::DocLabel) => Some(doc_label),
+            (PageBlock::ToolChangelog { full_label, .. }, PageBlockField::FullLabel) => {
+                Some(full_label)
+            }
+            (PageBlock::ToolChangelog { title, .. }, PageBlockField::Title) => Some(title),
+            (PageBlock::ToolChangelog { tool, .. }, PageBlockField::Tool) => Some(tool),
+            _ => None,
+        }
+    }
+
+    fn number_target(&mut self, field: PageBlockField) -> Option<&mut Option<u32>> {
+        match (self, field) {
+            (PageBlock::PostList { limit, .. }, PageBlockField::Limit) => Some(limit),
+            (PageBlock::PostList { page, .. }, PageBlockField::Page) => Some(page),
+            (PageBlock::ToolChangelog { limit, .. }, PageBlockField::Limit) => Some(limit),
+            _ => None,
+        }
+    }
+
+    fn flag_target(&mut self, field: PageBlockField) -> Option<&mut bool> {
+        match (self, field) {
+            (
+                PageBlock::PostList {
+                    show_description, ..
+                },
+                PageBlockField::ShowDescription,
+            ) => Some(show_description),
+            (PageBlock::PostList { show_author, .. }, PageBlockField::ShowAuthor) => Some(show_author),
+            (PageBlock::PostList { show_date, .. }, PageBlockField::ShowDate) => Some(show_date),
+            (
+                PageBlock::PostList {
+                    hide_pagination, ..
+                },
+                PageBlockField::HidePagination,
+            ) => Some(hide_pagination),
+            (PageBlock::ToolChangelog { versions_only, .. }, PageBlockField::VersionsOnly) => {
+                Some(versions_only)
+            }
+            _ => None,
         }
     }
 }
