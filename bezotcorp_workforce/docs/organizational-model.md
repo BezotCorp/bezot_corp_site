@@ -109,6 +109,9 @@ not silently survive that replacement.
 Responsibilities that must continue after a replacement require an
 explicit organizational attribution.
 
+Every attribution derived from the replaced position must be revoked.
+No permission from the previous position is carried forward implicitly.
+The new position establishes its own mandatory permissions.
 Other independently valid assignments must not be removed implicitly.
 
 The collaborator's identity, personality, memory and experience must be
@@ -130,7 +133,14 @@ The resolution process must consider:
 5. Currently valid individual responsibility assignments.
 6. The permissions associated with the resulting responsibilities.
 
-The resulting permissions form a deduplicated union.
+The resulting permissions form a deduplicated union within the selected
+organization. A permission has one effective identity even when multiple
+valid sources justify it. Its sources must remain distinguishable.
+Mandatory permissions derived from a valid position cannot be individually
+revoked. Independently authorized additional permissions are permitted
+without requiring a corresponding position. Such grants must have explicit
+organizational authorization and validity, and must not silently survive
+replacement of the assignment that authorized them.
 
 Removing a responsibility must not remove a permission that remains
 justified by another valid responsibility.
