@@ -27,18 +27,6 @@ impl ValidityPeriod {
         self.ends_at.as_ref()
     }
 
-    /// Refuses a period beginning before the day it is decided: a decision
-    /// never applies to the past.
-    pub(crate) fn require_decided_at(&self, date: &CalendarDate) -> io::Result<()> {
-        if self.starts_at < *date {
-            return Err(invalid_input(
-                "A validity period cannot start before the day it is decided",
-            ));
-        }
-
-        Ok(())
-    }
-
     pub(crate) fn attributes(&self) -> String {
         let start = TypeqlLiteral::date(&self.starts_at);
 
