@@ -505,7 +505,8 @@ impl<'a> AssignmentOperations<'a> {
     }
 
     /// Marks a record as revoked, and keeps it. What already ended cannot be
-    /// revoked, nor anything before the day it was decided.
+    /// revoked after its scheduled end. Effective dates are independent of
+    /// the date on which the attribution was recorded.
     ///
     /// The key it receives instead of its own lets only one of several
     /// concurrent revocations be committed.
@@ -534,7 +535,6 @@ impl<'a> AssignmentOperations<'a> {
                      has exclusive-key $key; {scope} \
                      not {{ $record has revoked-at $previous; }}; \
                      not {{ $record has ends-at $end; $end < {date}; }}; \
-                     $record has attributed-at $attribution; $attribution <= {date}; \
                      delete has $key of $record; \
                      insert $record has exclusive-key {closing}, \
                      has revoked-at {date}, has revocation-reason {reason};"
