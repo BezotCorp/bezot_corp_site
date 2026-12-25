@@ -750,7 +750,7 @@ impl Command {
             Ok::<_, io::Error>(())
         })?;
 
-        println!("Workforce organizations synchronized");
+        println!("Workforce organizations and collaborators synchronized");
         Ok(())
     }
 
