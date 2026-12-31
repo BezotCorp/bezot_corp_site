@@ -6,7 +6,7 @@ use std::{
 use cap_std::fs::OpenOptions;
 use cap_tempfile::{TempDir, TempFile};
 
-use crate::{Directory, Error, RelativePath, Result, WriteOutcome};
+use crate::{Directory, EntryKind, Error, RelativePath, Result, WriteOutcome};
 
 pub struct File;
 
@@ -156,6 +156,28 @@ impl File {
 
     pub fn read(directory: &Directory, path: &RelativePath) -> Result<Vec<u8>> {
         Ok(directory.handle().read(path)?)
+    }
+
+    /// Reads a bounded regular file without allocating its entire length first.
+    /// Rejects an already visible symbolic link or unsupported entry.
+    pub fn read_bounded(directory: &Directory, path: &RelativePath, maximum: usize) -> Result<Vec<u8>> {
+        match directory.entry_kind(path)? {
+            Some(EntryKind::File) => {},
+            Some(_) => return Err(Error::UnsupportedEntry(path.as_ref().to_path_buf())),
+            None => return Err(io::Error::new(ErrorKind::NotFound, "File not found").into()),
+        }
+        let source = directory.handle().open(path)?;
+        let maximum = maximum as u64;
+        let limit = || io::Error::new(ErrorKind::InvalidData, "File exceeds read limit");
+        if source.metadata()?.len() > maximum {
+            return Err(limit().into());
+        }
+        let mut bytes = Vec::new();
+        source.take(maximum.saturating_add(1)).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > maximum {
+            return Err(limit().into());
+        }
+        Ok(bytes)
     }
 
     pub fn read_string(directory: &Directory, path: &RelativePath) -> Result<String> {

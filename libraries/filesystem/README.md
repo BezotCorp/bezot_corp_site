@@ -81,8 +81,20 @@ Its owner is the holder of an exclusive advisory lock on a marker file inside
 it. The operating system releases the lock when its holder terminates, however
 it terminates, which is what lets cleanup tell an abandoned directory from the
 directory of a running instance. Cleanup never removes a directory whose owner
-is running, and never removes a directory without a marker, because its creator
-may not have finished creating it.
+is running, and never claims an ordinary directory without a marker, because
+its creator may not have finished creating it.
+
+Creation, destruction and abandoned-directory cleanup are coordinated
+by a persistent advisory lock file in the system temporary directory.
+The coordination lock is released when the operation completes.
+Individual ownership locks remain held throughout the lifetime of their
+temporary directories.
+
+Before removing an abandoned or released directory, the library atomically
+publishes a cleanup journal containing its name. The journal remains until
+removal completes. Interrupted removal can therefore be resumed even if the
+ownership marker has already been removed. Creation, destruction and cleanup
+resume any pending removal while holding the coordination lock.
 
 The lock is advisory: it protects against other users of this library, not
 against a process that ignores it. File locking semantics on network
