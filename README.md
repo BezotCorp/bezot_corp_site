@@ -12,6 +12,12 @@ The repository separates authored inputs from disposable assembly outputs:
   production files and checks them.
 - `libraries/common/` holds the shared data contracts, the block dataset and the content
   validation rules used by the assembler, the studio and the editorial AI.
+- `libraries/common_graph/` holds the organizational graph kept in TypeDB: its schema, and the
+  operations on organizations, contracts, assignments and authorizations. See
+  [libraries/common_graph/README.md](libraries/common_graph/README.md).
+- `bezotcorp_workforce/` runs the collaborators, human and artificial, of the organizations
+  described in that graph. See
+  [bezotcorp_workforce/docs/organizational-model.md](bezotcorp_workforce/docs/organizational-model.md).
 - `libraries/filesystem/` and `libraries/communication/` are the technical libraries every
   executable uses for file access and for HTTP, processes and inter-process
   communication. They know nothing about the site, depend on neither each other
