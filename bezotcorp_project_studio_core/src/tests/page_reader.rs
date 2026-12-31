@@ -1,6 +1,6 @@
 use std::fs;
 
-use bezotcorp_site_common::PageBlock;
+use bezotcorp_site_common::{Locale, PageBlock};
 
 use crate::page_reader::load_page_editor;
 use crate::tests::support::temporary_project_root;
@@ -70,19 +70,19 @@ fn loads_existing_page_into_editor_state() {
 
     let editor = load_page_editor(&project_root, "contact").unwrap();
 
-    assert_eq!(editor.id, "contact");
-    assert_eq!(editor.fr.status, "published");
-    assert_eq!(editor.fr.slug, "contact");
-    assert_eq!(editor.fr.title, "Contact - BezotCorp");
-    assert_eq!(editor.fr.blocks.len(), 2);
+    assert_eq!(editor.id(), "contact");
+    assert_eq!(editor.locale(Locale::French).status(), "published");
+    assert_eq!(editor.locale(Locale::French).slug(), "contact");
+    assert_eq!(editor.locale(Locale::French).title(), "Contact - BezotCorp");
+    assert_eq!(editor.locale(Locale::French).blocks().len(), 2);
     assert_eq!(
-        editor.fr.blocks[0],
+        editor.locale(Locale::French).blocks()[0],
         PageBlock::Hero {
             title: "Contact".to_string(),
             subtitle: "Une question ?".to_string(),
         }
     );
-    assert_eq!(editor.en.blocks.len(), 2);
+    assert_eq!(editor.locale(Locale::English).blocks().len(), 2);
 
     fs::remove_dir_all(project_root).unwrap();
 }

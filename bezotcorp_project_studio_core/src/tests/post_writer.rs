@@ -1,6 +1,6 @@
 use std::fs;
 
-use bezotcorp_site_common::PostEditorState;
+use bezotcorp_site_common::{Locale, PostEditorState, PostField};
 use serde_json::Value;
 
 use crate::post_writer::save_post;
@@ -28,13 +28,13 @@ fn saves_post_and_registers_it_in_blog_index() {
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date)
-        .join(format!("{}.json", editor.id));
+        .join(&editor.date())
+        .join(format!("{}.json", editor.id()));
     assert!(post_path.exists());
 
     let index = read_json(&blog_dir.join("index.json")).unwrap();
     let post_paths = index.get("postPaths").and_then(Value::as_array).unwrap();
-    let expected_path = format!("posts/{}/{}.json", editor.date, editor.id);
+    let expected_path = format!("posts/{}/{}.json", editor.date(), editor.id());
     assert_eq!(
         post_paths.first().and_then(Value::as_str),
         Some(expected_path.as_str())
@@ -60,18 +60,30 @@ fn saves_every_paragraph_as_its_own_block() {
     .unwrap();
 
     let mut editor = PostEditorState::default();
-    editor.fr.paragraphs = vec![
-        "Premier paragraphe.".to_string(),
-        "Deuxième paragraphe.".to_string(),
-        "Troisième paragraphe.".to_string(),
-    ];
+    let french = editor.locale(Locale::French);
+    let (title, slug, description) = (
+        french.title().to_string(),
+        french.slug().to_string(),
+        french.description().to_string(),
+    );
+    editor.rewrite(
+        Locale::French,
+        title,
+        slug,
+        description,
+        vec![
+            "Premier paragraphe.".to_string(),
+            "Deuxième paragraphe.".to_string(),
+            "Troisième paragraphe.".to_string(),
+        ],
+    );
 
     save_post(&project_root, &editor).unwrap();
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date)
-        .join(format!("{}.json", editor.id));
+        .join(&editor.date())
+        .join(format!("{}.json", editor.id()));
     let document = read_json(&post_path).unwrap();
     let fr_blocks = document
         .get("locales")
@@ -114,15 +126,19 @@ fn falls_back_to_the_default_og_image_when_none_is_set() {
     .unwrap();
 
     let mut editor = PostEditorState::default();
-    editor.fr.og_image = "/og/custom.png".to_string();
-    editor.en.og_image = String::new();
+    editor.change_field(
+        Locale::French,
+        PostField::OgImage,
+        "/og/custom.png".to_string(),
+    );
+    editor.change_field(Locale::English, PostField::OgImage, String::new());
 
     save_post(&project_root, &editor).unwrap();
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date)
-        .join(format!("{}.json", editor.id));
+        .join(&editor.date())
+        .join(format!("{}.json", editor.id()));
     let document = read_json(&post_path).unwrap();
     let og_image = |locale: &str| {
         document
@@ -158,7 +174,7 @@ fn rejects_a_post_with_no_paragraphs() {
     .unwrap();
 
     let mut editor = PostEditorState::default();
-    editor.fr.paragraphs.clear();
+    editor.remove_paragraph(Locale::French, 0);
 
     assert!(save_post(&project_root, &editor).is_err());
 

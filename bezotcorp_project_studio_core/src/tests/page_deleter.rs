@@ -36,7 +36,7 @@ fn deletes_a_draft_page() {
     write_content_index(&project_root);
 
     let mut editor = PageEditorState::default();
-    editor.id = "about".to_string();
+    editor.change_id("about".to_string());
     save_page(&project_root, &editor).unwrap();
 
     let page_dir = project_root.join("content/pages/about");
@@ -63,7 +63,7 @@ fn refuses_to_delete_the_home_page() {
     write_content_index(&project_root);
 
     let mut editor = PageEditorState::default();
-    editor.id = "home".to_string();
+    editor.change_id("home".to_string());
     save_page(&project_root, &editor).unwrap();
 
     assert!(delete_page(&project_root, "home").is_err());
@@ -78,7 +78,7 @@ fn refuses_to_delete_the_blog_entry_page() {
     write_content_index(&project_root);
 
     let mut editor = PageEditorState::default();
-    editor.id = "blog".to_string();
+    editor.change_id("blog".to_string());
     save_page(&project_root, &editor).unwrap();
 
     assert!(delete_page(&project_root, "blog").is_err());

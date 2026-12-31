@@ -1,3 +1,4 @@
+use bezotcorp_site_common::Locale;
 use std::fs;
 
 use crate::post_reader::load_post_editor;
@@ -74,18 +75,18 @@ fn loads_existing_post_into_editor_state() {
 
     let editor = load_post_editor(&project_root, "sample-post").unwrap();
 
-    assert_eq!(editor.id, "sample-post");
-    assert_eq!(editor.fr.title, "Article exemple");
-    assert_eq!(editor.fr.og_image, "/og/article-exemple.png");
+    assert_eq!(editor.id(), "sample-post");
+    assert_eq!(editor.locale(Locale::French).title(), "Article exemple");
+    assert_eq!(editor.locale(Locale::French).og_image(), "/og/article-exemple.png");
     assert_eq!(
-        editor.fr.paragraphs,
+        editor.locale(Locale::French).paragraphs(),
         vec![
             "Paragraphe FR un".to_string(),
             "Paragraphe FR deux".to_string()
         ]
     );
-    assert_eq!(editor.en.title, "Sample post");
-    assert_eq!(editor.en.paragraphs, vec!["English paragraph".to_string()]);
+    assert_eq!(editor.locale(Locale::English).title(), "Sample post");
+    assert_eq!(editor.locale(Locale::English).paragraphs(), vec!["English paragraph".to_string()]);
 
     fs::remove_dir_all(project_root).unwrap();
 }

@@ -1,7 +1,7 @@
 use std::io::{self, Read};
 use std::path::Path;
 
-use bezotcorp_site_common::{PageEditorState, invalid_data, invalid_input};
+use bezotcorp_site_common::{Locale, PageEditorState, invalid_data, invalid_input};
 
 use crate::page_deleter::delete_page;
 use crate::page_reader::load_page_editor;
@@ -45,19 +45,18 @@ fn preview_page_from_stdin(project_root: &Path) -> io::Result<()> {
     let mut source = String::new();
     io::stdin().read_to_string(&mut source)?;
     let mut editor = serde_json::from_str::<PageEditorState>(&source).map_err(invalid_data)?;
-    editor.fr.status = "published".to_string();
-    editor.en.status = "published".to_string();
+    editor.publish();
 
     let preview_root = build_preview_root(project_root)?;
     save_page(&preview_root, &editor)?;
 
     println!(
         "PREVIEW_ROUTE_FR: {}",
-        preview_route(bezotcorp_site_common::FRENCH_LOCALE, &editor.fr.slug)
+        preview_route(bezotcorp_site_common::FRENCH_LOCALE, editor.locale(Locale::French).slug())
     );
     println!(
         "PREVIEW_ROUTE_EN: {}",
-        preview_route(bezotcorp_site_common::ENGLISH_LOCALE, &editor.en.slug)
+        preview_route(bezotcorp_site_common::ENGLISH_LOCALE, editor.locale(Locale::English).slug())
     );
 
     run_preview(&preview_root)

@@ -1,6 +1,7 @@
 use std::io;
 use std::path::Path;
 
+use bezotcorp_site_common::Locale;
 use bezotcorp_site_common::{invalid_data, invalid_input};
 use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
 use serde_json::Value;
@@ -18,18 +19,18 @@ pub(crate) fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> 
     project.remove_directory_tree(&page_dir)?;
     remove_from_pages_index(&project, &RelativePath::new("content/pages/index.json")?, page_id)?;
 
-    if editor.fr.status == "published" {
+    if editor.locale(Locale::French).is_published() {
         record_gone_route(
             project_root,
             bezotcorp_site_common::FRENCH_LOCALE,
-            &editor.fr.slug,
+            editor.locale(Locale::French).slug(),
         )?;
     }
-    if editor.en.status == "published" {
+    if editor.locale(Locale::English).is_published() {
         record_gone_route(
             project_root,
             bezotcorp_site_common::ENGLISH_LOCALE,
-            &editor.en.slug,
+            editor.locale(Locale::English).slug(),
         )?;
     }
 

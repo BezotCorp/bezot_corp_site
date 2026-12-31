@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::{
     content_reader::required_string,
-    localized_content_reader::{entry_status, localized_summary, read_page_locales},
+    localized_content_reader::{localized_summary, read_page_locales},
 };
 
 pub(crate) fn read_content_entries(project_root: &Path) -> io::Result<Vec<ContentEntry>> {
@@ -33,12 +33,7 @@ fn read_pages(project: &Directory) -> io::Result<Vec<ContentEntry>> {
             Json::read(&project, &page_dir.join(&RelativePath::new("index.json")?))?;
         let locales = read_page_locales(project, &page_dir, &page_index)?;
 
-        entries.push(ContentEntry {
-            kind: "page".to_string(),
-            id: page_id.to_string(),
-            status: entry_status(&locales),
-            locales,
-        });
+        entries.push(ContentEntry::page(page_id.to_string(), locales));
     }
 
     Ok(entries)
@@ -70,13 +65,8 @@ fn read_posts(project: &Directory) -> io::Result<Vec<ContentEntry>> {
             locales.push(localized_summary(locale, &post, content)?);
         }
 
-        locales.sort_by(|left, right| left.locale.cmp(&right.locale));
-        entries.push(ContentEntry {
-            kind: "post".to_string(),
-            id: id.to_string(),
-            status,
-            locales,
-        });
+        locales.sort_by(|left, right| left.locale().cmp(right.locale()));
+        entries.push(ContentEntry::post(id.to_string(), status, locales));
     }
 
     Ok(entries)

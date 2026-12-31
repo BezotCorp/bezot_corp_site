@@ -1,6 +1,6 @@
 use std::fs;
 
-use bezotcorp_site_common::PageEditorState;
+use bezotcorp_site_common::{Locale, PageEditorState, PageField};
 use serde_json::Value;
 
 use crate::page_writer::save_page;
@@ -18,9 +18,9 @@ fn saves_page_and_registers_it_in_pages_index() {
     .unwrap();
 
     let mut editor = PageEditorState::default();
-    editor.id = "about".to_string();
-    editor.fr.slug = "a-propos".to_string();
-    editor.en.slug = "about".to_string();
+    editor.change_id("about".to_string());
+    editor.change_field(Locale::French, PageField::Slug, "a-propos".to_string());
+    editor.change_field(Locale::English, PageField::Slug, "about".to_string());
 
     save_page(&project_root, &editor).unwrap();
 
@@ -54,8 +54,8 @@ fn rejects_a_page_with_no_blocks() {
     .unwrap();
 
     let mut editor = PageEditorState::default();
-    editor.id = "empty-page".to_string();
-    editor.fr.blocks.clear();
+    editor.change_id("empty-page".to_string());
+    editor.remove_block(Locale::French, 0);
 
     assert!(save_page(&project_root, &editor).is_err());
 
@@ -74,7 +74,7 @@ fn rejects_an_invalid_page_id() {
     .unwrap();
 
     let mut editor = PageEditorState::default();
-    editor.id = "Invalid Id!".to_string();
+    editor.change_id("Invalid Id!".to_string());
 
     assert!(save_page(&project_root, &editor).is_err());
 
