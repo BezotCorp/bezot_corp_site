@@ -48,8 +48,8 @@ impl StudioState {
 
         self.entries
             .iter()
-            .filter(|entry| self.kind_filter.matches(&entry.kind))
-            .filter(|entry| query.is_empty() || entry_matches_query(entry, &query))
+            .filter(|entry| self.kind_filter.matches(entry.kind()))
+            .filter(|entry| query.is_empty() || entry.matches(&query))
             .collect()
     }
 
@@ -93,28 +93,16 @@ impl StudioState {
     pub(crate) fn edited_post_exists(&self) -> bool {
         self.entries
             .iter()
-            .any(|entry| entry.kind == "post" && entry.id == self.post_editor.id)
+            .any(|entry| entry.is_post() && entry.id() == self.post_editor.id())
     }
 
     pub(crate) fn edited_page_exists(&self) -> bool {
         self.entries
             .iter()
-            .any(|entry| entry.kind == "page" && entry.id == self.page_editor.id)
+            .any(|entry| entry.is_page() && entry.id() == self.page_editor.id())
     }
 
     pub(crate) fn ai_vram_gb(&self) -> Option<f64> {
         self.ai_vram_gb.trim().replace(',', ".").parse().ok()
     }
-}
-
-fn entry_matches_query(entry: &ContentEntry, query: &str) -> bool {
-    entry.kind.to_lowercase().contains(query)
-        || entry.id.to_lowercase().contains(query)
-        || entry.status.to_lowercase().contains(query)
-        || entry.locales.iter().any(|locale| {
-            locale.locale.to_lowercase().contains(query)
-                || locale.status.to_lowercase().contains(query)
-                || locale.title.to_lowercase().contains(query)
-                || locale.slug.to_lowercase().contains(query)
-        })
 }
