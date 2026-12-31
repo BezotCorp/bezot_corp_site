@@ -1,7 +1,7 @@
 use bezotcorp_site_common::invalid_data;
 use std::{io, path::Path};
 
-use bezotcorp_site_common::{PostEditorState, new_uuid, today_yyyy_mm_dd};
+use bezotcorp_site_common::{Locale, PostEditorState, new_uuid};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -42,7 +42,7 @@ pub(crate) fn generate_editorial(
     let value = generate_json(model, &prompt)?;
     let mut editor = editor_from_value(value)?;
 
-    editor.author = author.to_string();
+    editor.change_author(author.to_string());
 
     Ok(editor)
 }
@@ -149,40 +149,32 @@ fn build_editor(
 ) -> io::Result<PostEditorState> {
     let parsed: DraftResponse = serde_json::from_value(value).map_err(invalid_data)?;
 
-    let mut editor = PostEditorState {
-        id: if editorial {
-            format!("ai-editorial-{}", new_uuid())
-        } else {
-            new_uuid().to_string()
-        },
-        date: today_yyyy_mm_dd(),
-        status: "draft".to_string(),
-        author: if editorial {
-            "BezotCorp AI".to_string()
-        } else {
-            "BezotCorp".to_string()
-        },
-        ..PostEditorState::default()
+    let (id, author) = if editorial {
+        (format!("ai-editorial-{}", new_uuid()), "BezotCorp AI")
+    } else {
+        (new_uuid().to_string(), "BezotCorp")
     };
+    let mut editor = PostEditorState::draft(id, author);
 
-    editor.fr.title = unescape_html_entities(&parsed.fr.title);
+    editor.rewrite(
+        Locale::French,
+        unescape_html_entities(&parsed.fr.title),
+        parsed.fr.slug,
+        unescape_html_entities(&parsed.fr.description),
+        unescape_paragraphs(parsed.fr.paragraphs),
+    );
+    editor.rewrite(
+        Locale::English,
+        unescape_html_entities(&parsed.en.title),
+        parsed.en.slug,
+        unescape_html_entities(&parsed.en.description),
+        unescape_paragraphs(parsed.en.paragraphs),
+    );
 
     if editorial {
-        editor.fr.title = format!("{FR_TITLE_PREFIX}{}", editor.fr.title);
-        editor.fr.subtitle = FR_DISCLOSURE.to_string();
+        editor.disclose(Locale::French, FR_TITLE_PREFIX, FR_DISCLOSURE);
+        editor.disclose(Locale::English, EN_TITLE_PREFIX, EN_DISCLOSURE);
     }
-    editor.fr.slug = parsed.fr.slug;
-    editor.fr.description = unescape_html_entities(&parsed.fr.description);
-    editor.fr.paragraphs = unescape_paragraphs(parsed.fr.paragraphs);
-    editor.en.title = unescape_html_entities(&parsed.en.title);
-
-    if editorial {
-        editor.en.title = format!("{EN_TITLE_PREFIX}{}", editor.en.title);
-        editor.en.subtitle = EN_DISCLOSURE.to_string();
-    }
-    editor.en.slug = parsed.en.slug;
-    editor.en.description = unescape_html_entities(&parsed.en.description);
-    editor.en.paragraphs = unescape_paragraphs(parsed.en.paragraphs);
 
     Ok(editor)
 }
