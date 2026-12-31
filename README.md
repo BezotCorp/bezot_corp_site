@@ -10,14 +10,14 @@ The repository separates authored inputs from disposable assembly outputs:
 - `site/content/` contains indexed JSON content.
 - `bezotcorp_project_assembler/` validates and assembles those inputs, finalizes the
   production files and checks them.
-- `common/` holds the shared data contracts, the block dataset and the content
+- `libraries/common/` holds the shared data contracts, the block dataset and the content
   validation rules used by the assembler, the studio and the editorial AI.
-- `filesystem/` and `communication/` are the technical libraries every
+- `libraries/filesystem/` and `libraries/communication/` are the technical libraries every
   executable uses for file access and for HTTP, processes and inter-process
   communication. They know nothing about the site, depend on neither each other
   nor `common`, and are meant to be extractable into repositories of their own.
-  See [filesystem/README.md](filesystem/README.md) and
-  [communication/README.md](communication/README.md) for their guarantees and
+  See [libraries/filesystem/README.md](libraries/filesystem/README.md) and
+  [libraries/communication/README.md](libraries/communication/README.md) for their guarantees and
   limits.
 - `site/prebuild/` is the complete generated TypeScript project.
 - `site/prebuild/dist/` is the deployable static website.
@@ -102,7 +102,7 @@ pre-commit hook and the release-watching workflow use it.
 
 Content indexes and documents live under `site/content/`. Block definitions,
 field rules, placement rules, runtime ownership, and React component mappings
-live in `common/datasets/blocks.ron`.
+live in `libraries/common/datasets/blocks.ron`.
 
 The Rust assembler rejects unknown blocks, unknown properties, invalid property
 types, forbidden runtime blocks, invalid placement, and invalid cardinality

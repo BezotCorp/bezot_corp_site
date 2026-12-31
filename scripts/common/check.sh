@@ -6,10 +6,11 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
 for crate in \
-    common \
-    filesystem \
-    communication \
-    ollama \
+    libraries/common \
+    libraries/common_graph \
+    libraries/filesystem \
+    libraries/communication \
+    libraries/ollama \
     bezotcorp_project_assembler \
     bezotcorp_project_editorial_ai \
     bezotcorp_workforce \
