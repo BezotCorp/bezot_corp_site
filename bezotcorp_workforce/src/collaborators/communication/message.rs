@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 use bezotcorp_site_common::{invalid_data, new_uuid, today_yyyy_mm_dd};
 
-use crate::collaborators::communication::MessageKind;
+use crate::collaborators::{MessageKind, RecordArchive};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Message {
@@ -18,6 +18,7 @@ pub(crate) struct Message {
     created_at: String,
     reply_to: Option<String>,
     read: bool,
+    notification_pending: bool,
 }
 
 impl Message {
@@ -51,7 +52,27 @@ impl Message {
             created_at: today_yyyy_mm_dd(),
             reply_to,
             read: false,
+            notification_pending: true,
         })
+    }
+
+    pub(crate) fn validate(&self) -> io::Result<()> {
+        let valid_key = |key: &str| {
+            !key.is_empty() && key.len() <= 128 && key.bytes().all(|byte| {
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_')
+            })
+        };
+        if !RecordArchive::valid_id(&self.id)
+            || !valid_key(&self.sender) || !valid_key(&self.recipient) || self.sender == self.recipient
+            || self.subject.trim().is_empty() || self.subject.len() > 160
+            || self.content.trim().is_empty() || self.content.len() > 4096
+            || matches!(self.kind, MessageKind::Reply) != self.reply_to.is_some()
+            || self.reply_to.as_ref().is_some_and(|id| id.trim().is_empty() || id.len() > 64)
+        {
+            return Err(invalid_data("Invalid stored message"));
+        }
+        bezotcorp_site_common::CalendarDate::parse(&self.created_at)?;
+        Ok(())
     }
 
     pub(crate) fn id(&self) -> &str {
@@ -64,6 +85,14 @@ impl Message {
 
     pub(crate) fn subject(&self) -> &str {
         &self.subject
+    }
+
+    pub(crate) fn notification_pending(&self) -> bool {
+        self.notification_pending
+    }
+
+    pub(crate) fn mark_notified(&mut self) {
+        self.notification_pending = false;
     }
 
     pub(crate) fn is_read(&self) -> bool {

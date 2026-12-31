@@ -20,7 +20,7 @@ impl RepositoryName {
                     .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
         };
 
-        if !valid(owner) || !valid(name) || name.contains("..") {
+        if !valid(owner) || !valid(name) || owner.contains("..") || name.contains("..") || owner == "." || name == "." {
             return Err(invalid_input("Invalid forge repository name"));
         }
 

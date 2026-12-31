@@ -1,8 +1,8 @@
-use std::{io, path::Path};
+use std::{collections::BTreeSet, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{invalid_data, PostEditorState};
+use bezotcorp_site_common::{invalid_data, Locale, PostEditorState};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{Draft, Experience, Mission, ResourcePolicy};
@@ -20,90 +20,111 @@ impl Workspace {
             return Ok(Self::default());
         }
         let content = File::read(&directory, &path)?;
-        serde_json::from_slice(&content).map_err(invalid_data)
+        let workspace: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
+        workspace.validate(content.len())?;
+        Ok(workspace)
     }
 
     pub(crate) fn save(&self, directory: &Path) -> io::Result<()> {
         let directory = Directory::open(directory)?;
         let path = RelativePath::new("workspace.json")?;
         let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
-        let policy = ResourcePolicy::default();
-        let active_drafts = self.active_draft_count();
-        policy.validate_workspace(content.len(), active_drafts)?;
-        for draft in &self.drafts {
-            let article = serde_json::to_vec(draft.article()).map_err(invalid_data)?;
-            policy.validate_article(article.len())?;
-        }
+        self.validate(content.len())?;
         File::replace(&directory, &path, &content).map_err(io::Error::from)
     }
 
-    pub(crate) fn inventory(&self) -> io::Result<serde_json::Value> {
+    fn validate(&self, bytes: usize) -> io::Result<()> {
+        let policy = ResourcePolicy::default();
+        policy.validate_workspace(bytes, self.active_draft_count())?;
+        let mut ids = std::collections::BTreeSet::new();
+        for draft in &self.drafts {
+            draft.validate()?;
+            if !ids.insert(draft.id()) {
+                return Err(invalid_data("Duplicate draft identifier"));
+            }
+            let article = serde_json::to_vec(draft.article()).map_err(invalid_data)?;
+            policy.validate_article(article.len())?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn inventory(&self, scope: &BTreeSet<String>) -> io::Result<serde_json::Value> {
         let drafts: Vec<_> = self
             .drafts
             .iter()
-            .filter(|draft| draft.is_editable())
+            .filter(|draft| draft.is_editable() && draft.visible(scope))
             .map(Draft::summary)
             .collect();
         Ok(serde_json::json!({
             "active_drafts": drafts,
-            "active_count": self.active_draft_count(),
-            "total_count": self.drafts.len(),
+            "active_count": drafts.len(),
+            "total_count": self.drafts.iter().filter(|draft| draft.visible(scope)).count(),
         }))
     }
 
-    pub(crate) fn active_draft_count(&self) -> usize {
+    fn active_draft_count(&self) -> usize {
         self.drafts
             .iter()
             .filter(|draft| draft.is_editable())
             .count()
     }
 
-    pub(crate) fn create_draft(&mut self, mut article: PostEditorState) -> io::Result<String> {
+    pub(crate) fn create_draft(&mut self, mut article: PostEditorState, scope: &BTreeSet<String>) -> io::Result<String> {
         if self
             .drafts
             .iter()
-            .any(|draft| draft.id() == article.id.as_str())
+            .any(|draft| draft.id() == article.id())
         {
             return Err(io::Error::other("Draft already exists"));
         }
-        article.status = "draft".to_string();
-        let id = article.id.clone();
-        self.drafts.push(Draft::new(article));
+        article.mark_draft();
+        let id = article.id().to_string();
+        self.drafts.push(Draft::new(article, scope));
         Ok(id)
     }
 
-    pub(crate) fn draft(&self, id: &str) -> io::Result<&Draft> {
+    pub(crate) fn draft(&self, id: &str, scope: Option<&BTreeSet<String>>) -> io::Result<&Draft> {
         self.drafts
             .iter()
-            .find(|draft| draft.id() == id)
+            .find(|draft| draft.id() == id && scope.is_none_or(|scope| draft.visible(scope)))
             .ok_or_else(|| io::Error::other("Unknown draft"))
     }
 
-    pub(crate) fn revise_draft(&mut self, id: &str, article: PostEditorState) -> io::Result<()> {
-        self.find_draft(id)?.revise(article)
+    pub(crate) fn revise_draft(&mut self, id: &str, article: PostEditorState, scope: &BTreeSet<String>) -> io::Result<()> {
+        self.find_draft(id, Some(scope))?.revise(article, scope)
     }
 
-    pub(crate) fn schedule_draft(&mut self, id: &str, date: String) -> io::Result<()> {
-        self.find_draft(id)?.schedule(date)
+    pub(crate) fn schedule_draft(&mut self, id: &str, date: String, scope: &BTreeSet<String>) -> io::Result<()> {
+        self.find_draft(id, Some(scope))?.schedule(date, scope)
     }
 
-    pub(crate) fn unschedule_draft(&mut self, id: &str) -> io::Result<()> {
-        self.find_draft(id)?.unschedule()
+    pub(crate) fn unschedule_draft(&mut self, id: &str, scope: &BTreeSet<String>) -> io::Result<()> {
+        self.find_draft(id, Some(scope))?.unschedule()
     }
 
-    pub(crate) fn abandon_draft(&mut self, id: &str) -> io::Result<()> {
-        self.find_draft(id)?.abandon()
+    pub(crate) fn abandon_draft(&mut self, id: &str, scope: &BTreeSet<String>) -> io::Result<()> {
+        self.find_draft(id, Some(scope))?.abandon()
     }
 
-    pub(crate) fn record_submission(&mut self, id: &str, pull_request: String) -> io::Result<()> {
-        self.find_draft(id)?.record_submission(pull_request)
+    fn record_submission(&mut self, id: &str, pull_request: String) -> io::Result<()> {
+        self.find_draft(id, None)?.record_submission(pull_request)
     }
 
-    fn find_draft(&mut self, id: &str) -> io::Result<&mut Draft> {
+    fn find_draft(&mut self, id: &str, scope: Option<&BTreeSet<String>>) -> io::Result<&mut Draft> {
         self.drafts
             .iter_mut()
-            .find(|draft| draft.id() == id)
+            .find(|draft| draft.id() == id && scope.is_none_or(|scope| draft.visible(scope)))
             .ok_or_else(|| io::Error::other("Unknown draft"))
+    }
+
+    pub(crate) fn require_mutable_draft(directory: &Path, id: &str) -> io::Result<()> {
+        if let Some(mission) = Mission::load(directory)?
+            && mission.article().id() == id
+        {
+            return Err(io::Error::other("Draft belongs to an existing editorial mission"));
+        }
+
+        Ok(())
     }
 
     pub(crate) fn recover_submission(&mut self, directory: &Path) -> io::Result<()> {
@@ -122,7 +143,8 @@ impl Workspace {
         }
 
         let article = mission.article();
-        let draft = self.draft(&article.id)?;
+        let draft = self.draft(article.id(), None)?;
+        let scope = draft.scope().clone();
 
         let requires_save = match draft.submitted_pull_request() {
             Some(previous) if previous == url => false,
@@ -134,7 +156,7 @@ impl Workspace {
             }
 
             None => {
-                self.record_submission(&article.id, url.to_string())?;
+                self.record_submission(article.id(), url.to_string())?;
 
                 true
             }
@@ -142,8 +164,9 @@ impl Workspace {
 
         Experience::ContributionSubmitted {
             date: mission.date().to_string(),
-            article_id: article.id.clone(),
-            title: article.fr.title.clone(),
+            article_id: article.id().to_string(),
+            scope,
+            title: article.locale(Locale::French).title().to_string(),
             pull_request: url.to_string(),
         }
         .record(directory)?;

@@ -41,13 +41,6 @@ impl ForgeAccess {
         }
     }
 
-    pub(crate) fn github_cli(&self) -> Option<&GitHubCli> {
-        match self {
-            Self::GitHubCli(cli) => Some(cli),
-            _ => None,
-        }
-    }
-
     pub(crate) fn token(&self) -> io::Result<String> {
         match self {
             Self::GitHubCli(cli) => cli.token(),

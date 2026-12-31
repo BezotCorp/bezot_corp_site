@@ -1,6 +1,16 @@
+mod administration;
 mod cli_options;
 mod collaborators;
 mod command;
+#[cfg(unix)]
+mod direct_contact;
+#[cfg(not(unix))]
+#[path = "direct_contact_unavailable.rs"]
+mod direct_contact;
+mod editorial_target_configuration;
+mod graph;
+mod graph_administration;
+mod graph_configuration;
 mod invalid_input;
 mod tools;
 

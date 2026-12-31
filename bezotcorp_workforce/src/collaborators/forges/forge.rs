@@ -72,19 +72,17 @@ impl Forge {
     pub(crate) fn find_pull_request(
         &self,
         upstream: &RepositoryName,
+        fork: &RepositoryName,
         branch: &str,
+        commit: &str,
     ) -> io::Result<Option<String>> {
-        match self.access.github_cli() {
-            Some(cli) => cli.find_pull_request(&self.account, upstream, branch),
-            None => self.pull_requests()?.find(&self.account, upstream, branch),
-        }
+        self.verify_account()?;
+        self.pull_requests()?.find(upstream, fork, branch, commit)
     }
 
     pub(crate) fn has_open_pull_request(&self, upstream: &RepositoryName) -> io::Result<bool> {
-        match self.access.github_cli() {
-            Some(cli) => cli.has_open_pull_request(&self.account, upstream),
-            None => self.pull_requests()?.has_open(&self.account, upstream),
-        }
+        self.verify_account()?;
+        self.pull_requests()?.has_open(&self.account, upstream)
     }
 
     pub(crate) fn create_pull_request(
@@ -95,13 +93,7 @@ impl Forge {
         body: &str,
     ) -> io::Result<String> {
         self.verify_account()?;
-
-        match self.access.github_cli() {
-            Some(cli) => cli.create_pull_request(&self.account, upstream, branch, title, body),
-            None => self
-                .pull_requests()?
-                .create(&self.account, upstream, branch, title, body),
-        }
+        self.pull_requests()?.create(&self.account, upstream, branch, title, body)
     }
 
     pub(crate) fn git_remote(
@@ -143,6 +135,12 @@ impl Forge {
             .args(args)
             .current_dir(&self.root)
             .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_TRACE", "0")
+            .env("GIT_TRACE_CURL", "0")
+            .env("GIT_CURL_VERBOSE", "0")
+            .env("GIT_TRACE2", "0")
+            .env("GIT_TRACE2_EVENT", "0")
+            .env("GIT_TRACE2_PERF", "0")
             .env(
                 "GIT_CONFIG_COUNT",
                 if loopback_http { "4" } else { "3" },

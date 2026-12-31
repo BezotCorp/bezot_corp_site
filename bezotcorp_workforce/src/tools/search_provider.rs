@@ -47,10 +47,11 @@ impl SearchProvider {
 
         let mut url = Url::parse(&endpoint).map_err(io::Error::other)?;
 
-        if !matches!(url.scheme(), "http" | "https") {
+        if !matches!(url.scheme(), "http" | "https") || !Self::valid_endpoint(&url) {
             return Err(io::Error::other("Invalid search provider URL"));
         }
 
+        Self::remove_parameters(&mut url, &["q", "format"]);
         {
             let mut pairs = url.query_pairs_mut();
             pairs.append_pair("q", query);
@@ -88,10 +89,11 @@ impl SearchProvider {
 
         let mut url = Url::parse(&endpoint).map_err(io::Error::other)?;
 
-        if url.scheme() != "https" {
+        if url.scheme() != "https" || !Self::valid_endpoint(&url) {
             return Err(io::Error::other("Brave Search endpoint must use HTTPS"));
         }
 
+        Self::remove_parameters(&mut url, &["q", "count"]);
         url.query_pairs_mut()
             .append_pair("q", query)
             .append_pair("count", &MAXIMUM_RESULTS.to_string());
@@ -116,7 +118,9 @@ impl SearchProvider {
             HeaderValue::from_static("application/json"),
         );
 
-        let response = WebClient::shared()?.get_json(&url, headers)?;
+        let response = WebClient::shared()?
+            .get_json(&url, headers)
+            .map_err(|error| io::Error::new(error.kind(), "Brave Search request failed"))?;
 
         let results = response["web"]["results"]
             .as_array()
@@ -138,5 +142,25 @@ impl SearchProvider {
             "provider": "brave",
             "results": results,
         }))
+    }
+
+    fn valid_endpoint(url: &Url) -> bool {
+        url.host_str().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.fragment().is_none()
+    }
+
+    fn remove_parameters(url: &mut Url, reserved: &[&str]) {
+        let pairs = url
+            .query_pairs()
+            .filter(|(key, _)| !reserved.contains(&key.as_ref()))
+            .map(|(key, value)| (key.into_owned(), value.into_owned()))
+            .collect::<Vec<_>>();
+
+        url.set_query(None);
+        if !pairs.is_empty() {
+            url.query_pairs_mut().extend_pairs(pairs);
+        }
     }
 }

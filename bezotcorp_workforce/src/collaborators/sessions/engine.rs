@@ -1,16 +1,14 @@
 use std::io;
 use std::path::Path;
 
-use serde_json::{json, Value};
+use serde_json::json;
 
 use bezotcorp_site_common::today_yyyy_mm_dd;
 
-use crate::collaborators::sessions::error_summary::ErrorSummary;
 use crate::collaborators::sessions::result_history::ResultHistory;
 use crate::collaborators::{
-    Assignment, Decision, Environment, ResourcePolicy, SessionBudget, ToolState,
+    Decision, Environment, Experience, Reflection, ResourcePolicy, SessionAuthority, SessionBudget,
 };
-use crate::tools::ToolRegistry;
 
 const MAXIMUM_STEPS: usize = 32;
 
@@ -18,7 +16,7 @@ pub(crate) struct Engine<'a> {
     model: &'a str,
     persona: &'a str,
     directory: &'a Path,
-    catalog: &'a Value,
+    authority: &'a SessionAuthority<'a>,
 }
 
 impl<'a> Engine<'a> {
@@ -26,19 +24,34 @@ impl<'a> Engine<'a> {
         model: &'a str,
         persona: &'a str,
         directory: &'a Path,
-        catalog: &'a Value,
+        _professional: &'a Path,
+        authority: &'a SessionAuthority<'a>,
     ) -> Self {
         Self {
             model,
             persona,
             directory,
-            catalog,
+            authority,
         }
     }
 
     pub(crate) fn run(&self, environment: &mut impl Environment) -> io::Result<()> {
         let policy = ResourcePolicy::default();
         let budget = SessionBudget::new(&policy);
+        let result = self.run_professional(environment, &budget);
+
+        // Reflection is an individual operation; professional authority is
+        // never required to consolidate observations already acquired.
+        if !budget.is_exhausted() {
+            if let Err(error) = Reflection::run_locked(self.directory, self.model, self.persona) {
+                eprintln!("memory consolidation failed: {error}");
+            }
+        }
+
+        result
+    }
+
+    fn run_professional(&self, environment: &mut impl Environment, budget: &SessionBudget) -> io::Result<()> {
         let mut recent_results = ResultHistory::default();
 
         for _ in 0..MAXIMUM_STEPS {
@@ -46,21 +59,28 @@ impl<'a> Engine<'a> {
                 break;
             }
 
-            let (assignment, registry) = self.current_registry()?;
+            let (access, employment, tools) = self.authority.current()?;
+            if tools.is_empty() {
+                return Ok(());
+            }
 
-            let available_actions = registry.descriptions();
+            let current_authority = SessionAuthority::stamp(&access, &employment, &tools);
+            let scope = tools.names();
 
             let context = json!({
                 "date": today_yyyy_mm_dd(),
-                "organization": assignment.organization(),
-                "role": assignment.role(),
+                "session_kind": "professional",
+                "organization_id": access.organization_id(),
+                "professional": access.professional(),
+                "employment": employment.professional_context(),
+                "experience": Experience::personal_context(self.directory)?,
                 "remaining_seconds": budget.remaining().as_secs(),
-                "workspace": environment.context()?,
+                "workspace": environment.context(&access, &scope)?,
                 "recent_results": recent_results,
             });
 
             let decision =
-                Decision::request(self.model, self.persona, &context, &available_actions)?;
+                Decision::request(self.model, self.persona, &context, &tools.descriptions())?;
 
             let (_, action) = decision.into_parts();
 
@@ -68,73 +88,39 @@ impl<'a> Engine<'a> {
                 break;
             }
 
-            // Permissions may have changed while inference was running.
-            // Never authorize from the registry used to build the prompt.
-            let (_, registry) = self.current_registry()?;
+            if action["type"] == "finish_session" {
+                break;
+            }
 
-            let result = match registry.authorize(&action) {
-                Ok("finish_session") => {
-                    environment.finish(self.model, self.persona)?;
-                    return Ok(());
-                }
+            if action["type"] == "read_session_result" {
+                let page = recent_results.read_page(&action);
+                recent_results.remember(page)?;
+                continue;
+            }
 
-                Ok(name) => {
-                    let name = name.to_string();
-
-                    match environment.execute(action) {
-                        Ok(value) => json!({
-                            "action": name,
-                            "success": true,
-                            "result": value,
-                        }),
-
-                        Err(error) => json!({
-                            "action": name,
-                            "success": false,
-                            "error": ErrorSummary::new(&error.to_string()).into_string(),
-                        }),
-                    }
-                }
-
-                Err(error) => json!({
-                    "success": false,
-                    "error": ErrorSummary::new(&error.to_string()).into_string(),
-                }),
+            // Rights may have changed while inference was running: they are
+            // verified again, never taken from what built the prompt.
+            let Some(result) = self.authority.perform(environment, action, &current_authority, budget)? else {
+                continue;
             };
 
-            if let Err(error) = environment.observe(&result) {
+            if let Err(error) = environment.observe(&result, &scope) {
                 eprintln!("memory observation failed: {error}");
             }
 
             recent_results.remember(result)?;
         }
 
-        environment.finish(self.model, self.persona)
-    }
+        if budget.is_exhausted() {
+            return Ok(());
+        }
+        let (access, employment, tools) = self.authority.current()?;
+        if tools.is_empty() {
+            return Ok(());
+        }
+        let expected = SessionAuthority::stamp(&access, &employment, &tools);
+        let checkpoint = || self.authority.checkpoint(&expected, budget);
 
-    fn current_registry(&self) -> io::Result<(Assignment, ToolRegistry)> {
-        let assignment = Assignment::load(self.directory)?;
-
-        let state = ToolState::load(self.directory)?;
-
-        let definitions = self
-            .catalog
-            .as_array()
-            .ok_or_else(|| io::Error::other("Invalid tool catalog"))?;
-
-        let grants = state
-            .granted()
-            .iter()
-            .filter(|name| {
-                definitions
-                    .iter()
-                    .any(|definition| definition["type"].as_str() == Some(name.as_str()))
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-
-        let registry = ToolRegistry::new(self.catalog.clone(), &grants)?;
-
-        Ok((assignment, registry))
+        environment.finish(self.model, self.persona, &tools.names(), &checkpoint)
     }
 }

@@ -5,17 +5,19 @@ use serde::{Deserialize, Serialize};
 use bezotcorp_site_common::{invalid_data, PostEditorState};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
+use crate::collaborators::ContributionTarget;
+use crate::collaborators::mission_target::MissionTarget;
+
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Mission {
     date: String,
+    target: MissionTarget,
     branch: String,
     article: PostEditorState,
     commit_title: String,
     commit_body: String,
     pull_request_body: String,
-    #[serde(default)]
     base_commit: Option<String>,
-    #[serde(default)]
     prepared_tree: Option<String>,
     commit: Option<String>,
     pull_request: Option<String>,
@@ -32,12 +34,13 @@ impl Mission {
 
         let content = File::read(&directory, &path)?;
 
-        serde_json::from_slice(&content)
-            .map(Some)
-            .map_err(invalid_data)
+        let mission: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
+        mission.validate()?;
+        Ok(Some(mission))
     }
 
     pub(crate) fn save(&self, directory: &Path) -> io::Result<()> {
+        self.validate()?;
         let directory = Directory::open(directory)?;
         let path = RelativePath::new("mission.json")?;
         let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
@@ -47,6 +50,7 @@ impl Mission {
 
     pub(crate) fn new(
         date: String,
+        target: &ContributionTarget,
         branch: String,
         article: PostEditorState,
         commit_title: String,
@@ -55,6 +59,7 @@ impl Mission {
     ) -> Self {
         Self {
             date,
+            target: MissionTarget::from_target(target),
             branch,
             article,
             commit_title,
@@ -65,6 +70,36 @@ impl Mission {
             commit: None,
             pull_request: None,
         }
+    }
+
+    fn validate(&self) -> io::Result<()> {
+        bezotcorp_site_common::CalendarDate::parse(&self.date)?;
+        let valid_hash = |hash: &str| {
+            matches!(hash.len(), 40 | 64) && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+        };
+        let valid_branch = self.branch.strip_prefix("content/").is_some_and(|suffix| {
+            !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        });
+        if !valid_branch
+            || self.article.id().trim().is_empty()
+            || self.article.date() != self.date
+            || self.base_commit.as_deref().is_none_or(|hash| !valid_hash(hash))
+            || self.prepared_tree.as_deref().is_some_and(|hash| !valid_hash(hash))
+            || self.commit.as_deref().is_some_and(|hash| !valid_hash(hash))
+            || (self.commit.is_some() && self.prepared_tree.is_none())
+            || (self.pull_request.is_some() && self.commit.is_none())
+            || self.pull_request.as_deref().is_some_and(|url| url.trim().is_empty())
+        {
+            return Err(invalid_data("Invalid editorial mission state"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn require_target(&self, target: &ContributionTarget) -> io::Result<()> {
+        if self.target != MissionTarget::from_target(target) {
+            return Err(io::Error::other("Editorial mission belongs to another destination"));
+        }
+        Ok(())
     }
 
     pub(crate) fn date(&self) -> &str {

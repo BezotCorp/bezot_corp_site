@@ -1,7 +1,7 @@
-use std::{io, net::IpAddr};
+use std::io;
 
 use serde::{Deserialize, Serialize};
-use url::Url;
+use url::{Host, Url};
 
 use crate::collaborators::forges::{ForgeAuthentication, ForgeKind};
 use crate::invalid_input::invalid_input;
@@ -25,6 +25,8 @@ impl ForgeConfiguration {
             || base_url.host_str().is_none()
             || base_url.username() != ""
             || base_url.password().is_some()
+            || base_url.query().is_some()
+            || base_url.fragment().is_some()
         {
             return Err(invalid_input("Invalid forge base URL"));
         }
@@ -63,15 +65,11 @@ impl ForgeConfiguration {
     }
 
     fn is_loopback(url: &Url) -> bool {
-        let Some(host) = url.host_str() else {
-            return false;
-        };
-
-        if host.eq_ignore_ascii_case("localhost") {
-            return true;
+        match url.host() {
+            Some(Host::Domain(host)) => host.eq_ignore_ascii_case("localhost"),
+            Some(Host::Ipv4(address)) => address.is_loopback(),
+            Some(Host::Ipv6(address)) => address.is_loopback(),
+            None => false,
         }
-
-        host.parse::<IpAddr>()
-            .is_ok_and(|address| address.is_loopback())
     }
 }

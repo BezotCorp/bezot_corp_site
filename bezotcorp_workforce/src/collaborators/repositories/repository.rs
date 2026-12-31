@@ -109,9 +109,9 @@ impl Repository {
         self.require_clean()
     }
 
-    pub(crate) fn find_pull_request(&self, branch: &str) -> io::Result<Option<String>> {
+    pub(crate) fn find_pull_request(&self, branch: &str, commit: &str) -> io::Result<Option<String>> {
         self.validate_branch(branch)?;
-        self.forge.find_pull_request(&self.upstream, branch)
+        self.forge.find_pull_request(&self.upstream, &self.fork, branch, commit)
     }
 
     pub(crate) fn require_clean(&self) -> io::Result<()> {
@@ -128,15 +128,12 @@ impl Repository {
         self.forge.has_open_pull_request(&self.upstream)
     }
 
-    pub(crate) fn prepare_content(
+    fn content_status(
         &self,
-        branch: &str,
         content_root: &Path,
         date: &str,
         article_id: &str,
-    ) -> io::Result<String> {
-        self.require_branch(branch)?;
-
+    ) -> io::Result<(String, String, Vec<u8>)> {
         let content_root = content_root.canonicalize()?;
 
         let relative = content_root
@@ -164,6 +161,43 @@ impl Repository {
             "--untracked-files=all",
             "--no-renames",
         ])?;
+
+        Ok((document, index, status))
+    }
+
+    /// An interrupted preparation may leave only the two mission files dirty.
+    pub(crate) fn require_preparable(
+        &self,
+        branch: &str,
+        base: &str,
+        content_root: &Path,
+        date: &str,
+        article_id: &str,
+    ) -> io::Result<()> {
+        self.require_branch(branch)?;
+        if self.head()? != base {
+            return Err(io::Error::other("Editorial preparation base changed"));
+        }
+        let (document, index, status) = self.content_status(content_root, date, article_id)?;
+        for entry in status.split(|byte| *byte == 0).filter(|entry| !entry.is_empty()) {
+            let path = entry.get(3..).ok_or_else(|| io::Error::other("Invalid Git status entry"))?;
+            if path != document.as_bytes() && path != index.as_bytes() {
+                return Err(io::Error::other("Unexpected modification during editorial preparation"));
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn prepare_content(
+        &self,
+        branch: &str,
+        content_root: &Path,
+        date: &str,
+        article_id: &str,
+    ) -> io::Result<String> {
+        self.require_branch(branch)?;
+
+        let (document, index, status) = self.content_status(content_root, date, article_id)?;
 
         let mut document_changed = false;
         let mut index_changed = false;
@@ -285,6 +319,7 @@ impl Repository {
         tree: &str,
         commit: &str,
         title: &str,
+        body: &str,
         content_root: &Path,
     ) -> io::Result<()> {
         self.require_branch(branch)?;
@@ -301,6 +336,11 @@ impl Repository {
 
         if subject != title {
             return Err(io::Error::other("Unexpected editorial commit title"));
+        }
+
+        let recorded_body = self.git(&["show", "-s", "--format=%b", commit])?;
+        if recorded_body.trim_end() != body.trim_end() {
+            return Err(io::Error::other("Unexpected editorial commit body"));
         }
 
         let commit_identity =
@@ -376,30 +416,61 @@ impl Repository {
         Ok(())
     }
 
-    pub(crate) fn push(&self, branch: &str) -> io::Result<()> {
+    pub(crate) fn push(&self, branch: &str, commit: &str) -> io::Result<()> {
         self.require_branch(branch)?;
+        self.require_commit(commit)?;
         self.verify_remotes()?;
-        self.require_clean()?;
+        self.verify_account()?;
 
-        let refspec = format!("HEAD:refs/heads/{branch}");
-
+        let reference = format!("refs/heads/{branch}");
+        let refspec = format!("{commit}:{reference}");
         let remote = self.git(&["remote", "get-url", "--push", "origin"])?;
 
         self.forge
-            .git_remote(&remote, &self.fork, &["push", "origin", &refspec])?;
+            .git_remote(&remote, &self.fork, &["push", &remote, &refspec])?;
 
-        Ok(())
+        self.require_remote_commit(&remote, branch, commit)
     }
 
     pub(crate) fn create_pull_request(
         &self,
         branch: &str,
+        commit: &str,
         title: &str,
         body: &str,
     ) -> io::Result<String> {
         self.require_branch(branch)?;
+        self.require_commit(commit)?;
+        self.verify_remotes()?;
+        self.verify_account()?;
+
+        let remote = self.git(&["remote", "get-url", "--push", "origin"])?;
+        self.require_remote_commit(&remote, branch, commit)?;
+
         self.forge
             .create_pull_request(&self.upstream, branch, title, body)
+    }
+
+    fn require_remote_commit(
+        &self,
+        remote: &str,
+        branch: &str,
+        commit: &str,
+    ) -> io::Result<()> {
+        let reference = format!("refs/heads/{branch}");
+        let remote_head = self.forge.git_remote(
+            remote,
+            &self.fork,
+            &["ls-remote", "--refs", remote, &reference],
+        )?;
+
+        if remote_head != format!("{commit}\t{reference}") {
+            return Err(io::Error::other(
+                "Remote editorial branch does not match mission commit",
+            ));
+        }
+
+        Ok(())
     }
 
     fn require_branch(&self, branch: &str) -> io::Result<()> {

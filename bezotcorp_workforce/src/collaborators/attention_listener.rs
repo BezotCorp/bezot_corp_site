@@ -16,14 +16,13 @@ pub(crate) struct AttentionListener {
 }
 
 impl AttentionListener {
-    pub(crate) fn open(root: &Path) -> io::Result<Self> {
-        let scheduler = root.join("scheduler");
-        fs::create_dir_all(&scheduler)?;
+    pub(crate) fn open(scheduler: &Path) -> io::Result<Self> {
+        fs::create_dir_all(scheduler)?;
 
         let socket = UdpSocket::bind(("127.0.0.1", 0))?;
         let address = socket.local_addr()?.to_string();
         let path = scheduler.join(ADDRESS_FILE);
-        let directory = Directory::open(&scheduler)?;
+        let directory = Directory::open(scheduler)?;
         let relative = RelativePath::new(ADDRESS_FILE)?;
 
         File::replace(&directory, &relative, address.as_bytes())?;
@@ -50,7 +49,7 @@ impl AttentionListener {
             Err(error)
                 if matches!(
                     error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
                 ) =>
             {
                 Ok(())

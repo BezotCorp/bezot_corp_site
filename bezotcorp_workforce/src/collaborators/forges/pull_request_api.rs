@@ -20,25 +20,30 @@ impl<'a> PullRequestApi<'a> {
 
     pub(crate) fn find(
         &self,
-        account: &str,
         upstream: &RepositoryName,
+        fork: &RepositoryName,
         branch: &str,
+        commit: &str,
     ) -> io::Result<Option<String>> {
+        let mut found = None;
         for request in self.list(upstream, "all")? {
-            if Self::is_owned_by(&request, account)
+            if request["head"]["repo"]["full_name"].as_str() == Some(fork.as_str())
                 && request["head"]["ref"].as_str() == Some(branch)
+                && request["base"]["repo"]["full_name"].as_str() == Some(upstream.as_str())
                 && request["base"]["ref"].as_str() == Some(BASE_BRANCH)
             {
-                let url = request["html_url"]
-                    .as_str()
-                    .or_else(|| request["url"].as_str())
+                if request["head"]["sha"].as_str() != Some(commit) {
+                    return Err(io::Error::other("Remote pull request commit differs from mission"));
+                }
+                let url = request["html_url"].as_str()
+                    .filter(|url| !url.is_empty())
                     .ok_or_else(|| io::Error::other("Missing pull request URL"))?;
-
-                return Ok(Some(url.to_string()));
+                if found.replace(url.to_string()).is_some() {
+                    return Err(io::Error::other("Multiple pull requests match editorial mission"));
+                }
             }
         }
-
-        Ok(None)
+        Ok(found)
     }
 
     pub(crate) fn has_open(&self, account: &str, upstream: &RepositoryName) -> io::Result<bool> {
@@ -79,14 +84,31 @@ impl<'a> PullRequestApi<'a> {
     }
 
     fn list(&self, repository: &RepositoryName, state: &str) -> io::Result<Vec<Value>> {
-        let mut endpoint = self.endpoint(repository)?;
-        endpoint.query_pairs_mut().append_pair("state", state);
-
-        self.http
-            .get_json(&endpoint, &self.authorization)?
-            .as_array()
-            .cloned()
-            .ok_or_else(|| io::Error::other("Invalid forge pull request response"))
+        let mut requests = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for page in 1..=1000 {
+            let mut endpoint = self.endpoint(repository)?;
+            endpoint.query_pairs_mut()
+                .append_pair("state", state)
+                .append_pair("page", &page.to_string())
+                .append_pair("per_page", "50")
+                .append_pair("limit", "50");
+            let response = self.http.get_json(&endpoint, &self.authorization)?;
+            let batch = response.as_array()
+                .ok_or_else(|| io::Error::other("Invalid forge pull request response"))?;
+            if batch.is_empty() {
+                return Ok(requests);
+            }
+            for request in batch {
+                let number = request["number"].as_u64()
+                    .ok_or_else(|| io::Error::other("Missing pull request number"))?;
+                if !seen.insert(number) {
+                    return Err(io::Error::other("Forge pull request pagination repeated a record"));
+                }
+                requests.push(request.clone());
+            }
+        }
+        Err(io::Error::other("Forge pull request pagination limit exceeded"))
     }
 
     fn is_owned_by(request: &Value, account: &str) -> bool {

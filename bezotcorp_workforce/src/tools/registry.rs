@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
 use crate::invalid_input::invalid_input;
@@ -55,11 +55,25 @@ impl ToolRegistry {
         Ok(Self { tools })
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.tools.is_empty()
+    }
+
+    pub(crate) fn names(&self) -> BTreeSet<String> {
+        self.tools.keys().cloned().collect()
+    }
+
     pub(crate) fn descriptions(&self) -> Value {
         let mut definitions: Vec<Value> = self.tools.values().cloned().collect();
 
         definitions.push(serde_json::json!({
             "type": "finish_session",
+        }));
+
+        definitions.push(serde_json::json!({
+            "type": "read_session_result",
+            "result_id": 1,
+            "offset": 0,
         }));
 
         Value::Array(definitions)

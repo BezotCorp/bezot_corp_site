@@ -2,6 +2,10 @@ use std::env;
 use std::io;
 use std::path::PathBuf;
 
+use bezotcorp_common_graph::{EdgeId, NodeId, ValidityPeriod};
+use bezotcorp_site_common::CalendarDate;
+
+use crate::administration::Administration;
 use crate::collaborators::{
     ForgeAuthentication, ForgeConfiguration, ForgeKind, GitHubAppCredentials, Registry,
 };
@@ -62,7 +66,51 @@ impl<'a> CliOptions<'a> {
         Registry::open(&root)
     }
 
-    pub(crate) fn collaborator_directory(&self, register: bool) -> io::Result<PathBuf> {
+    pub(crate) fn node(&self, name: &str) -> io::Result<NodeId> {
+        NodeId::parse(&self.required(name)?)
+            .map_err(|_| invalid_input(format!("Invalid identifier for {name}")))
+    }
+
+    pub(crate) fn edge(&self, name: &str) -> io::Result<EdgeId> {
+        EdgeId::parse(&self.required(name)?)
+            .map_err(|_| invalid_input(format!("Invalid identifier for {name}")))
+    }
+
+    pub(crate) fn organization(&self) -> io::Result<NodeId> {
+        self.node("--organization-id")
+    }
+
+    pub(crate) fn end_date(&self) -> io::Result<Option<CalendarDate>> {
+        self.has("--ends-at")
+            .then(|| CalendarDate::parse(&self.required("--ends-at")?))
+            .transpose()
+    }
+
+    pub(crate) fn start_date(&self) -> io::Result<Option<CalendarDate>> {
+        self.has("--starts-at")
+            .then(|| CalendarDate::parse(&self.required("--starts-at")?))
+            .transpose()
+    }
+
+    /// `--starts-at`, today by default, to the optional `--ends-at`.
+    pub(crate) fn period(&self, today: CalendarDate) -> io::Result<ValidityPeriod> {
+        ValidityPeriod::new(self.start_date()?.unwrap_or(today), self.end_date()?)
+    }
+
+    /// The decision `--actor` takes in the organization, and its `--reason`.
+    pub(crate) fn administration<'b>(
+        &self,
+        registry: &'b Registry,
+    ) -> io::Result<Administration<'b>> {
+        Administration::open(
+            registry,
+            self.organization()?,
+            &self.required("--actor")?,
+            &self.required("--reason")?,
+        )
+    }
+
+    pub(crate) fn collaborator_directory(&self) -> io::Result<PathBuf> {
         let directory = self.optional("--state-dir");
         let key = self.optional("--collaborator");
 
@@ -76,19 +124,31 @@ impl<'a> CliOptions<'a> {
             }
 
             (None, Some(key)) => {
-                let registry = self.registry()?;
-
-                if register {
-                    registry.register(&key)?;
-                }
-
-                registry.directory(&key)
+                self.registry()?.directory(&key)
             }
 
             (Some(_), Some(_)) => Err(invalid_input("Choose either --state-dir or --collaborator")),
 
             (None, None) => Err(invalid_input("Missing --collaborator or --state-dir")),
         }
+    }
+
+    /// What the collaborator keeps for `--organization-id`.
+    pub(crate) fn professional_directory(&self) -> io::Result<PathBuf> {
+        let organization = self.organization()?;
+
+        if self.has("--state-dir") {
+            let directory = self.collaborator_directory()?;
+
+            if !directory.is_dir() {
+                return Err(invalid_input("Unknown collaborator state directory"));
+            }
+
+            return Registry::partition(&directory, organization);
+        }
+
+        self.registry()?
+            .professional_directory(&self.required("--collaborator")?, organization)
     }
 
     pub(crate) fn forge_configuration(

@@ -29,6 +29,17 @@ impl Note {
         })
     }
 
+    pub(crate) fn validate_record(&self) -> io::Result<()> {
+        Self::validate(&self.title, &self.content)?;
+        if self.id.trim().is_empty() || self.id.len() > 64
+            || bezotcorp_site_common::CalendarDate::parse(&self.updated_at)?
+                < bezotcorp_site_common::CalendarDate::parse(&self.created_at)?
+        {
+            return Err(invalid_data("Invalid stored note"));
+        }
+        Ok(())
+    }
+
     pub(crate) fn id(&self) -> &str {
         &self.id
     }

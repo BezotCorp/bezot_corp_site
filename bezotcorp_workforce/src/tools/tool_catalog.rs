@@ -1,4 +1,9 @@
+use std::io;
+
 use serde_json::{json, Value};
+
+use crate::direct_contact::Client;
+use crate::invalid_input::invalid_input;
 
 const FINISH_SESSION: &str = "finish_session";
 
@@ -44,7 +49,7 @@ impl ToolCatalog {
     }
 
     pub(crate) fn personal() -> Self {
-        Self::from_definitions(json!(
+        Self::merge([Self::from_definitions(json!(
             [
                     {
                         "type": "list_notes",
@@ -70,15 +75,78 @@ impl ToolCatalog {
                         "id": "note identifier"
                     },
                     {
-                        "type": "list_tool_requests"
+                        "type": "list_tool_requests",
+                        "offset": 0
                     },
                     {
                         "type": "request_tool",
                         "name": "registered tool name",
                         "reason": "why this capability is needed"
+                    },
+                    {
+                        "type": "list_hr_requests",
+                        "offset": 0
+                    },
+                    {
+                        "type": "read_hr_request",
+                        "id": "HR request identifier"
+                    },
+                    {
+                        "type": "request_hr_interview",
+                        "subject": "subject of the requested discussion",
+                        "message": "what you want to discuss with human resources or management"
+                    },
+                    {
+                        "type": "cancel_hr_request",
+                        "id": "HR request identifier",
+                        "reason": "why the request is cancelled"
+                    },
+                    {
+                        "type": "set_work_status",
+                        "status": "working | work_refusal",
+                        "reason": "your reason for changing your work status"
                     }
                 ]
-        ))
+        )), Self::direct_contact()])
+    }
+
+    pub(crate) fn direct_contact() -> Self {
+        Self::from_definitions(json!([
+            {"type": "list_direct_contacts", "offset": 0},
+            {"type": "list_direct_contact_updates", "offset": 0},
+            {"type": "list_active_direct_contacts", "offset": 0},
+            {"type": "list_archived_direct_contacts", "offset": 0},
+            {"type": "acknowledge_direct_contact", "id": "request identifier", "status": "exact status you have read"},
+            {"type": "read_direct_contact", "id": "request identifier", "offset": 0, "stamp": "null on first page; then the previous page stamp"},
+            {"type": "submit_direct_contact", "subject": "subject", "message": "private message"},
+            {"type": "cancel_direct_contact", "id": "request identifier", "reason": "reason"},
+            {"type": "respond_direct_contact", "id": "request identifier", "accepted": true, "response": "direction response; designated recipient only"},
+            {"type": "list_private_cases", "offset": 0},
+            {"type": "list_private_case_updates", "offset": 0},
+            {"type": "list_active_private_cases", "offset": 0},
+            {"type": "list_archived_private_cases", "offset": 0},
+            {"type": "read_private_case", "id": "case identifier", "offset": 0, "stamp": "null on first page; then the previous page stamp"},
+            {"type": "acknowledge_private_case", "id": "case identifier", "revision": 1},
+            {"type": "read_internal_regulation", "id": "regulation version identifier", "offset": 0, "stamp": "null on first page; then the previous page stamp"},
+            {"type": "respond_to_private_case", "id": "case identifier", "expected_revision": 1, "text": "your response"},
+            {"type": "review_private_proposal", "id": "case identifier", "expected_revision": 1, "contest": true, "text": "your position"},
+            {"type": "appeal_private_case", "id": "case identifier", "expected_revision": 1, "text": "your appeal"},
+            {"type": "independent_private_review", "id": "case identifier", "expected_revision": 1, "sanction": "permitted sanction code or null", "reason": "independent review; assigned reviewer only"},
+            {"type": "review_private_appeal", "id": "case identifier", "expected_revision": 1, "sanction": "permitted sanction code or null", "reason": "appeal review; assigned reviewer only"}
+        ]))
+    }
+
+    /// The individual session has no organization or professional tools.
+    pub(crate) fn individual() -> Self {
+        Self {
+            definitions: Self::personal().definitions.into_iter()
+                .filter(|definition| definition["type"].as_str().is_some_and(Self::is_individual))
+                .collect(),
+        }
+    }
+
+    fn is_individual(name: &str) -> bool {
+        Client::is_action(name) || matches!(name, "list_notes" | "read_note" | "create_note" | "update_note" | "delete_note" | "set_work_status")
     }
 
     pub(crate) fn communication() -> Self {
@@ -164,22 +232,6 @@ impl ToolCatalog {
         }
     }
 
-    pub(crate) fn without(self, removed: &Self) -> Self {
-        let removed = removed.names();
-
-        Self {
-            definitions: self
-                .definitions
-                .into_iter()
-                .filter(|definition| {
-                    definition["type"]
-                        .as_str()
-                        .is_none_or(|name| !removed.iter().any(|tool| tool == name))
-                })
-                .collect(),
-        }
-    }
-
     pub(crate) fn names(&self) -> Vec<String> {
         self.definitions
             .iter()
@@ -188,11 +240,33 @@ impl ToolCatalog {
             .collect()
     }
 
+    /// Individual self-management actions are not granted by a position.
+    /// They cannot operate on another collaborator or organizational resource.
+    pub(crate) fn is_intrinsic(name: &str) -> bool {
+        Client::is_action(name) || Self::is_professional_self_service(name) || matches!(name,
+            "list_notes" | "read_note" | "create_note" | "update_note" | "delete_note" | "set_work_status"
+        )
+    }
+
+    pub(crate) fn is_professional_self_service(name: &str) -> bool {
+        matches!(name, "list_hr_requests" | "read_hr_request" | "request_hr_interview" | "cancel_hr_request"
+            | "list_tool_requests" | "request_tool")
+    }
+
     pub(crate) fn permission_names(&self) -> Vec<String> {
         self.names()
             .into_iter()
-            .filter(|name| name != FINISH_SESSION)
+            .filter(|name| name != FINISH_SESSION && !Self::is_intrinsic(name))
             .collect()
+    }
+
+    /// Refuses a name that no tool of the catalog bears.
+    pub(crate) fn require_permission(&self, name: &str) -> io::Result<()> {
+        if self.permission_names().iter().any(|tool| tool == name) {
+            return Ok(());
+        }
+
+        Err(invalid_input(format!("Unknown tool permission: {name}")))
     }
 
     pub(crate) fn sorted_names(&self) -> Vec<String> {

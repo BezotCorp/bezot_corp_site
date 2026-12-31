@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -8,7 +9,7 @@ use serde_json::{json, Value};
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{Attention, DirectoryLock, Message};
+use crate::collaborators::{Attention, DirectoryLock, Message, RecordArchive};
 
 const MAXIMUM_MESSAGES: usize = 4096;
 const MAXIMUM_MAILBOX_BYTES: usize = 32 * 1024 * 1024;
@@ -32,8 +33,17 @@ impl Mailbox {
     }
 
     pub(crate) fn deliver(&self, message: Message) -> io::Result<Value> {
+        message.validate()?;
         let _lock = DirectoryLock::session(&self.root)?;
         let mut messages = self.load()?;
+
+        if messages.iter().any(|previous| previous.id() == message.id())
+            || self.archived(message.id())?.is_some()
+        {
+            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Message identifier already exists"));
+        }
+
+        self.archive_read(&mut messages)?;
 
         if messages.len() >= MAXIMUM_MESSAGES {
             return Err(io::Error::other("Mailbox is full"));
@@ -50,16 +60,37 @@ impl Mailbox {
 
         self.save(&messages)?;
 
-        let directory = self
-            .root
-            .parent()
-            .ok_or_else(|| io::Error::other("Invalid mailbox root"))?;
-
-        if let Err(error) = Attention::notify(directory, "message", &id) {
+        if let Err(error) = self.deliver_notifications(&mut messages) {
             eprintln!("attention notification failed: {error}");
         }
 
         Ok(result)
+    }
+
+    pub(crate) fn recover_notifications(&self) -> io::Result<()> {
+        let _lock = DirectoryLock::session(&self.root)?;
+        let mut messages = self.load()?;
+        self.deliver_notifications(&mut messages)?;
+        self.archive_read(&mut messages)
+    }
+
+    fn deliver_notifications(&self, messages: &mut [Message]) -> io::Result<()> {
+        let directory = self.root.parent()
+            .ok_or_else(|| io::Error::other("Invalid mailbox root"))?;
+
+        let mut failure = None;
+        for index in 0..messages.len() {
+            if messages[index].notification_pending() {
+                if let Err(error) = Attention::notify(directory, "message", messages[index].id()) {
+                    failure.get_or_insert(error);
+                    continue;
+                }
+                messages[index].mark_notified();
+                self.save(messages)?;
+            }
+        }
+
+        failure.map_or(Ok(()), Err)
     }
 
     pub(crate) fn context(&self) -> io::Result<Value> {
@@ -84,16 +115,29 @@ impl Mailbox {
     pub(crate) fn list(&self, offset: usize) -> io::Result<Value> {
         let messages = self.load()?;
 
-        let entries: Vec<_> = messages
-            .iter()
-            .rev()
-            .skip(offset)
-            .take(10)
-            .map(Message::summary)
-            .collect();
+        let archive = RecordArchive::open(&self.root)?;
+        let mut records = BTreeMap::new();
+
+        for id in archive.ids()? {
+            records.insert(id, None);
+        }
+        for message in &messages {
+            records.insert(message.id().to_string(), Some(message));
+        }
+
+        let mut entries = Vec::new();
+        for (id, message) in records.iter().rev().skip(offset).take(10) {
+            let summary = match message {
+                Some(message) => message.summary(),
+                None => self.archived(id)?
+                    .ok_or_else(|| invalid_data("Missing archived message"))?
+                    .summary(),
+            };
+            entries.push(summary);
+        }
 
         Ok(json!({
-            "count": messages.len(),
+            "count": records.len(),
             "offset": offset,
             "messages": entries,
         }))
@@ -103,10 +147,11 @@ impl Mailbox {
         let _lock = DirectoryLock::session(&self.root)?;
         let mut messages = self.load()?;
 
-        let message = messages
-            .iter_mut()
-            .find(|message| message.id() == id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Unknown message"))?;
+        let Some(message) = messages.iter_mut().find(|message| message.id() == id) else {
+            let message = self.archived(id)?
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Unknown message"))?;
+            return serde_json::to_value(message).map_err(invalid_data);
+        };
 
         message.mark_read();
 
@@ -120,12 +165,37 @@ impl Mailbox {
     pub(crate) fn reply_target(&self, id: &str) -> io::Result<(String, String)> {
         let messages = self.load()?;
 
-        let message = messages
-            .iter()
-            .find(|message| message.id() == id)
+        if let Some(message) = messages.iter().find(|message| message.id() == id) {
+            return Ok((message.sender().to_string(), message.subject().to_string()));
+        }
+        let message = self.archived(id)?
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Unknown message"))?;
-
         Ok((message.sender().to_string(), message.subject().to_string()))
+    }
+
+    fn archived(&self, id: &str) -> io::Result<Option<Message>> {
+        let message = RecordArchive::open(&self.root)?.read::<Message>(id)?;
+        if let Some(message) = &message {
+            message.validate()?;
+            if message.id() != id || !message.is_read() || message.notification_pending() {
+                return Err(invalid_data("Invalid archived message"));
+            }
+        }
+        Ok(message)
+    }
+
+    fn archive_read(&self, messages: &mut Vec<Message>) -> io::Result<()> {
+        let archive = RecordArchive::open(&self.root)?;
+        let mut archived = std::collections::BTreeSet::new();
+        for message in messages.iter().filter(|message| message.is_read() && !message.notification_pending()) {
+            archive.write(message.id(), message)?;
+            archived.insert(message.id().to_string());
+        }
+        if !archived.is_empty() {
+            messages.retain(|message| !archived.contains(message.id()));
+            self.save(messages)?;
+        }
+        Ok(())
     }
 
     fn load(&self) -> io::Result<Vec<Message>> {
@@ -136,13 +206,20 @@ impl Mailbox {
             return Ok(Vec::new());
         }
 
-        let content = File::read(&directory, &path)?;
+        let content = File::read_bounded(&directory, &path, MAXIMUM_MAILBOX_BYTES)?;
 
-        if content.len() > MAXIMUM_MAILBOX_BYTES {
-            return Err(invalid_data("Mailbox exceeds storage limit"));
+        let messages: Vec<Message> = serde_json::from_slice(&content).map_err(invalid_data)?;
+        if messages.len() > MAXIMUM_MESSAGES {
+            return Err(invalid_data("Too many mailbox messages"));
         }
-
-        serde_json::from_slice(&content).map_err(invalid_data)
+        let mut ids = std::collections::BTreeSet::new();
+        for message in &messages {
+            message.validate()?;
+            if !ids.insert(message.id()) {
+                return Err(invalid_data("Duplicate mailbox message identifier"));
+            }
+        }
+        Ok(messages)
     }
 
     fn save(&self, messages: &[Message]) -> io::Result<()> {
@@ -155,6 +232,9 @@ impl Mailbox {
             return Err(invalid_data("Mailbox exceeds storage limit"));
         }
 
-        File::replace(&directory, &path, &content).map_err(io::Error::from)
+        File::replace(&directory, &path, &content)?;
+        #[cfg(unix)]
+        fs::File::open(&self.root)?.sync_all()?;
+        Ok(())
     }
 }

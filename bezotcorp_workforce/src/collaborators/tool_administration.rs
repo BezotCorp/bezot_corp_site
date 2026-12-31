@@ -1,12 +1,15 @@
-use std::{
-    io,
-    path::{Path, PathBuf},
+use std::io;
+
+use bezotcorp_common_graph::{
+    AssignmentKind, AssignmentOperations, NodeId, ValidityPeriod,
 };
+use serde_json::{Value, json};
 
-use serde_json::{json, Value};
+use crate::administration::Administration;
+use crate::collaborators::{AccessSnapshot, OrganizationCatalog, Registry, ToolRequests};
+use crate::tools::ToolCatalog;
 
-use crate::collaborators::{Attention, DirectoryLock, Registry, ToolState};
-
+/// Tools given one by one to a collaborator, and the requests they made.
 pub(crate) struct ToolAdministration<'a> {
     team: &'a Registry,
 }
@@ -16,54 +19,170 @@ impl<'a> ToolAdministration<'a> {
         Self { team }
     }
 
-    pub(crate) fn describe(&self, key: &str) -> io::Result<Value> {
+    pub(crate) fn describe(&self, key: &str, organization: NodeId, offset: usize) -> io::Result<Value> {
+        let access = self.access(key, organization)?;
         let directory = self.team.directory(key)?;
-        let state = ToolState::load(&directory)?;
+
+        let requests = if directory.is_dir() {
+            ToolRequests::load(&directory)?.page(&directory, organization, offset)?
+        } else {
+            json!({"count": 0, "offset": offset, "next_offset": null, "entries": []})
+        };
 
         Ok(json!({
             "collaborator": key,
-            "granted": state.granted(),
-            "requests": state.context()["requests"],
+            "organization_id": organization,
+            "professional": access.professional(),
+            "permissions": access.context(),
+            "sources": access.justifications(),
+            "requests": requests,
         }))
     }
 
-    pub(crate) fn grant(&self, key: &str, name: &str) -> io::Result<Value> {
-        let (directory, _lock) = self.lock(key)?;
-        let mut state = Self::state(&directory)?;
+    pub(crate) fn grant(
+        &self,
+        administration: &Administration<'_>,
+        key: &str,
+        name: &str,
+    ) -> io::Result<Value> {
+        let name = name.trim();
+        let organization = administration.organization();
+        let collaborator = self.team.collaborator_id(key)?;
 
-        let changed = state.grant(&directory, name.trim())?;
+        ToolCatalog::combined().require_permission(name)?;
 
-        Self::notify(&directory, "grant", name);
+        let granted = administration.decide(
+            key,
+            "permission",
+            &format!("grant:{name}"),
+            async |transaction, act| {
+                let held = AccessSnapshot::load_all(transaction, Some(organization), Some(collaborator))
+                    .await?
+                    .into_values()
+                    .flatten()
+                    .any(|access| {
+                        access
+                            .justifications()
+                            .iter()
+                            .any(|source| source.permission() == name)
+                    });
+
+                if held {
+                    return Ok(false);
+                }
+
+                let today = Administration::today()?;
+                let permission = OrganizationCatalog::new(transaction, act)
+                    .permission(name)
+                    .await?;
+
+                AssignmentOperations::new(transaction)
+                    .assign_no_retroactive_date(
+                        act,
+                        AssignmentKind::Permission,
+                        collaborator,
+                        permission,
+                        &ValidityPeriod::new(today.clone(), None)?,
+                        &today,
+                    )
+                    .await?;
+
+                Ok(true)
+            },
+        )?;
+
+        // A suspension outlives any grant.
+        let usable = self
+            .access(key, organization)?
+            .effective()
+            .iter()
+            .any(|tool| tool == name);
 
         Ok(json!({
             "collaborator": key,
             "tool": name,
-            "status": if changed { "granted" } else { "already_granted" },
+            "status": if granted { "granted_individually" } else { "already_available" },
+            "suspended": !usable,
         }))
     }
 
-    pub(crate) fn revoke(&self, key: &str, name: &str) -> io::Result<Value> {
-        let (directory, _lock) = self.lock(key)?;
-        let mut state = Self::state(&directory)?;
+    /// Withdraws the individual grants of a tool. What a position or a
+    /// responsibility requires cannot be withdrawn this way.
+    pub(crate) fn revoke(
+        &self,
+        administration: &Administration<'_>,
+        key: &str,
+        name: &str,
+    ) -> io::Result<Value> {
+        let name = name.trim();
+        let organization = administration.organization();
+        let collaborator = self.team.collaborator_id(key)?;
 
-        let changed = state.revoke(&directory, name.trim())?;
+        let (revoked, required) = administration.decide(
+            key,
+            "permission",
+            &format!("revoke:{name}"),
+            async |transaction, act| {
+                let sources = AccessSnapshot::load_all(transaction, Some(organization), Some(collaborator))
+                    .await?
+                    .into_values()
+                    .flatten()
+                    .flat_map(|access| access.justifications().to_vec())
+                    .filter(|source| source.permission() == name)
+                    .collect::<Vec<_>>();
 
-        Self::notify(&directory, "revoke", name);
+                let (individual, required): (Vec<_>, Vec<_>) = sources
+                    .into_iter()
+                    .partition(|source| source.source() == AssignmentKind::Permission);
+
+                if individual.is_empty() && !required.is_empty() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::PermissionDenied,
+                        "Tool permission is required by the collaborator responsibilities",
+                    )
+                    .into());
+                }
+
+                for source in &individual {
+                    AssignmentOperations::new(transaction)
+                        .revoke_no_retroactive_date(
+                            act,
+                            collaborator,
+                            source.assignment_id(),
+                            &Administration::today()?,
+                        )
+                        .await?;
+                }
+
+                Ok((!individual.is_empty(), !required.is_empty()))
+            },
+        )?;
 
         Ok(json!({
             "collaborator": key,
             "tool": name,
-            "status": if changed { "revoked" } else { "not_granted" },
+            "status": if revoked { "revoked" } else { "not_individually_granted" },
+            "still_required_by_responsibilities": required,
         }))
     }
 
-    pub(crate) fn decline(&self, key: &str, name: &str) -> io::Result<Value> {
-        let (directory, _lock) = self.lock(key)?;
-        let mut state = Self::state(&directory)?;
+    pub(crate) fn decline(
+        &self,
+        administration: &Administration<'_>,
+        key: &str,
+        name: &str,
+    ) -> io::Result<Value> {
+        let name = name.trim();
 
-        state.decline(&directory, name.trim())?;
+        administration.announce(key, "permission", &format!("decline:{name}"), || {
+            administration.authorize()?;
 
-        Self::notify(&directory, "decline", name);
+            ToolRequests::decline(
+                &self.team.directory(key)?,
+                administration.organization(),
+                name,
+            )
+        })?;
 
         Ok(json!({
             "collaborator": key,
@@ -72,24 +191,11 @@ impl<'a> ToolAdministration<'a> {
         }))
     }
 
-    fn lock(&self, key: &str) -> io::Result<(PathBuf, DirectoryLock)> {
-        let directory = self.team.directory(key)?;
-        let lock = DirectoryLock::tool_administration(&directory)?;
-
-        Ok((directory, lock))
-    }
-
-    fn state(directory: &Path) -> io::Result<ToolState> {
-        ToolState::load(directory)
-    }
-
-    fn notify(directory: &Path, operation: &str, name: &str) {
-        if let Err(error) = Attention::notify(
-            directory,
-            "permission",
-            &format!("{operation}:{}", name.trim()),
-        ) {
-            eprintln!("attention notification failed: {error}");
-        }
+    fn access(&self, key: &str, organization: NodeId) -> io::Result<AccessSnapshot> {
+        AccessSnapshot::load(
+            self.team.graph()?,
+            organization,
+            self.team.collaborator_id(key)?,
+        )
     }
 }

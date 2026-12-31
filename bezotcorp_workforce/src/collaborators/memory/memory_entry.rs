@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub(crate) struct MemoryEntry {
     topic: String,
     content: String,
@@ -30,6 +30,20 @@ impl MemoryEntry {
             content: content.to_string(),
             updated_at: today_yyyy_mm_dd(),
         })
+    }
+
+    pub(crate) fn topic(&self) -> &str {
+        &self.topic
+    }
+
+    pub(crate) fn validate(&self) -> io::Result<()> {
+        if self.topic.trim().is_empty() || self.topic.len() > 160
+            || self.content.trim().is_empty() || self.content.len() > 2048
+        {
+            return Err(invalid_data("Invalid durable memory"));
+        }
+        bezotcorp_site_common::CalendarDate::parse(&self.updated_at)?;
+        Ok(())
     }
 
     pub(crate) fn context(&self) -> Value {

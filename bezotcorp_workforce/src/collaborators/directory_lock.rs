@@ -27,13 +27,35 @@ impl DirectoryLock {
         )
     }
 
-    fn acquire(directory: &Path, name: &str, busy_message: String) -> io::Result<Self> {
-        let file = OpenOptions::new()
+    pub(crate) fn human_resources(directory: &Path) -> io::Result<Self> {
+        Self::acquire(
+            directory,
+            "human-resources.lock",
+            "Human resources operation is already in progress".to_string(),
+        )
+    }
+
+    /// Waits for its turn: attention is only held for the time of a small
+    /// file, and an event must not be lost because another one arrives.
+    pub(crate) fn attention(directory: &Path) -> io::Result<Self> {
+        let file = Self::open(directory, "attention.lock")?;
+
+        file.lock()?;
+
+        Ok(Self { file })
+    }
+
+    fn open(directory: &Path, name: &str) -> io::Result<File> {
+        OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(false)
-            .open(directory.join(name))?;
+            .open(directory.join(name))
+    }
+
+    fn acquire(directory: &Path, name: &str, busy_message: String) -> io::Result<Self> {
+        let file = Self::open(directory, name)?;
 
         match file.try_lock() {
             Ok(()) => Ok(Self { file }),

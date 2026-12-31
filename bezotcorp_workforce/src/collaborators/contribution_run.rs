@@ -5,23 +5,26 @@ use std::path::{Path, PathBuf};
 use bezotcorp_site_common::{new_uuid, today_yyyy_mm_dd, PostEditorState};
 
 use crate::collaborators::{
-    ContributionMessage, ContributionTarget, Experience, Identity, Mission, MissionStart,
-    Repository,
+    ContributionMessage, ContributionTarget, Identity, Mission,
+    MissionStart, Persona, Repository,
 };
 use crate::tools::StudioCore;
 
 pub(crate) struct ContributionRun<'a> {
     model: &'a str,
+    target: &'a ContributionTarget,
     state_directory: PathBuf,
     project_root: PathBuf,
     repository_root: PathBuf,
     identity: Identity,
+    persona: String,
     repository: Repository,
 }
 
 impl<'a> ContributionRun<'a> {
     pub(crate) fn open(
-        target: &ContributionTarget,
+        target: &'a ContributionTarget,
+        personal_directory: &Path,
         state_directory: &Path,
         model: &'a str,
     ) -> io::Result<Self> {
@@ -37,8 +40,12 @@ impl<'a> ContributionRun<'a> {
             ));
         }
 
-        let identity = Identity::load(&state_directory)?
+        let identity = Identity::load(personal_directory)?
             .ok_or_else(|| io::Error::other("Collaborator is not initialized"))?;
+
+        let persona = Persona::load(personal_directory)?
+            .ok_or_else(|| io::Error::other("Collaborator persona is missing"))?
+            .prompt()?;
 
         let repository = Repository::open(
             &repository_root,
@@ -53,26 +60,29 @@ impl<'a> ContributionRun<'a> {
 
         Ok(Self {
             model,
+            target,
             state_directory,
             project_root,
             repository_root,
             identity,
+            persona,
             repository,
         })
     }
 
-    pub(crate) fn run(&self, selected_article: &PostEditorState) -> io::Result<String> {
+    pub(crate) fn run(&self, selected_article: &PostEditorState, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<String> {
         let today = today_yyyy_mm_dd();
 
-        match self.begin(selected_article, &today)? {
+        match self.begin(selected_article, &today, checkpoint)? {
             MissionStart::Submitted(url) => Ok(url),
-            MissionStart::Active(mission) => self.complete(mission),
+            MissionStart::Active(mission) => self.complete(mission, checkpoint),
         }
     }
 
-    fn begin(&self, selected_article: &PostEditorState, today: &str) -> io::Result<MissionStart> {
+    fn begin(&self, selected_article: &PostEditorState, today: &str, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<MissionStart> {
         match Mission::load(&self.state_directory)? {
-            Some(mission) if mission.article().id == selected_article.id => {
+            Some(mission) if mission.article().id() == selected_article.id() => {
+                mission.require_target(self.target)?;
                 if let Some(url) = mission.pull_request() {
                     return Ok(MissionStart::Submitted(url.to_string()));
                 }
@@ -89,7 +99,7 @@ impl<'a> ContributionRun<'a> {
             )),
 
             _ => Ok(MissionStart::Active(
-                self.create_mission(selected_article, today)?,
+                self.create_mission(selected_article, today, checkpoint)?,
             )),
         }
     }
@@ -98,13 +108,16 @@ impl<'a> ContributionRun<'a> {
         &self,
         selected_article: &PostEditorState,
         today: &str,
+        checkpoint: &dyn Fn() -> io::Result<()>,
     ) -> io::Result<Mission> {
         if self.repository.has_open_pull_request()? {
             return Err(io::Error::other("An editorial pull request is pending"));
         }
 
+        checkpoint()?;
         self.repository.require_clean()?;
         self.repository.synchronize()?;
+        let base = self.repository.head()?;
 
         let conventions = match fs::read_to_string(self.repository_root.join("CONTRIBUTING.md")) {
             Ok(content) => content,
@@ -119,13 +132,13 @@ impl<'a> ContributionRun<'a> {
 
         let mut article = selected_article.clone();
 
-        article.author = self.identity.full_name();
-        article.date = today.to_string();
-        article.status = "published".to_string();
+        article.change_author(self.identity.full_name());
+        article.change_date(today.to_string());
+        article.publish();
 
         let message = ContributionMessage::generate(
             self.model,
-            self.identity.persona(),
+            &self.persona,
             &conventions,
             &template,
             &article,
@@ -135,6 +148,7 @@ impl<'a> ContributionRun<'a> {
 
         let mut mission = Mission::new(
             today.to_string(),
+            self.target,
             format!("content/editorial-{}", new_uuid()),
             article,
             title,
@@ -142,18 +156,21 @@ impl<'a> ContributionRun<'a> {
             pull_request_body,
         );
 
-        mission.record_base_commit(self.repository.head()?);
+        checkpoint()?;
+        self.repository.require_commit(&base)?;
+        mission.record_base_commit(base);
         mission.save(&self.state_directory)?;
 
         Ok(mission)
     }
 
-    fn complete(&self, mut mission: Mission) -> io::Result<String> {
+    fn complete(&self, mut mission: Mission, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<String> {
         let base = mission
             .base_commit()
             .ok_or_else(|| io::Error::other("Editorial mission has no recorded base commit"))?
             .to_string();
 
+        checkpoint()?;
         self.repository.ensure_branch(mission.branch(), &base)?;
 
         let content_root = self.project_root.join("content");
@@ -163,15 +180,17 @@ impl<'a> ContributionRun<'a> {
                 return Err(io::Error::other("Editorial mission has no prepared tree"));
             }
 
-            self.repository.require_commit(&base)?;
+            self.repository.require_preparable(mission.branch(), &base, &content_root, mission.article().date(), mission.article().id())?;
 
+            checkpoint()?;
             StudioCore::new(&self.project_root).save_post(mission.article())?;
 
+            checkpoint()?;
             let tree = self.repository.prepare_content(
                 mission.branch(),
                 &content_root,
-                &mission.article().date,
-                &mission.article().id,
+                mission.article().date(),
+                mission.article().id(),
             )?;
 
             mission.record_prepared_tree(tree);
@@ -183,6 +202,7 @@ impl<'a> ContributionRun<'a> {
             .ok_or_else(|| io::Error::other("Missing prepared editorial tree"))?
             .to_string();
 
+        checkpoint()?;
         let current = self.repository.head()?;
 
         let commit = match mission.commit() {
@@ -205,37 +225,40 @@ impl<'a> ContributionRun<'a> {
             &tree,
             &commit,
             mission.commit_title(),
+            mission.commit_body(),
             &content_root,
         )?;
 
         if mission.commit().is_none() {
-            mission.record_commit(commit);
+            mission.record_commit(commit.clone());
             mission.save(&self.state_directory)?;
         }
 
-        let url = match self.repository.find_pull_request(mission.branch())? {
+        let url = match self.repository.find_pull_request(mission.branch(), &commit)? {
             Some(url) => url,
             None => {
-                self.repository.push(mission.branch())?;
+                checkpoint()?;
+                self.repository.push(mission.branch(), &commit)?;
+                checkpoint()?;
 
-                self.repository.create_pull_request(
+                match self.repository.create_pull_request(
                     mission.branch(),
+                    &commit,
                     mission.commit_title(),
                     mission.pull_request_body(),
-                )?
+                ) {
+                    Ok(_) => self.repository.find_pull_request(mission.branch(), &commit)?
+                        .ok_or_else(|| io::Error::other("Created pull request not yet verifiable"))?,
+                    Err(error) => match self.repository.find_pull_request(mission.branch(), &commit)? {
+                        Some(url) => url,
+                        None => return Err(error),
+                    },
+                }
             }
         };
 
         mission.record_pull_request(url.clone());
         mission.save(&self.state_directory)?;
-
-        Experience::ContributionSubmitted {
-            date: mission.date().to_string(),
-            article_id: mission.article().id.clone(),
-            title: mission.article().fr.title.clone(),
-            pull_request: url.clone(),
-        }
-        .record(&self.state_directory)?;
 
         Ok(url)
     }

@@ -10,6 +10,25 @@ pub(crate) struct AttentionState {
 }
 
 impl AttentionState {
+    pub(crate) fn validate(&self) -> std::io::Result<()> {
+        if self.acknowledged > self.next_sequence {
+            return Err(bezotcorp_site_common::invalid_data("Invalid attention checkpoint"));
+        }
+        let mut sequence = self.acknowledged;
+        for event in &self.events {
+            event.validate()?;
+            sequence = sequence.checked_add(1)
+                .ok_or_else(|| bezotcorp_site_common::invalid_data("Invalid attention sequence"))?;
+            if event.sequence() != sequence {
+                return Err(bezotcorp_site_common::invalid_data("Noncontiguous attention sequence"));
+            }
+        }
+        if sequence != self.next_sequence {
+            return Err(bezotcorp_site_common::invalid_data("Missing attention events"));
+        }
+        Ok(())
+    }
+
     pub(crate) fn next_sequence(&self) -> u64 {
         self.next_sequence
     }

@@ -43,6 +43,7 @@ impl ForgeRegistry {
 
     pub(crate) fn set(&self, name: &str, identity: ForgeIdentity) -> io::Result<()> {
         Self::validate_name(name)?;
+        identity.validate()?;
         let _lock = DirectoryLock::session(&self.root)?;
         let mut identities = self.load()?;
         identities.insert(name.to_string(), identity);
@@ -71,7 +72,13 @@ impl ForgeRegistry {
         }
 
         let content = File::read(&directory, &path)?;
-        serde_json::from_slice(&content).map_err(invalid_data)
+        let identities: BTreeMap<String, ForgeIdentity> =
+            serde_json::from_slice(&content).map_err(invalid_data)?;
+        for (name, identity) in &identities {
+            Self::validate_name(name)?;
+            identity.validate()?;
+        }
+        Ok(identities)
     }
 
     fn save(&self, identities: &BTreeMap<String, ForgeIdentity>) -> io::Result<()> {

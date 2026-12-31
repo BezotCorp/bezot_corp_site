@@ -10,6 +10,12 @@ use crate::collaborators::{AttentionState, DirectoryLock};
 
 const MAXIMUM_EVENTS: usize = 4096;
 
+/// From the directory of a collaborator in an organization up to the root
+/// of the registry, both included.
+const REGISTRY_DEPTH: usize = 5;
+
+/// Events a collaborator must look at in one organization. The directory is
+/// the one they have in that organization.
 pub(crate) struct Attention;
 
 impl Attention {
@@ -21,7 +27,7 @@ impl Attention {
         let root = directory.join("attention");
         fs::create_dir_all(&root)?;
 
-        let _lock = DirectoryLock::session(&root)?;
+        let _lock = DirectoryLock::attention(&root)?;
         let mut state = Self::load(&root)?;
 
         if state.has_event(kind, id) {
@@ -74,7 +80,7 @@ impl Attention {
             return Ok(());
         }
 
-        let _lock = DirectoryLock::session(&root)?;
+        let _lock = DirectoryLock::attention(&root)?;
         let mut state = Self::load(&root)?;
         let acknowledged = checkpoint.min(state.next_sequence());
 
@@ -87,12 +93,20 @@ impl Attention {
     }
 
     fn notify_worker(directory: &Path) {
-        let Some(root) = directory.parent().and_then(Path::parent) else {
+        let Some(organization) = directory.file_name() else {
             return;
         };
 
-        let path = root.join("scheduler").join("attention-address");
-        let Ok(value) = fs::read_to_string(path) else {
+        let Some(root) = directory.ancestors().nth(REGISTRY_DEPTH - 1) else {
+            return;
+        };
+
+        let Ok(value) = fs::read_to_string(
+            root.join("organizations")
+                .join(organization)
+                .join("scheduler")
+                .join("attention-address"),
+        ) else {
             return;
         };
 
@@ -118,7 +132,12 @@ impl Attention {
         }
 
         let content = File::read(&directory, &path)?;
-        serde_json::from_slice(&content).map_err(invalid_data)
+        let state: AttentionState = serde_json::from_slice(&content).map_err(invalid_data)?;
+        state.validate()?;
+        if state.event_count() > MAXIMUM_EVENTS {
+            return Err(invalid_data("Attention event storage limit exceeded"));
+        }
+        Ok(state)
     }
 
     fn save(root: &Path, state: &AttentionState) -> io::Result<()> {

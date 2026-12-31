@@ -1,21 +1,23 @@
-use std::io;
+use std::{collections::BTreeSet, io};
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::PostEditorState;
+use bezotcorp_site_common::{Locale, PostEditorState};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Draft {
     article: PostEditorState,
+    scope: BTreeSet<String>,
     scheduled_date: Option<String>,
     submitted_pull_request: Option<String>,
     abandoned: bool,
 }
 
 impl Draft {
-    pub(crate) fn new(article: PostEditorState) -> Self {
+    pub(crate) fn new(article: PostEditorState, scope: &BTreeSet<String>) -> Self {
         Self {
             article,
+            scope: scope.clone(),
             scheduled_date: None,
             submitted_pull_request: None,
             abandoned: false,
@@ -24,16 +26,37 @@ impl Draft {
 
     pub(crate) fn summary(&self) -> serde_json::Value {
         serde_json::json!({
-            "id": self.article.id,
-            "title": self.article.fr.title,
+            "id": self.article.id(),
+            "title": self.article.locale(Locale::French).title(),
             "scheduled_date": self.scheduled_date,
             "submitted_pull_request": self.submitted_pull_request,
             "abandoned": self.abandoned,
         })
     }
 
+    pub(crate) fn validate(&self) -> io::Result<()> {
+        if self.scope.is_empty() || self.id().trim().is_empty()
+            || (self.abandoned && (self.submitted_pull_request.is_some() || self.scheduled_date.is_some()))
+            || self.submitted_pull_request.as_ref().is_some_and(|url| url.trim().is_empty())
+        {
+            return Err(bezotcorp_site_common::invalid_data("Invalid editorial draft state"));
+        }
+        if let Some(date) = &self.scheduled_date {
+            bezotcorp_site_common::CalendarDate::parse(date)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn id(&self) -> &str {
-        &self.article.id
+        self.article.id()
+    }
+
+    pub(crate) fn scope(&self) -> &BTreeSet<String> {
+        &self.scope
+    }
+
+    pub(crate) fn visible(&self, scope: &BTreeSet<String>) -> bool {
+        self.scope.is_subset(scope)
     }
 
     pub(crate) fn article(&self) -> &PostEditorState {
@@ -62,21 +85,21 @@ impl Draft {
         !self.abandoned && self.submitted_pull_request.is_none()
     }
 
-    pub(crate) fn revise(&mut self, mut article: PostEditorState) -> io::Result<()> {
+    pub(crate) fn revise(&mut self, mut article: PostEditorState, scope: &BTreeSet<String>) -> io::Result<()> {
         self.require_editable()?;
 
-        article.id = self.article.id.clone();
-        article.author = self.article.author.clone();
-        article.date = self.article.date.clone();
-        article.status = "draft".to_string();
+        article.continue_from(&self.article);
+        article.mark_draft();
 
         self.article = article;
+        self.scope.extend(scope.iter().cloned());
 
         Ok(())
     }
 
-    pub(crate) fn schedule(&mut self, date: String) -> io::Result<()> {
+    pub(crate) fn schedule(&mut self, date: String, scope: &BTreeSet<String>) -> io::Result<()> {
         self.require_editable()?;
+        self.scope.extend(scope.iter().cloned());
         self.scheduled_date = Some(date);
 
         Ok(())

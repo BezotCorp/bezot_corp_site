@@ -16,18 +16,20 @@ impl ProcessText {
     }
 
     pub(crate) fn run(self) -> io::Result<String> {
-        let output = block_on(self.command.capture(b"", DEADLINE, MAXIMUM_OUTPUT_BYTES))?;
+        let output = block_on(self.command.capture(b"", DEADLINE, MAXIMUM_OUTPUT_BYTES))
+            .map_err(|error| {
+                io::Error::new(
+                    io::Error::from(error).kind(),
+                    format!("{} could not complete", self.label),
+                )
+            })?;
 
         if !output.is_success() {
-            return Err(io::Error::other(format!(
-                "{} failed: {}",
-                self.label,
-                String::from_utf8_lossy(output.stderr()).trim(),
-            )));
+            return Err(io::Error::other(format!("{} failed", self.label)));
         }
 
         String::from_utf8(output.into_stdout())
             .map(|value| value.trim().to_string())
-            .map_err(io::Error::other)
+            .map_err(|_| io::Error::other(format!("{} returned invalid UTF-8", self.label)))
     }
 }
