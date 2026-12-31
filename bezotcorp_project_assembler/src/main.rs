@@ -49,7 +49,7 @@ mod text_escaping;
 mod versions_file;
 mod versions_refresher;
 
-use bezotcorp_site_common::{CommandMode, block_definition};
+use bezotcorp_site_common::CommandMode;
 use std::{env, fmt, io, path::PathBuf, process};
 
 use project_execution::execute;
