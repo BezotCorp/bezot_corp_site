@@ -27,7 +27,7 @@ pub(crate) fn publish_content_change(
     branch_slug: &str,
     summary: &str,
 ) -> io::Result<()> {
-    let project_root = project_root.canonicalize()?;
+    let project_root = bezotcorp_site_filesystem::PathOperations::canonicalize(project_root)?;
     let repo_root = discover_repo_root(&project_root)?;
     let content_root_relative = project_root
         .strip_prefix(&repo_root)

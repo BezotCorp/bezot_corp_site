@@ -11,3 +11,4 @@ serde_json = "1"
 bezotcorp_site_common = { path = "../libraries/common" }
 bezotcorp_site_communication = { path = "../libraries/communication" }
 bezotcorp_ollama = { path = "../libraries/ollama" }
+bezotcorp_site_filesystem = { path = "../libraries/filesystem" }

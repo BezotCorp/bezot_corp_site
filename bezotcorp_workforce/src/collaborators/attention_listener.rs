@@ -1,16 +1,13 @@
-use std::fs;
-use std::io;
-use std::net::UdpSocket;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::{fs, io, path::{Path, PathBuf}, time::Duration};
 
+use bezotcorp_site_communication::LocalSignal;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 const CROSS_PROCESS_RESCAN: Duration = Duration::from_secs(1);
 const ADDRESS_FILE: &str = "attention-address";
 
 pub(crate) struct AttentionListener {
-    socket: UdpSocket,
+    signal: LocalSignal,
     path: PathBuf,
     address: String,
 }
@@ -19,8 +16,8 @@ impl AttentionListener {
     pub(crate) fn open(scheduler: &Path) -> io::Result<Self> {
         fs::create_dir_all(scheduler)?;
 
-        let socket = UdpSocket::bind(("127.0.0.1", 0))?;
-        let address = socket.local_addr()?.to_string();
+        let signal = LocalSignal::bind()?;
+        let address = signal.address()?.to_string();
         let path = scheduler.join(ADDRESS_FILE);
         let directory = Directory::open(scheduler)?;
         let relative = RelativePath::new(ADDRESS_FILE)?;
@@ -28,34 +25,14 @@ impl AttentionListener {
         File::replace(&directory, &relative, address.as_bytes())?;
 
         Ok(Self {
-            socket,
+            signal,
             path,
             address,
         })
     }
 
     pub(crate) fn wait(&self, maximum: Duration) -> io::Result<()> {
-        if maximum.is_zero() {
-            return Ok(());
-        }
-
-        self.socket
-            .set_read_timeout(Some(maximum.min(CROSS_PROCESS_RESCAN)))?;
-
-        let mut buffer = [0_u8; 1];
-
-        match self.socket.recv_from(&mut buffer) {
-            Ok(_) => Ok(()),
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
-                ) =>
-            {
-                Ok(())
-            }
-            Err(error) => Err(error),
-        }
+        self.signal.wait(maximum.min(CROSS_PROCESS_RESCAN))
     }
 }
 

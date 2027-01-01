@@ -1,4 +1,3 @@
-use std::fs;
 
 use bezotcorp_site_common::{Locale, PageEditorState, PageField};
 use serde_json::Value;
@@ -9,8 +8,8 @@ use crate::tests::support::{read_json, temporary_project_root};
 #[test]
 fn saves_page_and_registers_it_in_pages_index() {
     let project_root = temporary_project_root("page_writer_test");
-    fs::create_dir_all(project_root.join("content/pages")).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(project_root.join("content/pages")).unwrap();
+    crate::tests::support::write_file(
         project_root.join("content/pages/index.json"),
         r#"{"pageIds": []}
 "#,
@@ -25,9 +24,9 @@ fn saves_page_and_registers_it_in_pages_index() {
     save_page(&project_root, &editor).unwrap();
 
     let page_dir = project_root.join("content/pages/about");
-    assert!(page_dir.join("index.json").exists());
-    assert!(page_dir.join("fr-fr.json").exists());
-    assert!(page_dir.join("en-us.json").exists());
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&page_dir.join("index.json")));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&page_dir.join("fr-fr.json")));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&page_dir.join("en-us.json")));
 
     let index = read_json(&project_root.join("content/pages/index.json")).unwrap();
     let page_ids = index.get("pageIds").and_then(Value::as_array).unwrap();
@@ -39,14 +38,14 @@ fn saves_page_and_registers_it_in_pages_index() {
         Some("a-propos")
     );
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn rejects_a_page_with_no_blocks() {
     let project_root = temporary_project_root("page_writer_test");
-    fs::create_dir_all(project_root.join("content/pages")).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(project_root.join("content/pages")).unwrap();
+    crate::tests::support::write_file(
         project_root.join("content/pages/index.json"),
         r#"{"pageIds": []}
 "#,
@@ -59,14 +58,14 @@ fn rejects_a_page_with_no_blocks() {
 
     assert!(save_page(&project_root, &editor).is_err());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn rejects_an_invalid_page_id() {
     let project_root = temporary_project_root("page_writer_test");
-    fs::create_dir_all(project_root.join("content/pages")).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(project_root.join("content/pages")).unwrap();
+    crate::tests::support::write_file(
         project_root.join("content/pages/index.json"),
         r#"{"pageIds": []}
 "#,
@@ -78,5 +77,5 @@ fn rejects_an_invalid_page_id() {
 
     assert!(save_page(&project_root, &editor).is_err());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }

@@ -5,7 +5,7 @@ use std::{io, path::PathBuf};
 pub(crate) fn resolve_project_root(input: &str) -> io::Result<PathBuf> {
     let given = PathBuf::from(input);
 
-    if given.exists() {
+    if bezotcorp_site_filesystem::PathOperations::exists(&given) {
         Ok(given)
     } else {
         Err(io::Error::new(

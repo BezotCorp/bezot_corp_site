@@ -8,7 +8,6 @@ use tokio::{
 };
 
 use crate::{Error, ProcessCommand, Result};
-
 use crate::ipc::framing::{decode, encode};
 
 /// A sequential request/reply session using newline-delimited JSON.

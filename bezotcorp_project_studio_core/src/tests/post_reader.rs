@@ -1,5 +1,4 @@
 use bezotcorp_site_common::Locale;
-use std::fs;
 
 use crate::post_reader::load_post_editor;
 use crate::tests::support::temporary_project_root;
@@ -9,8 +8,8 @@ fn loads_existing_post_into_editor_state() {
     let project_root = temporary_project_root("post_reader_test");
     let blog_dir = project_root.join("content/blog");
     let post_dir = blog_dir.join("posts/2026-09-14");
-    fs::create_dir_all(&post_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&post_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{
   "status": "enabled",
@@ -20,7 +19,7 @@ fn loads_existing_post_into_editor_state() {
 "#,
     )
     .unwrap();
-    fs::write(
+    crate::tests::support::write_file(
         post_dir.join("sample-post.json"),
         r#"{
   "id": "sample-post",
@@ -88,5 +87,5 @@ fn loads_existing_post_into_editor_state() {
     assert_eq!(editor.locale(Locale::English).title(), "Sample post");
     assert_eq!(editor.locale(Locale::English).paragraphs(), vec!["English paragraph".to_string()]);
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }

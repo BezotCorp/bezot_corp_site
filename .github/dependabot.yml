@@ -11,9 +11,11 @@ multi-ecosystem-groups:
 updates:
   - package-ecosystem: cargo
     directories:
-      - "/common"
-      - "/filesystem"
-      - "/communication"
+      - "/libraries/common"
+      - "/libraries/common_graph"
+      - "/libraries/filesystem"
+      - "/libraries/communication"
+      - "/libraries/ollama"
       - "/bezotcorp_project_assembler"
       - "/bezotcorp_project_editorial_ai"
       - "/bezotcorp_workforce"

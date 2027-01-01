@@ -1,10 +1,10 @@
-use std::{collections::BTreeSet, fs::OpenOptions, io, path::Path};
+use std::{collections::BTreeSet, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
-use bezotcorp_site_filesystem::{Directory, File, RelativePath};
+use bezotcorp_site_filesystem::{Directory, File, FileLock, RelativePath};
 
 const MAXIMUM_EXPERIENCES: usize = 4096;
 const MAXIMUM_STORAGE_BYTES: usize = 8 * 1024 * 1024;
@@ -65,13 +65,7 @@ impl Experience {
         self,
         directory: &Path,
     ) -> io::Result<()> {
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(directory.join("experiences.lock"))?;
-        lock.lock()?;
+        let _lock = FileLock::acquire(&directory.join("experiences.lock"))?;
 
         let mut experiences = Self::load(directory)?;
 
@@ -200,13 +194,7 @@ impl Experience {
             return Ok(Vec::new());
         }
 
-        let content = File::read(&directory, &path)?;
-
-        if content.len() > MAXIMUM_STORAGE_BYTES {
-            return Err(invalid_data(
-                "Experience storage limit exceeded",
-            ));
-        }
+        let content = File::read_bounded(&directory, &path, MAXIMUM_STORAGE_BYTES)?;
 
         let experiences: Vec<Self> =
             serde_json::from_slice(&content).map_err(invalid_data)?;

@@ -1,5 +1,5 @@
 use std::env;
-use std::fs::{self, File, OpenOptions, TryLockError};
+use bezotcorp_site_filesystem::FileLock;
 use std::io;
 use std::path::PathBuf;
 use std::thread;
@@ -9,34 +9,23 @@ const POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Debug)]
 pub(crate) struct InferenceGate {
-    file: File,
-}
-
-impl Drop for InferenceGate {
-    fn drop(&mut self) {
-        let _ = self.file.unlock();
-    }
+    _lock: FileLock,
 }
 
 impl InferenceGate {
     pub(crate) fn acquire() -> io::Result<Self> {
         let directory = Self::directory()?;
-        fs::create_dir_all(&directory)?;
+        bezotcorp_site_filesystem::Directory::create(&directory)?;
 
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(directory.join("inference.lock"))?;
+        let path = directory.join("inference.lock");
 
         loop {
-            match file.try_lock() {
-                Ok(()) => return Ok(Self { file: file }),
-                Err(TryLockError::WouldBlock) => {
+            match FileLock::try_acquire(&path) {
+                Ok(lock) => return Ok(Self { _lock: lock }),
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                     thread::sleep(POLL_INTERVAL);
                 }
-                Err(TryLockError::Error(error)) => return Err(error),
+                Err(error) => return Err(error),
             }
         }
     }

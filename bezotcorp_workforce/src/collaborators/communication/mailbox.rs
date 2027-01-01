@@ -234,7 +234,7 @@ impl Mailbox {
 
         File::replace(&directory, &path, &content)?;
         #[cfg(unix)]
-        fs::File::open(&self.root)?.sync_all()?;
+        bezotcorp_site_filesystem::Directory::sync(&self.root)?;
         Ok(())
     }
 }

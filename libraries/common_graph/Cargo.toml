@@ -2,6 +2,7 @@
 name = "bezotcorp_common_graph"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.100.1"
 
 [dependencies]
 bezotcorp_site_common = { version = "0.1.0", path = "../common" }

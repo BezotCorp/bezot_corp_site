@@ -1,4 +1,3 @@
-use std::fs;
 
 use bezotcorp_site_common::{Locale, PageBlock};
 
@@ -9,14 +8,14 @@ use crate::tests::support::temporary_project_root;
 fn loads_existing_page_into_editor_state() {
     let project_root = temporary_project_root("page_reader_test");
     let page_dir = project_root.join("content/pages/contact");
-    fs::create_dir_all(&page_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&page_dir).unwrap();
+    crate::tests::support::write_file(
         project_root.join("content/pages/index.json"),
         r#"{"pageIds": ["contact"]}
 "#,
     )
     .unwrap();
-    fs::write(
+    crate::tests::support::write_file(
         page_dir.join("index.json"),
         r#"{
   "locales": {
@@ -27,7 +26,7 @@ fn loads_existing_page_into_editor_state() {
 "#,
     )
     .unwrap();
-    fs::write(
+    crate::tests::support::write_file(
         page_dir.join("fr-fr.json"),
         r#"{
   "slug": "contact",
@@ -47,7 +46,7 @@ fn loads_existing_page_into_editor_state() {
 "#,
     )
     .unwrap();
-    fs::write(
+    crate::tests::support::write_file(
         page_dir.join("en-us.json"),
         r#"{
   "slug": "contact",
@@ -84,14 +83,14 @@ fn loads_existing_page_into_editor_state() {
     );
     assert_eq!(editor.locale(Locale::English).blocks().len(), 2);
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn rejects_an_unknown_page_id() {
     let project_root = temporary_project_root("page_reader_test");
-    fs::create_dir_all(project_root.join("content/pages")).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(project_root.join("content/pages")).unwrap();
+    crate::tests::support::write_file(
         project_root.join("content/pages/index.json"),
         r#"{"pageIds": []}
 "#,
@@ -100,5 +99,5 @@ fn rejects_an_unknown_page_id() {
 
     assert!(load_page_editor(&project_root, "missing-page").is_err());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }

@@ -22,7 +22,7 @@ impl PrivateRecordStore {
     pub(crate) fn open(parent: &Path, name: &str, owner: u32, maximum: usize) -> io::Result<Self> {
         let root = parent.join(name);
         match DirBuilder::new().mode(0o700).create(&root) {
-            Ok(()) => File::open(parent)?.sync_all()?,
+            Ok(()) => bezotcorp_site_filesystem::Directory::sync(parent)?,
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {},
             Err(error) => return Err(error),
         }
@@ -72,7 +72,7 @@ impl PrivateRecordStore {
             }
         }
         if cleaned {
-            File::open(&self.root)?.sync_all()?;
+            bezotcorp_site_filesystem::Directory::sync(&self.root)?;
         }
         ids.sort_unstable();
         Ok(ids)
@@ -127,6 +127,6 @@ impl PrivateRecordStore {
         Storage::require_file(&temporary, self.owner, true)?;
         fs::rename(&temporary, &path)?;
         published();
-        File::open(&self.root)?.sync_all()
+        bezotcorp_site_filesystem::Directory::sync(&self.root).map_err(io::Error::from)
     }
 }

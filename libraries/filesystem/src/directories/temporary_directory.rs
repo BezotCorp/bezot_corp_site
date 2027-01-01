@@ -254,11 +254,16 @@ fn resume_cleanup(parent: &Dir) -> Result<Option<String>> {
 }
 
 fn validate_prefix(prefix: &str) -> Result<()> {
-    let mut components = Path::new(prefix).components();
+    let path = Path::new(prefix);
+    let mut components = path.components();
 
     match (components.next(), components.next()) {
-        (Some(Component::Normal(_)), None) => Ok(()),
-        _ => Err(Error::InvalidPath(PathBuf::from(prefix))),
+        (Some(Component::Normal(name)), None)
+            if name == path.as_os_str() =>
+        {
+            Ok(())
+        }
+        _ => Err(Error::InvalidPath(path.to_path_buf())),
     }
 }
 

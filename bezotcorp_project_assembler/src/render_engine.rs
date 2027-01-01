@@ -16,7 +16,7 @@ impl RenderEngine {
     pub(crate) fn render(prebuild_root: &Path) -> io::Result<RenderManifest> {
         let server_entry = prebuild_root.join(SERVER_ENTRY);
 
-        if !server_entry.is_file() {
+        if !bezotcorp_site_filesystem::PathOperations::is_file(&server_entry) {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!("the server bundle {} was not built", server_entry.display()),

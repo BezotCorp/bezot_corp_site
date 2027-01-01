@@ -80,7 +80,7 @@ impl SocketGuard {
         let marker = Self::marker(guard.device, guard.inode);
         guard.lock.write_all(marker.as_bytes())?;
         guard.lock.sync_all()?;
-        File::open(parent)?.sync_all()?;
+        bezotcorp_site_filesystem::Directory::sync(parent)?;
         Ok((listener, guard))
     }
 

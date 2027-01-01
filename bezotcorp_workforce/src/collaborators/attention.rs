@@ -1,8 +1,6 @@
-use std::fs;
-use std::io;
-use std::net::{SocketAddr, UdpSocket};
-use std::path::Path;
+use std::{fs, io, net::SocketAddr, path::Path};
 
+use bezotcorp_site_communication::LocalSignal;
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
@@ -114,13 +112,7 @@ impl Attention {
             return;
         };
 
-        if !address.ip().is_loopback() {
-            return;
-        }
-
-        if let Ok(socket) = UdpSocket::bind(("127.0.0.1", 0)) {
-            let _ = socket.send_to(&[1], address);
-        }
+        let _ = LocalSignal::send(address);
     }
 
     fn load(root: &Path) -> io::Result<AttentionState> {

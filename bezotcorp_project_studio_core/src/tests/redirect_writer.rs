@@ -1,4 +1,3 @@
-use std::fs;
 
 use serde_json::Value;
 
@@ -9,8 +8,8 @@ use crate::tests::support::{read_json, temporary_project_root};
 fn records_a_redirect_when_the_slug_changes() {
     let project_root = temporary_project_root("redirect_writer_test");
     let content_dir = project_root.join("content");
-    fs::create_dir_all(&content_dir).unwrap();
-    fs::write(content_dir.join("redirects.json"), "[]\n").unwrap();
+    crate::tests::support::create_directory(&content_dir).unwrap();
+    crate::tests::support::write_file(content_dir.join("redirects.json"), "[]\n").unwrap();
 
     record_slug_redirect(
         &project_root,
@@ -33,15 +32,15 @@ fn records_a_redirect_when_the_slug_changes() {
     );
     assert_eq!(entries[0].get("status").and_then(Value::as_u64), Some(301));
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn collapses_a_second_slug_change_instead_of_chaining() {
     let project_root = temporary_project_root("redirect_writer_test");
     let content_dir = project_root.join("content");
-    fs::create_dir_all(&content_dir).unwrap();
-    fs::write(content_dir.join("redirects.json"), "[]\n").unwrap();
+    crate::tests::support::create_directory(&content_dir).unwrap();
+    crate::tests::support::write_file(content_dir.join("redirects.json"), "[]\n").unwrap();
 
     // First edit: slug-a -> slug-b.
     record_slug_redirect(&project_root, "fr-fr", "blog/slug-a", "blog/slug-b").unwrap();
@@ -66,15 +65,15 @@ fn collapses_a_second_slug_change_instead_of_chaining() {
     assert!(froms.contains(&"/fr-fr/blog/slug-a"));
     assert!(froms.contains(&"/fr-fr/blog/slug-b"));
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn drops_a_self_redirect_left_by_reverting_a_slug() {
     let project_root = temporary_project_root("redirect_writer_test");
     let content_dir = project_root.join("content");
-    fs::create_dir_all(&content_dir).unwrap();
-    fs::write(content_dir.join("redirects.json"), "[]\n").unwrap();
+    crate::tests::support::create_directory(&content_dir).unwrap();
+    crate::tests::support::write_file(content_dir.join("redirects.json"), "[]\n").unwrap();
 
     // slug-a -> slug-b, then back to slug-a: slug-b was genuinely live for a
     // while, so it must still redirect to the current slug (slug-a). Only
@@ -94,20 +93,20 @@ fn drops_a_self_redirect_left_by_reverting_a_slug() {
         Some("/fr-fr/blog/slug-a")
     );
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn does_nothing_when_the_slug_is_unchanged() {
     let project_root = temporary_project_root("redirect_writer_test");
     let content_dir = project_root.join("content");
-    fs::create_dir_all(&content_dir).unwrap();
-    fs::write(content_dir.join("redirects.json"), "[]\n").unwrap();
+    crate::tests::support::create_directory(&content_dir).unwrap();
+    crate::tests::support::write_file(content_dir.join("redirects.json"), "[]\n").unwrap();
 
     record_slug_redirect(&project_root, "fr-fr", "blog/meme-slug", "blog/meme-slug").unwrap();
 
     let redirects = read_json(&content_dir.join("redirects.json")).unwrap();
     assert!(redirects.as_array().unwrap().is_empty());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }

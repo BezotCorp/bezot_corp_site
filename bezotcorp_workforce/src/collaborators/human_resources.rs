@@ -283,7 +283,7 @@ impl HumanResources {
 
         File::replace(&directory, &path, &content)?;
         #[cfg(unix)]
-        std::fs::File::open(&self.directory)?.sync_all()?;
+        bezotcorp_site_filesystem::Directory::sync(&self.directory)?;
         Ok(())
     }
 }

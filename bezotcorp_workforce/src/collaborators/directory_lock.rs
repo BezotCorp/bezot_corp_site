@@ -1,10 +1,10 @@
-use std::fs::{File, OpenOptions, TryLockError};
+use bezotcorp_site_filesystem::FileLock;
 use std::io;
 use std::path::Path;
 
 #[derive(Debug)]
 pub(crate) struct DirectoryLock {
-    file: File,
+    _lock: FileLock,
 }
 
 impl DirectoryLock {
@@ -38,41 +38,17 @@ impl DirectoryLock {
     /// Waits for its turn: attention is only held for the time of a small
     /// file, and an event must not be lost because another one arrives.
     pub(crate) fn attention(directory: &Path) -> io::Result<Self> {
-        let file = Self::open(directory, "attention.lock")?;
-
-        file.lock()?;
-
-        Ok(Self { file })
-    }
-
-    fn open(directory: &Path, name: &str) -> io::Result<File> {
-        OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(directory.join(name))
+        let lock = FileLock::acquire(&directory.join("attention.lock"))?;
+        Ok(Self { _lock: lock })
     }
 
     fn acquire(directory: &Path, name: &str, busy_message: String) -> io::Result<Self> {
-        let file = Self::open(directory, name)?;
-
-        match file.try_lock() {
-            Ok(()) => Ok(Self { file }),
-
-            Err(TryLockError::WouldBlock) => {
+        match FileLock::try_acquire(&directory.join(name)) {
+            Ok(lock) => Ok(Self { _lock: lock }),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 Err(io::Error::new(io::ErrorKind::WouldBlock, busy_message))
             }
-
-            Err(TryLockError::Error(error)) => Err(error),
+            Err(error) => Err(error),
         }
-    }
-}
-
-impl Drop for DirectoryLock {
-    fn drop(&mut self) {
-        // The operating system releases the lock when the file closes anyway;
-        // unlocking explicitly makes the lifetime of the lock visible.
-        let _ = self.file.unlock();
     }
 }

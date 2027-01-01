@@ -86,9 +86,9 @@ impl RecordArchive {
     fn sync_publication(&self) -> io::Result<()> {
         #[cfg(unix)]
         {
-            fs::File::open(&self.root)?.sync_all()?;
+            bezotcorp_site_filesystem::Directory::sync(&self.root)?;
             let parent = self.root.parent().ok_or_else(|| invalid_data("Missing archive parent"))?;
-            fs::File::open(parent)?.sync_all()?;
+            bezotcorp_site_filesystem::Directory::sync(parent)?;
         }
         Ok(())
     }

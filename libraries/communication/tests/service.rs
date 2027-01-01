@@ -89,7 +89,7 @@ fn stopping_a_service_terminates_its_descendants() {
     let started = Instant::now();
 
     let descendant = loop {
-        if let Ok(text) = std::fs::read_to_string(&marker)
+        if let Ok(text) = read_external_file(&marker)
             && let Ok(identifier) = text.trim().parse::<u32>()
         {
             break identifier;
@@ -101,10 +101,10 @@ fn stopping_a_service_terminates_its_descendants() {
 
     let proc_entry = std::path::PathBuf::from(format!("/proc/{descendant}"));
 
-    if !proc_entry.exists() {
+    if !bezotcorp_site_filesystem::PathOperations::exists(&proc_entry) {
         // Platforms without procfs cannot observe the descendant.
         block_on(service.stop()).unwrap();
-        let _ = std::fs::remove_file(&marker);
+        let _ = remove_external_file(&marker);
         return;
     }
 
@@ -112,9 +112,9 @@ fn stopping_a_service_terminates_its_descendants() {
 
     let stopped = Instant::now();
 
-    while proc_entry.exists() {
+    while bezotcorp_site_filesystem::PathOperations::exists(&proc_entry) {
         // A terminated process stays visible until its parent reaps it.
-        let state = std::fs::read_to_string(proc_entry.join("stat"))
+        let state = read_external_file(proc_entry.join("stat"))
             .unwrap_or_default();
 
         if state.contains(") Z") || state.is_empty() {
@@ -128,5 +128,23 @@ fn stopping_a_service_terminates_its_descendants() {
         std::thread::sleep(Duration::from_millis(20));
     }
 
-    let _ = std::fs::remove_file(&marker);
+    let _ = remove_external_file(&marker);
+}
+
+#[cfg(unix)]
+fn read_external_file(
+    path: impl AsRef<std::path::Path>,
+) -> bezotcorp_site_filesystem::Result<String> {
+    let (directory, relative) =
+        bezotcorp_site_filesystem::open_file_location(path)?;
+    bezotcorp_site_filesystem::File::read_string(&directory, &relative)
+}
+
+#[cfg(unix)]
+fn remove_external_file(
+    path: impl AsRef<std::path::Path>,
+) -> bezotcorp_site_filesystem::Result<()> {
+    let (directory, relative) =
+        bezotcorp_site_filesystem::open_file_location(path)?;
+    bezotcorp_site_filesystem::File::remove(&directory, &relative)
 }

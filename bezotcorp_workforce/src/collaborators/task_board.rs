@@ -64,7 +64,7 @@ impl TaskBoard {
 
         File::replace(&directory, &path, &bytes)?;
         #[cfg(unix)]
-        std::fs::File::open(root)?.sync_all()?;
+        bezotcorp_site_filesystem::Directory::sync(root)?;
         Ok(())
     }
 

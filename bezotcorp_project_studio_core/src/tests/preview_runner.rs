@@ -1,4 +1,3 @@
-use std::fs;
 
 use crate::preview_runner::{build_preview_root, preview_route};
 use crate::tests::support::temporary_project_root;
@@ -23,19 +22,19 @@ fn copies_the_project_excluding_install_and_build_output() {
     // and that prefix ends in "..._preview_" — a label starting with
     // "preview_" would make this source directory match it too.
     let project_root = temporary_project_root("source_for_preview_test");
-    fs::create_dir_all(project_root.join("content")).unwrap();
-    fs::write(project_root.join("content/index.json"), "{}").unwrap();
-    fs::create_dir_all(project_root.join("node_modules/some-package")).unwrap();
-    fs::write(project_root.join("node_modules/some-package/index.js"), "").unwrap();
-    fs::create_dir_all(project_root.join("prebuild/dist")).unwrap();
-    fs::write(project_root.join("prebuild/dist/index.html"), "").unwrap();
+    crate::tests::support::create_directory(project_root.join("content")).unwrap();
+    crate::tests::support::write_file(project_root.join("content/index.json"), "{}").unwrap();
+    crate::tests::support::create_directory(project_root.join("node_modules/some-package")).unwrap();
+    crate::tests::support::write_file(project_root.join("node_modules/some-package/index.js"), "").unwrap();
+    crate::tests::support::create_directory(project_root.join("prebuild/dist")).unwrap();
+    crate::tests::support::write_file(project_root.join("prebuild/dist/index.html"), "").unwrap();
 
     let preview_root = build_preview_root(&project_root).unwrap();
 
-    assert!(preview_root.join("content/index.json").exists());
-    assert!(!preview_root.join("node_modules").exists());
-    assert!(!preview_root.join("prebuild").exists());
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&preview_root.join("content/index.json")));
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&preview_root.join("node_modules")));
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&preview_root.join("prebuild")));
 
-    fs::remove_dir_all(project_root).unwrap();
-    fs::remove_dir_all(preview_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
+    crate::tests::support::remove_directory(preview_root).unwrap();
 }

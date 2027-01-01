@@ -26,11 +26,7 @@ impl WorkingMemory {
             return Ok(Self::default());
         }
 
-        let content = File::read(&directory, &path)?;
-
-        if content.len() > MAXIMUM_STORAGE_BYTES {
-            return Err(invalid_data("Working memory storage limit exceeded"));
-        }
+        let content = File::read_bounded(&directory, &path, MAXIMUM_STORAGE_BYTES)?;
 
         let memory: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
         memory.validate()?;

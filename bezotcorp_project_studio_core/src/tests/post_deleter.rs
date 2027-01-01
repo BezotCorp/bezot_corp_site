@@ -1,4 +1,3 @@
-use std::fs;
 
 use bezotcorp_site_common::{Locale, PostEditorState};
 use serde_json::Value;
@@ -11,14 +10,14 @@ use crate::tests::support::{read_json, temporary_project_root};
 fn deletes_a_draft_post_without_recording_a_gone_route() {
     let project_root = temporary_project_root("post_deleter_test");
     let blog_dir = project_root.join("content/blog");
-    fs::create_dir_all(&blog_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&blog_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{"status":"enabled","entryPageId":"blog","postPaths":[]}
 "#,
     )
     .unwrap();
-    fs::write(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
+    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
 
     let editor = PostEditorState::default();
     save_post(&project_root, &editor).unwrap();
@@ -27,11 +26,11 @@ fn deletes_a_draft_post_without_recording_a_gone_route() {
         .join("content/blog/posts")
         .join(&editor.date())
         .join(format!("{}.json", editor.id()));
-    assert!(post_path.exists());
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&post_path));
 
     delete_post(&project_root, &editor.id()).unwrap();
 
-    assert!(!post_path.exists());
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&post_path));
     let index = read_json(&blog_dir.join("index.json")).unwrap();
     assert!(
         index
@@ -43,21 +42,21 @@ fn deletes_a_draft_post_without_recording_a_gone_route() {
     let gone = read_json(&project_root.join("content/gone-routes.json")).unwrap();
     assert!(gone.as_array().unwrap().is_empty());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn deleting_a_published_post_records_gone_routes() {
     let project_root = temporary_project_root("post_deleter_test");
     let blog_dir = project_root.join("content/blog");
-    fs::create_dir_all(&blog_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&blog_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{"status":"enabled","entryPageId":"blog","postPaths":[]}
 "#,
     )
     .unwrap();
-    fs::write(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
+    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
 
     let mut editor = PostEditorState::default();
     editor.publish();
@@ -78,15 +77,15 @@ fn deleting_a_published_post_records_gone_routes() {
             .any(|value| value.as_str() == Some(format!("/en-us/{}", editor.locale(Locale::English).slug()).as_str()))
     );
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn deleting_an_unknown_post_fails() {
     let project_root = temporary_project_root("post_deleter_test");
     let blog_dir = project_root.join("content/blog");
-    fs::create_dir_all(&blog_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&blog_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{"status":"enabled","entryPageId":"blog","postPaths":[]}
 "#,
@@ -95,5 +94,5 @@ fn deleting_an_unknown_post_fails() {
 
     assert!(delete_post(&project_root, "does-not-exist").is_err());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }

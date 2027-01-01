@@ -1,4 +1,3 @@
-use std::fs;
 
 use bezotcorp_site_common::PageEditorState;
 use serde_json::Value;
@@ -8,8 +7,8 @@ use crate::page_writer::save_page;
 use crate::tests::support::{read_json, temporary_project_root};
 
 fn write_content_index(project_root: &std::path::Path) {
-    fs::create_dir_all(project_root.join("content")).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(project_root.join("content")).unwrap();
+    crate::tests::support::write_file(
         project_root.join("content/index.json"),
         r#"{
   "sections": {
@@ -20,14 +19,14 @@ fn write_content_index(project_root: &std::path::Path) {
 "#,
     )
     .unwrap();
-    fs::create_dir_all(project_root.join("content/pages")).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(project_root.join("content/pages")).unwrap();
+    crate::tests::support::write_file(
         project_root.join("content/pages/index.json"),
         r#"{"pageIds": []}
 "#,
     )
     .unwrap();
-    fs::write(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
+    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
 }
 
 #[test]
@@ -40,11 +39,11 @@ fn deletes_a_draft_page() {
     save_page(&project_root, &editor).unwrap();
 
     let page_dir = project_root.join("content/pages/about");
-    assert!(page_dir.exists());
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&page_dir));
 
     delete_page(&project_root, "about").unwrap();
 
-    assert!(!page_dir.exists());
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&page_dir));
     let index = read_json(&project_root.join("content/pages/index.json")).unwrap();
     assert!(
         index
@@ -54,7 +53,7 @@ fn deletes_a_draft_page() {
             .is_empty()
     );
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
@@ -67,9 +66,9 @@ fn refuses_to_delete_the_home_page() {
     save_page(&project_root, &editor).unwrap();
 
     assert!(delete_page(&project_root, "home").is_err());
-    assert!(project_root.join("content/pages/home").exists());
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&project_root.join("content/pages/home")));
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
@@ -83,5 +82,5 @@ fn refuses_to_delete_the_blog_entry_page() {
 
     assert!(delete_page(&project_root, "blog").is_err());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }

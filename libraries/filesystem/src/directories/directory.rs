@@ -24,6 +24,25 @@ impl Directory {
         })
     }
 
+    /// Synchronizes directory entries on Unix.
+    ///
+    /// On other platforms, directory-entry durability is not guaranteed.
+    pub fn sync(path: impl AsRef<Path>) -> Result<()> {
+        #[cfg(unix)]
+        std::fs::File::open(path.as_ref())?.sync_all()?;
+
+        #[cfg(not(unix))]
+        let _ = path;
+
+        Ok(())
+    }
+
+    /// Creates an explicitly trusted external directory and its parents.
+    pub fn create(path: impl AsRef<Path>) -> Result<()> {
+        std::fs::create_dir_all(path)?;
+        Ok(())
+    }
+
     pub fn open_directory(&self, path: &RelativePath) -> Result<Self> {
         Ok(Self {
             handle: self.handle.open_dir(path)?,

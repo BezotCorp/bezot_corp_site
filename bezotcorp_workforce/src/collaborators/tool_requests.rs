@@ -188,8 +188,8 @@ impl ToolRequests {
         }
         #[cfg(unix)]
         {
-            std::fs::File::open(directory.join("organizations"))?.sync_all()?;
-            std::fs::File::open(directory)?.sync_all()?;
+            bezotcorp_site_filesystem::Directory::sync(directory.join("organizations"))?;
+            bezotcorp_site_filesystem::Directory::sync(directory)?;
         }
         self.requests.retain(|request| !archived.contains(request.id()));
         self.save(directory)
@@ -239,7 +239,7 @@ impl ToolRequests {
         }
         File::replace(&storage, &path, &content)?;
         #[cfg(unix)]
-        std::fs::File::open(directory)?.sync_all()?;
+        bezotcorp_site_filesystem::Directory::sync(directory)?;
         Ok(())
     }
 }

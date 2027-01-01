@@ -28,7 +28,7 @@ impl PublicationFiles {
                 let previous = PathBuf::from(previous);
                 let candidate = PathBuf::from(candidate);
 
-                if previous == candidate || candidate.exists() {
+                if previous == candidate || bezotcorp_site_filesystem::PathOperations::exists(&candidate) {
                     return Err(invalid_input(
                         "Publication candidate must be a new file",
                     ));

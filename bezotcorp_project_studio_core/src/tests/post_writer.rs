@@ -1,4 +1,3 @@
-use std::fs;
 
 use bezotcorp_site_common::{Locale, PostEditorState, PostField};
 use serde_json::Value;
@@ -10,8 +9,8 @@ use crate::tests::support::{read_json, temporary_project_root};
 fn saves_post_and_registers_it_in_blog_index() {
     let project_root = temporary_project_root("post_writer_test");
     let blog_dir = project_root.join("content/blog");
-    fs::create_dir_all(&blog_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&blog_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{
   "status": "enabled",
@@ -30,7 +29,7 @@ fn saves_post_and_registers_it_in_blog_index() {
         .join("content/blog/posts")
         .join(&editor.date())
         .join(format!("{}.json", editor.id()));
-    assert!(post_path.exists());
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(&post_path));
 
     let index = read_json(&blog_dir.join("index.json")).unwrap();
     let post_paths = index.get("postPaths").and_then(Value::as_array).unwrap();
@@ -40,15 +39,15 @@ fn saves_post_and_registers_it_in_blog_index() {
         Some(expected_path.as_str())
     );
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn saves_every_paragraph_as_its_own_block() {
     let project_root = temporary_project_root("post_writer_test");
     let blog_dir = project_root.join("content/blog");
-    fs::create_dir_all(&blog_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&blog_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{
   "status": "enabled",
@@ -106,15 +105,15 @@ fn saves_every_paragraph_as_its_own_block() {
         ]
     );
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn falls_back_to_the_default_og_image_when_none_is_set() {
     let project_root = temporary_project_root("post_writer_test");
     let blog_dir = project_root.join("content/blog");
-    fs::create_dir_all(&blog_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&blog_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{
   "status": "enabled",
@@ -154,15 +153,15 @@ fn falls_back_to_the_default_og_image_when_none_is_set() {
     assert_eq!(og_image("fr-fr"), "/og/custom.png");
     assert_eq!(og_image("en-us"), "/og/bezotcorp-default.png");
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
 
 #[test]
 fn rejects_a_post_with_no_paragraphs() {
     let project_root = temporary_project_root("post_writer_test");
     let blog_dir = project_root.join("content/blog");
-    fs::create_dir_all(&blog_dir).unwrap();
-    fs::write(
+    crate::tests::support::create_directory(&blog_dir).unwrap();
+    crate::tests::support::write_file(
         blog_dir.join("index.json"),
         r#"{
   "status": "enabled",
@@ -178,5 +177,5 @@ fn rejects_a_post_with_no_paragraphs() {
 
     assert!(save_post(&project_root, &editor).is_err());
 
-    fs::remove_dir_all(project_root).unwrap();
+    crate::tests::support::remove_directory(project_root).unwrap();
 }
