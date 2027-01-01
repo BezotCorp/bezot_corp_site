@@ -19,9 +19,9 @@ automation, and CI.
 
 ## Executables
 
-### `bezot_project_studio_core`
+### `bezotcorp_project_studio_core`
 
-`bezot_project_studio_core` is the central project operations executable.
+`bezotcorp_project_studio_core` is the central project operations executable.
 
 It owns stable commands for:
 
@@ -38,19 +38,20 @@ process.
 Initial commands:
 
 ```sh
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site dev
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site production
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content list --format text
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content list --format json
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post get <post-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post quality <post-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post save
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content post delete <post-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content page get <page-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content page save
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content page delete <page-id>
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content media list [--format text|json]
-cargo run --manifest-path bezot_project_studio_core/Cargo.toml -- site content media upload <local-path>
+# The executables find each other: see README.md, "Executables".
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site dev
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site production
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content list --format text
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content list --format json
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post get <post-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post quality <post-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post save
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content post delete <post-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content page get <page-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content page save
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content page delete <page-id>
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content media list [--format text|json]
+cargo run --manifest-path bezotcorp_project_studio_core/Cargo.toml -- site content media upload <local-path>
 ```
 
 `content media upload` copies a local image into `site/public/media`, sanitizing
@@ -72,7 +73,7 @@ either would break the site build with no obvious pointer back to this rule.
 The studio UI's delete button requires a second confirming click before it
 sends the command.
 
-`bezot_project_studio_ui` now edits both content kinds: selecting a page in
+`bezotcorp_project_studio_ui` now edits both content kinds: selecting a page in
 the library loads it into a dedicated block editor (add, remove, and reorder
 `hero`/`paragraph`/`mail_link`/`card_grid`/`affiliate_callout`/`post_list`
 blocks per locale) that saves back through `content page save`.
@@ -85,9 +86,9 @@ old path already exists, so a manually curated redirect is never
 overwritten). This makes slug changes safe by default: no separate step is
 required to avoid turning a published URL into a 404.
 
-### `bezot_project_studio_ui`
+### `bezotcorp_project_studio_ui`
 
-`bezot_project_studio_ui` is the Iced studio executable.
+`bezotcorp_project_studio_ui` is the Iced studio executable.
 
 It owns the human interface for editing and reviewing site content. It calls
 project tools as executables and must not write content JSON directly when a
@@ -101,7 +102,7 @@ the UI thread. Each asset's public path has a "Copier le chemin" button
 (`iced::clipboard::write`) so it can be pasted into a post's or page's
 `og_image`/`ogImage` field without retyping it.
 
-The "IA" tab calls `bezot_project_editorial_ai`'s `draft`/`review` commands
+The "IA" tab calls `bezotcorp_project_editorial_ai`'s `draft`/`review` commands
 the same way — as a subprocess, parsing their `--format json` output — never
 by linking editorial logic in-process. Both calls run through `iced::Task`
 (the app's first asynchronous work) so a slow local model does not freeze
@@ -110,12 +111,12 @@ the UI; `StudioState.ai_task` tracks which one is in flight.
 Initial command:
 
 ```sh
-cargo run --manifest-path bezot_project_studio_ui/Cargo.toml -- site
+cargo run --manifest-path bezotcorp_project_studio_ui/Cargo.toml -- site
 ```
 
-### `bezot_project_editorial_ai`
+### `bezotcorp_project_editorial_ai`
 
-`bezot_project_editorial_ai` is the editorial automation executable.
+`bezotcorp_project_editorial_ai` is the editorial automation executable.
 
 It may be called by the studio UI, by cron, or manually. It must use stable
 project executable commands for content writes, validation, preview, and final
@@ -124,10 +125,10 @@ site preparation.
 Initial commands:
 
 ```sh
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site audit
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site draft --model <name> --topic "<topic>"
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site review --model <name>
-cargo run --manifest-path bezot_project_editorial_ai/Cargo.toml -- site models
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site audit
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site draft --model <name> --topic "<topic>"
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site review --model <name>
+cargo run --manifest-path bezotcorp_project_editorial_ai/Cargo.toml -- site models
 ```
 
 `draft`, `review`, and `models` all call a local Ollama server
@@ -144,15 +145,15 @@ fetches every published post's full content through `content post get`
 score, an update flag, and concrete suggestions — output only, no writes.
 
 There is no hardcoded default model, and drafting and reviewing are not
-forced to share one: `bezot_project_studio_ui`'s IA tab lets the operator
+forced to share one: `bezotcorp_project_studio_ui`'s IA tab lets the operator
 pick a model per task from the real local catalogue, shows each model's
 size against a VRAM budget the operator enters (flagging "too large, will
 swap" before they waste a run), and flags code-specialized models as a
 weaker fit for prose drafting.
 
-### `bezot_project_assembler`
+### `bezotcorp_project_assembler`
 
-`bezot_project_assembler` remains an executable project tool.
+`bezotcorp_project_assembler` remains an executable project tool.
 
 It owns the technical assembly boundary:
 
@@ -175,14 +176,31 @@ would otherwise be duplicated across executables.
 `common` currently owns:
 
 - `PostEditorState` / `PostLocaleEditor`: the editable post data model, shared
-  by `bezot_project_studio_core` (which validates and persists it) and
-  `bezot_project_studio_ui` (which edits it in memory before sending it back
-  to `bezot_project_studio_core` through the `content post save` command);
+  by `bezotcorp_project_studio_core` (which validates and persists it) and
+  `bezotcorp_project_studio_ui` (which edits it in memory before sending it back
+  to `bezotcorp_project_studio_core` through the `content post save` command);
 - `PostQualityReport`: the editorial scoring logic, so the score shown live in
   the UI and the score returned by `content post quality` are the same
   computation, not two implementations that can drift;
-- generic helpers: UUIDs, dates, JSON reading, error constructors, path
-  resolution.
+- generic helpers: UUIDs, dates, error constructors.
+
+`common` does not read files, run processes or talk to the network. Those
+technical responsibilities belong to two libraries that know nothing about the
+site, depend on neither each other nor `common`, and can be extracted into
+repositories of their own:
+
+- `bezotcorp_site_filesystem`: access confined to a trusted root directory,
+  validated relative paths, atomic and conditional file replacement, exclusive
+  copies, traversal and tree copies, SHA-256 fingerprints, JSON, RON and binary
+  persistence, and temporary directories whose owner is told apart from an
+  abandoned one;
+- `bezotcorp_site_communication`: HTTP clients with explicit deadlines and
+  bounded responses, external commands and executable discovery, newline-
+  delimited JSON sessions with a child process, and managed services.
+
+Each executable uses them instead of `std::fs`, `std::process` or an HTTP client
+of its own. Their guarantees and limits are documented in their own README: a
+single-file write is atomic, a set of files is never a transaction.
 
 Any executable may depend on `common`. No executable may depend on another
 executable's crate as a library — that boundary is still process execution
@@ -198,8 +216,9 @@ Required concepts:
 - `dev`: prepare the final site, run checks, then start Vite Preview.
 - `production`: prepare the final site and run checks; CI may publish only after
   this command succeeds.
-- `prepare final site`: common operation that assembles, builds, prerenders, and
-  checks the final output.
+- `prepare final site`: common operation that assembles, builds, renders the
+  React routes, finalizes the production files in Rust, and checks the final
+  output.
 
 Do not describe the common operation as "local" or as "production-only". It is
 the same final-site preparation used before preview and before publication.
@@ -269,27 +288,35 @@ identical to what would actually ship, including unsaved edits.
 same shape as `save`) do this without ever touching the real, tracked
 content:
 
-1. Copy `project_root` into an isolated temp directory (excluding
-   `node_modules`/`prebuild`/`dist`/`dist-ssr`, which the pipeline
-   regenerates itself). Any leftover copy from a previous preview is removed
-   first, so a preview killed outside the studio leaves at most one stale
-   copy rather than accumulating them.
+1. Copy `project_root`, empty directories included, into an isolated temporary
+   directory (excluding `node_modules`/`prebuild`/`dist`/`dist-ssr`, which the
+   pipeline regenerates itself). The process owns that directory for as long as
+   it lives. Copies left behind by a preview that was killed are removed first,
+   but the copy of a preview that is still running — in this studio or in
+   another instance — never is: ownership is an exclusive lock the operating
+   system releases when its holder terminates.
 2. Save the given editor state into that copy with every locale's status
    forced to `published`.
 3. Run the same pipeline `production` runs (install, eslint, tsc, both Vite
-   builds, prerender, all four check scripts), then start Vite Preview on a
+   builds, React render, Rust finalization and output checks), then start Vite Preview on a
    fixed port (`4174`, via `--port --strictPort`) so the caller can build the
    preview URL deterministically instead of parsing Vite's log output.
 
-`bezot_project_studio_ui`'s "Aperçu réel" panel (in both the post and page
-editor) calls this as a long-lived background process — not through
-`run_studio_core`'s wait-for-exit helper, since the preview server blocks
-until stopped — started in its own process group (`process_group(0)`) so
-"Arrêter l'aperçu" can kill the whole tree (studio_core, the assembler,
-pnpm, Vite) with one `kill(2)` call to the negative pid, not just the
-immediate child. The panel polls the fixed port until it accepts
-connections before offering the FR/EN links, since the full pipeline this
-reuses takes real time (measured at ~15-30s with a warm cache).
+`bezotcorp_project_studio_ui`'s "Aperçu réel" panel (in both the post and page
+editor) starts it as a managed service — not through `run_studio_core`'s
+wait-for-exit helper, since the preview server blocks until stopped. The
+service handle owns the process group the preview runs in, so "Arrêter
+l'aperçu" (or closing the studio) stops the whole tree (studio_core, the
+assembler, pnpm, Vite), not just the immediate child. Only that outermost
+process gets a group of its own: everything it runs inherits the group, because
+a nested command that created its own would escape the handle. A descendant that
+deliberately leaves its group is outside this guarantee.
+
+A preview is ready when its fixed port answers while the service started for it
+is still running. A port that already answers before the start is refused: it
+belongs to another service, and would make a failed start look like a ready one.
+The full pipeline this reuses takes real time (measured at ~15-30s with a warm
+cache), hence the generous deadline.
 
 ## Rationale
 

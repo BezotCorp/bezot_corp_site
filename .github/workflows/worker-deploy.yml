@@ -1,0 +1,91 @@
+name: Worker Deploy
+
+on:
+  workflow_call:
+    inputs:
+      deploy:
+        type: boolean
+        required: true
+    secrets:
+      OVH_FTP_SERVER:
+        required: true
+      OVH_FTP_USERNAME:
+        required: true
+      OVH_FTP_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install SFTP client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-paramiko
+
+      - name: Preflight only
+        if: "!inputs.deploy"
+        env:
+          OVH_FTP_SERVER: ${{ secrets.OVH_FTP_SERVER }}
+          OVH_FTP_USERNAME: ${{ secrets.OVH_FTP_USERNAME }}
+          OVH_FTP_PASSWORD: ${{ secrets.OVH_FTP_PASSWORD }}
+        run: /usr/bin/python3 -I scripts/github/deploy-ovh.py preflight
+
+      - name: Setup project environment
+        if: inputs.deploy
+        uses: ./.github/actions/setup
+
+      - name: Prepare private publication storage
+        if: inputs.deploy
+        env:
+          OVH_FTP_SERVER: ${{ secrets.OVH_FTP_SERVER }}
+          OVH_FTP_USERNAME: ${{ secrets.OVH_FTP_USERNAME }}
+          OVH_FTP_PASSWORD: ${{ secrets.OVH_FTP_PASSWORD }}
+        run: /usr/bin/python3 -I scripts/github/deploy-ovh.py prepare
+
+      - name: Prepare checked final site
+        if: inputs.deploy
+        env:
+          BEZOTCORP_PUBLICATION_PREVIOUS: ${{ runner.temp }}/publication-state/previous.json
+          BEZOTCORP_PUBLICATION_CANDIDATE: ${{ runner.temp }}/publication-state/candidate.json
+        run: cargo run --locked --release --manifest-path bezotcorp_project_assembler/Cargo.toml -- site production
+
+      - name: Reject stale deployment
+        if: inputs.deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+
+      - name: Deploy and persist publication state
+        if: inputs.deploy
+        env:
+          OVH_FTP_SERVER: ${{ secrets.OVH_FTP_SERVER }}
+          OVH_FTP_USERNAME: ${{ secrets.OVH_FTP_USERNAME }}
+          OVH_FTP_PASSWORD: ${{ secrets.OVH_FTP_PASSWORD }}
+        run: /usr/bin/python3 -I scripts/github/deploy-ovh.py publish
+
+      - name: Fingerprint deployed versions
+        if: inputs.deploy
+        id: fingerprint
+        run: |
+          mkdir -p .versions-deployed
+          echo "value=$(sha256sum site/content/versions.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          sha256sum site/content/versions.json > .versions-deployed/fingerprint
+
+      - name: Remember which versions are deployed
+        if: inputs.deploy
+        uses: actions/cache/save@v6
+        with:
+          path: .versions-deployed
+          key: versions-deployed-${{ steps.fingerprint.outputs.value }}

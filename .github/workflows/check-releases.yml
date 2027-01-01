@@ -14,19 +14,18 @@ permissions:
 
 jobs:
   check:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Fetch latest versions
-        run: node site/scripts/fetch-versions.mjs
+        run: cargo run --locked --release --manifest-path bezotcorp_project_assembler/Cargo.toml -- site versions
 
       - name: Fingerprint versions
         id: fingerprint
@@ -34,7 +33,7 @@ jobs:
 
       - name: Look for a deployment of this exact state
         id: deployed
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .versions-deployed
           key: versions-deployed-${{ steps.fingerprint.outputs.value }}
@@ -44,4 +43,4 @@ jobs:
         if: steps.deployed.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --ref main
+        run: gh workflow run global-orchestrator.yml --ref main -f operation=deploy

@@ -2,7 +2,7 @@
   "id": "ai-editorial-73edd77a-c07c-4226-ab8f-6c176f9531c2",
   "type": "ai_editorial",
   "status": "published",
-  "author": "Bezot Corp AI",
+  "author": "BezotCorp AI",
   "publishedAt": "2026-09-14",
   "updatedAt": "2026-09-14",
   "locales": {
@@ -13,20 +13,20 @@
         "description": "We examine the benefits of publishing a static site through Git and automated Pull Requests, highlighting the rigor, collaboration, and security in the deployment process.",
         "ogTitle": "AI Editorial: Why Publishing a Static Site via Git and Automatic Pull Request is a Professional Practice",
         "ogDescription": "We examine the benefits of publishing a static site through Git and automated Pull Requests, highlighting the rigor, collaboration, and security in the deployment process.",
-        "ogImage": "/og/bezot-corp-default.png"
+        "ogImage": "/og/bezotcorp-default.png"
       },
       "blocks": [
         {
           "type": "hero",
           "props": {
             "title": "AI Editorial: Why Publishing a Static Site via Git and Automatic Pull Request is a Professional Practice",
-            "subtitle": "AI-generated, reviewed, and published by Bezot Corp."
+            "subtitle": "AI-generated, reviewed, and published by BezotCorp."
           }
         },
         {
           "type": "paragraph",
           "props": {
-            "text": "At Bezot Corp, we firmly believe that publishing a static site via Git and an automatic Pull Request is an indispensable professional practice. This method ensures precise version control and pre-deployment code validation, guaranteeing maximum site stability."
+            "text": "At BezotCorp, we firmly believe that publishing a static site via Git and an automatic Pull Request is an indispensable professional practice. This method ensures precise version control and pre-deployment code validation, guaranteeing maximum site stability."
           }
         },
         {
@@ -56,20 +56,20 @@
         "description": "Nous explorons les avantages de la publication d'un site statique à travers Git et des Pull Requests automatiques, soulignant la rigueur, la collaboration et la sécurité dans le processus de déploiement.",
         "ogTitle": "Édito IA : Pourquoi publier un site statique via Git et une Pull Request automatique est une pratique professionnelle",
         "ogDescription": "Nous explorons les avantages de la publication d'un site statique à travers Git et des Pull Requests automatiques, soulignant la rigueur, la collaboration et la sécurité dans le processus de déploiement.",
-        "ogImage": "/og/bezot-corp-default.png"
+        "ogImage": "/og/bezotcorp-default.png"
       },
       "blocks": [
         {
           "type": "hero",
           "props": {
             "title": "Édito IA : Pourquoi publier un site statique via Git et une Pull Request automatique est une pratique professionnelle",
-            "subtitle": "Texte généré par IA, relu et publié par Bezot Corp."
+            "subtitle": "Texte généré par IA, relu et publié par BezotCorp."
           }
         },
         {
           "type": "paragraph",
           "props": {
-            "text": "Chez Bezot Corp, nous croyons fermement que la publication d'un site statique via Git et une Pull Request automatique est une pratique professionnelle incontournable. Cette méthode garantit une gestion précise des versions et des validations de code avant le déploiement, assurant ainsi une stabilité maximale du site."
+            "text": "Chez BezotCorp, nous croyons fermement que la publication d'un site statique via Git et une Pull Request automatique est une pratique professionnelle incontournable. Cette méthode garantit une gestion précise des versions et des validations de code avant le déploiement, assurant ainsi une stabilité maximale du site."
           }
         },
         {

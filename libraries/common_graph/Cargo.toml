@@ -1,0 +1,13 @@
+[package]
+name = "bezotcorp_common_graph"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+
+[dependencies]
+bezotcorp_site_common = { version = "0.1.0", path = "../common" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+typedb-driver = "3"
+futures-util = "0.3"
+tokio = { version = "1", features = ["time"] }

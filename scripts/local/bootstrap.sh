@@ -14,14 +14,10 @@ for TOOL in git cargo rustc bash node pnpm; do
   fi
 done
 
-if ! command -v standardizer >/dev/null 2>&1; then
-  cargo install standardizer --locked
-fi
-
-if ! command -v standardizer >/dev/null 2>&1; then
-  printf 'Standardizer is not available in PATH.\n' >&2
-  exit 1
-fi
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=install-standardizer.sh
+source "$ROOT/scripts/local/install-standardizer.sh"
+install_standardizer
 
 if ! rustfmt --version >/dev/null 2>&1; then
   if grep -q 'rustfmt' < <(standardizer tools --help 2>&1); then
