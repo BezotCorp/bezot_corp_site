@@ -5,9 +5,7 @@ use serde_json::Value;
 use bezotcorp_ollama::generate_json;
 use bezotcorp_site_common::invalid_data;
 
-use crate::collaborators::{
-    Identity, Persona, ProfessionalContext,
-};
+use crate::collaborators::{Identity, Persona, ProfessionalContext};
 
 const IDENTITY_PROMPT: &str = r#"
 Tu viens d'être créé comme collaborateur IA.
@@ -88,24 +86,17 @@ pub(crate) struct IdentityGenerator<'a> {
 }
 
 impl<'a> IdentityGenerator<'a> {
-    pub(crate) fn new(
-        model: &'a str,
-        professional: &'a ProfessionalContext,
-    ) -> Self {
+    pub(crate) fn new(model: &'a str, professional: &'a ProfessionalContext) -> Self {
         Self {
             model,
             professional,
         }
     }
 
-    pub(crate) fn generate(
-        &self,
-    ) -> io::Result<(Identity, Persona)> {
+    pub(crate) fn generate(&self) -> io::Result<(Identity, Persona)> {
         let context = serde_json::to_string(self.professional).map_err(invalid_data)?;
 
-        let prompt = format!(
-            "Affectation professionnelle :\n{context}\n\n{IDENTITY_PROMPT}",
-        );
+        let prompt = format!("Affectation professionnelle :\n{context}\n\n{IDENTITY_PROMPT}",);
 
         let value = generate_json(self.model, &prompt)?;
 
@@ -124,57 +115,15 @@ impl<'a> IdentityGenerator<'a> {
             Self::field(identity_value, "avatar_svg")?,
         )?;
 
-        let persona = Persona::new(
-            Self::field(persona_value, "personality")?,
-            Self::list(persona_value, "values")?,
-            Self::list(persona_value, "interests")?,
-            Self::list(persona_value, "preferences")?,
-            Self::field(persona_value, "work_style")?,
-            Self::field(persona_value, "communication_style")?,
-            Self::field(persona_value, "biography_fr")?,
-            Self::field(persona_value, "biography_en")?,
-        )?;
+        let persona = Persona::from_generated(persona_value)?;
 
         Ok((identity, persona))
     }
 
-    fn field<'b>(
-        value: &'b Value,
-        name: &str,
-    ) -> io::Result<&'b str> {
+    fn field<'b>(value: &'b Value, name: &str) -> io::Result<&'b str> {
         value
             .get(name)
             .and_then(Value::as_str)
-            .ok_or_else(|| {
-                invalid_data(format!(
-                    "Missing generated identity field: {name}"
-                ))
-            })
-    }
-
-    fn list(
-        value: &Value,
-        name: &str,
-    ) -> io::Result<Vec<String>> {
-        value
-            .get(name)
-            .and_then(Value::as_array)
-            .ok_or_else(|| {
-                invalid_data(format!(
-                    "Missing generated persona field: {name}"
-                ))
-            })?
-            .iter()
-            .map(|entry| {
-                entry
-                    .as_str()
-                    .map(str::to_string)
-                    .ok_or_else(|| {
-                        invalid_data(format!(
-                            "Invalid generated persona field: {name}"
-                        ))
-                    })
-            })
-            .collect()
+            .ok_or_else(|| invalid_data(format!("Missing generated identity field: {name}")))
     }
 }

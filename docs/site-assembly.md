@@ -92,13 +92,13 @@ assembly completes.
 
 `prepare final site` is split by what each step needs:
 
-| Step | Owner |
-| --- | --- |
-| install, eslint, `tsc -b`, client and SSR Vite builds | pnpm / Vite in the prebuild |
-| render every route with React | Node.js, driven by `bezotcorp_project_assembler` (one process) |
-| HTML documents, metadata, JSON-LD, sitemap, RSS, `robots.txt`, `.htaccess`, 404 | `bezotcorp_project_assembler` (Rust) |
-| source boundaries | `bezotcorp_project_assembler` (before the prebuild is written) |
-| output checks | `bezotcorp_project_assembler` (one parsed snapshot of `dist/`) |
+| Step                                                                            | Owner                                                          |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| install, eslint, `tsc -b`, client and SSR Vite builds                           | pnpm / Vite in the prebuild                                    |
+| render every route with React                                                   | Node.js, driven by `bezotcorp_project_assembler` (one process) |
+| HTML documents, metadata, JSON-LD, sitemap, RSS, `robots.txt`, `.htaccess`, 404 | `bezotcorp_project_assembler` (Rust)                           |
+| source boundaries                                                               | `bezotcorp_project_assembler` (before the prebuild is written) |
+| output checks                                                                   | `bezotcorp_project_assembler` (one parsed snapshot of `dist/`) |
 
 ### Render protocol
 

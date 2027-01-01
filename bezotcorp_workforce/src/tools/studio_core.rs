@@ -2,8 +2,8 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use bezotcorp_site_common::{invalid_data, PostEditorState};
-use bezotcorp_site_communication::{block_on, locate_executable, ProcessCommand};
+use bezotcorp_site_common::{PostEditorState, invalid_data};
+use bezotcorp_site_communication::{ProcessCommand, block_on, locate_executable};
 
 const EXECUTABLE_ENV: &str = "BEZOTCORP_PROJECT_STUDIO_CORE";
 const EXECUTABLE: &str = "bezotcorp_project_studio_core";

@@ -4,10 +4,11 @@ use bezotcorp_common_graph::NodeId;
 use bezotcorp_site_common::{CalendarDate, invalid_data};
 use serde_json::Value;
 
-use crate::direct_contact::{private_record_store::PrivateRecordStore, storage::Storage};
 use crate::direct_contact::governance::{
-    case_event::CaseEvent, case_index::CaseIndex, disciplinary_case::DisciplinaryCase, regulation::Regulation,
+    case_event::CaseEvent, case_index::CaseIndex, disciplinary_case::DisciplinaryCase,
+    regulation::Regulation,
 };
+use crate::direct_contact::{private_record_store::PrivateRecordStore, storage::Storage};
 
 const MAXIMUM_REGULATION_BYTES: usize = 16 * 1024;
 const MAXIMUM_CASE_BYTES: usize = 96 * 1024;
@@ -32,9 +33,14 @@ impl GovernanceData {
             cases: BTreeMap::new(),
         };
         for id in data.regulation_store.ids()? {
-            let version = data.regulation(&id)?.ok_or_else(|| invalid_data("Indexed regulation is missing"))?;
+            let version = data
+                .regulation(&id)?
+                .ok_or_else(|| invalid_data("Indexed regulation is missing"))?;
             let dates = data.regulations.entry(version.organization()).or_default();
-            if dates.insert(version.effective_from().to_owned(), id).is_some() {
+            if dates
+                .insert(version.effective_from().to_owned(), id)
+                .is_some()
+            {
                 return Err(invalid_data("Duplicate regulation effective date"));
             }
         }
@@ -45,15 +51,24 @@ impl GovernanceData {
         Ok(data)
     }
 
-    pub(crate) fn cases(&self) -> &BTreeMap<String, CaseIndex> { &self.cases }
+    pub(crate) fn cases(&self) -> &BTreeMap<String, CaseIndex> {
+        &self.cases
+    }
 
-    pub(crate) fn list_regulations(&self, organization: NodeId, offset: usize, page_size: usize) -> io::Result<(usize, Vec<Value>)> {
+    pub(crate) fn list_regulations(
+        &self,
+        organization: NodeId,
+        offset: usize,
+        page_size: usize,
+    ) -> io::Result<(usize, Vec<Value>)> {
         let Some(dates) = self.regulations.get(&organization) else {
             return Ok((0, Vec::new()));
         };
         let mut entries = Vec::new();
         for id in dates.values().rev().skip(offset).take(page_size) {
-            let version = self.regulation(id)?.ok_or_else(|| invalid_data("Indexed regulation is missing"))?;
+            let version = self
+                .regulation(id)?
+                .ok_or_else(|| invalid_data("Indexed regulation is missing"))?;
             entries.push(version.summary());
         }
         Ok((dates.len(), entries))
@@ -77,29 +92,43 @@ impl GovernanceData {
         self.load_case(id).map(Some)
     }
 
-    pub(crate) fn applicable(&self, organization: NodeId, date: &CalendarDate) -> io::Result<Option<Regulation>> {
+    pub(crate) fn applicable(
+        &self,
+        organization: NodeId,
+        date: &CalendarDate,
+    ) -> io::Result<Option<Regulation>> {
         let Some(dates) = self.regulations.get(&organization) else {
             return Ok(None);
         };
         let Some((_, id)) = dates.range(..=date.as_str().to_owned()).next_back() else {
             return Ok(None);
         };
-        self.regulation(id)?.ok_or_else(|| invalid_data("Applicable regulation is missing")).map(Some)
+        self.regulation(id)?
+            .ok_or_else(|| invalid_data("Applicable regulation is missing"))
+            .map(Some)
     }
 
     pub(crate) fn add_regulation(&mut self, version: Regulation) -> io::Result<Value> {
         version.validate()?;
-        if self.regulations.get(&version.organization()).and_then(|dates| dates.last_key_value())
+        if self
+            .regulations
+            .get(&version.organization())
+            .and_then(|dates| dates.last_key_value())
             .is_some_and(|(date, _)| date.as_str() >= version.effective_from())
         {
-            return Err(invalid_data("Regulation dates must increase for each organization"));
+            return Err(invalid_data(
+                "Regulation dates must increase for each organization",
+            ));
         }
         let value = version.summary();
         let regulations = &mut self.regulations;
-        self.regulation_store.write(version.id(), &version, true, || {
-            regulations.entry(version.organization()).or_default()
-                .insert(version.effective_from().to_owned(), version.id().to_owned());
-        })?;
+        self.regulation_store
+            .write(version.id(), &version, true, || {
+                regulations
+                    .entry(version.organization())
+                    .or_default()
+                    .insert(version.effective_from().to_owned(), version.id().to_owned());
+            })?;
         Ok(value)
     }
 
@@ -109,9 +138,17 @@ impl GovernanceData {
         Ok(value)
     }
 
-    pub(crate) fn append(&mut self, mut case: DisciplinaryCase, actor: NodeId, expected_revision: usize, event: CaseEvent) -> io::Result<Value> {
+    pub(crate) fn append(
+        &mut self,
+        mut case: DisciplinaryCase,
+        actor: NodeId,
+        expected_revision: usize,
+        event: CaseEvent,
+    ) -> io::Result<Value> {
         if case.revision() != expected_revision {
-            return Err(invalid_data("Case revision changed; read the current case before deciding"));
+            return Err(invalid_data(
+                "Case revision changed; read the current case before deciding",
+            ));
         }
         case.append(event);
         let value = case.summary(actor);
@@ -119,7 +156,12 @@ impl GovernanceData {
         Ok(value)
     }
 
-    pub(crate) fn acknowledge(&mut self, mut case: DisciplinaryCase, actor: NodeId, revision: usize) -> io::Result<Value> {
+    pub(crate) fn acknowledge(
+        &mut self,
+        mut case: DisciplinaryCase,
+        actor: NodeId,
+        revision: usize,
+    ) -> io::Result<Value> {
         case.acknowledge(actor, revision)?;
         let value = case.summary(actor);
         self.persist_case(&case, false)?;
@@ -127,7 +169,10 @@ impl GovernanceData {
     }
 
     fn load_case(&self, id: &str) -> io::Result<DisciplinaryCase> {
-        let case: DisciplinaryCase = self.case_store.read(id)?.ok_or_else(|| invalid_data("Indexed case is missing"))?;
+        let case: DisciplinaryCase = self
+            .case_store
+            .read(id)?
+            .ok_or_else(|| invalid_data("Indexed case is missing"))?;
         if case.id() != id {
             return Err(invalid_data("Case identifier mismatch"));
         }
@@ -137,7 +182,9 @@ impl GovernanceData {
 
     fn validate_case(&self, case: &DisciplinaryCase) -> io::Result<()> {
         let occurred = CalendarDate::parse(case.occurred_on())?;
-        let version = self.applicable(case.organization(), &occurred)?.ok_or_else(|| invalid_data("No applicable regulation"))?;
+        let version = self
+            .applicable(case.organization(), &occurred)?
+            .ok_or_else(|| invalid_data("No applicable regulation"))?;
         case.validate(&version)
     }
 

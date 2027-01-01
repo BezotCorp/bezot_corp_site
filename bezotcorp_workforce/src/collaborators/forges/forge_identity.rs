@@ -24,9 +24,7 @@ impl ForgeIdentity {
         let git_email = git_email.trim();
         let git_signing_key_environment = git_signing_key_environment.trim();
 
-        if account.len() > 128
-            || RepositoryName::parse(&format!("{account}/repository")).is_err()
-        {
+        if account.len() > 128 || RepositoryName::parse(&format!("{account}/repository")).is_err() {
             return Err(invalid_input("Invalid forge account"));
         }
 
@@ -61,7 +59,12 @@ impl ForgeIdentity {
             self.configuration.base_url().as_str(),
             self.configuration.authentication().clone(),
         )?;
-        let validated = Self::new(&self.account, &self.git_email, &self.git_signing_key_environment, configuration)?;
+        let validated = Self::new(
+            &self.account,
+            &self.git_email,
+            &self.git_signing_key_environment,
+            configuration,
+        )?;
         if validated.account != self.account
             || validated.git_email != self.git_email
             || validated.git_signing_key_environment != self.git_signing_key_environment
@@ -77,9 +80,7 @@ impl ForgeIdentity {
 
     pub(crate) fn git_email(&self) -> io::Result<&str> {
         if self.git_email.trim().is_empty() {
-            return Err(io::Error::other(
-                "Forge identity requires a Git email",
-            ));
+            return Err(io::Error::other("Forge identity requires a Git email"));
         }
 
         Ok(&self.git_email)

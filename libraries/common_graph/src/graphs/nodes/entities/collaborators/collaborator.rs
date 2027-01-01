@@ -19,11 +19,7 @@ impl Collaborator {
         }
     }
 
-    pub(crate) fn restore(
-        id: NodeId,
-        created_at: Timestamp,
-        kind: CollaboratorKind,
-    ) -> Self {
+    pub(crate) fn restore(id: NodeId, created_at: Timestamp, kind: CollaboratorKind) -> Self {
         Self {
             base: NodeBase::restore(id, created_at),
             kind,

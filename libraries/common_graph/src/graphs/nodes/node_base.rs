@@ -19,10 +19,7 @@ impl NodeBase {
         }
     }
 
-    pub(crate) fn restore(
-        id: NodeId,
-        created_at: Timestamp,
-    ) -> Self {
+    pub(crate) fn restore(id: NodeId, created_at: Timestamp) -> Self {
         Self { id, created_at }
     }
 

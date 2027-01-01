@@ -1,7 +1,7 @@
 use std::{io, path::Path};
 
 use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{Directory, Error, RelativePath, Binary, Ron};
+use bezotcorp_site_filesystem::{Binary, Directory, Error, RelativePath, Ron};
 
 use crate::{assembler_state::AssemblerState, confined_directory::reject_symbolic_links};
 

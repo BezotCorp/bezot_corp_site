@@ -1,0 +1,54 @@
+name: Worker CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - windows-latest
+          - windows-11-arm
+          - macos-15-intel
+          - macos-15
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup project environment
+        uses: ./.github/actions/setup
+
+      - name: Install Standardizer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/github/install-standardizer.sh
+
+      - name: Standardizer
+        run: standardizer check
+
+      - name: Validate Rust
+        shell: bash
+        run: ./scripts/github/check.sh
+
+      - name: Validate production assembly
+        shell: bash
+        env:
+          VERSIONS_OFFLINE: "1"
+        run: cargo run --locked --release --manifest-path bezotcorp_project_assembler/Cargo.toml -- site production
+
+      - name: Verify project conformity
+        shell: bash
+        run: git diff --exit-code

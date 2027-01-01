@@ -1,8 +1,8 @@
 use iced::widget::{button, column, container, row, text};
 use iced::{Element, Fill};
 
-use bezotcorp_site_common::{CardItemField, Locale, PageBlockField, PageField};
 use bezotcorp_site_common::{CardItem, PageBlock, PageBlockKind, PageLocaleEditor};
+use bezotcorp_site_common::{CardItemField, Locale, PageBlockField, PageField};
 
 use crate::message::Message;
 use crate::preview_view::real_preview_panel;
@@ -28,8 +28,16 @@ pub(crate) fn page_workspace_view(state: &StudioState) -> Element<'_, Message> {
             section_title("Page"),
             current_page_banner(state, save_label),
             real_preview_panel(state),
-            page_locale_view("Version française", editor.locale(Locale::French), Locale::French),
-            page_locale_view("Version anglaise", editor.locale(Locale::English), Locale::English),
+            page_locale_view(
+                "Version française",
+                editor.locale(Locale::French),
+                Locale::French
+            ),
+            page_locale_view(
+                "Version anglaise",
+                editor.locale(Locale::English),
+                Locale::English
+            ),
         ]
         .spacing(14),
     )

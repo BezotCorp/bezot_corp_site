@@ -2,13 +2,18 @@ use std::{error::Error, io};
 
 use bezotcorp_common_graph::{
     AdministrativeAct, AssignmentKind, AssignmentOperations, AuthorizationOperations,
-    DecisionOperations, EdgeId, HierarchyOperations, NodeId, OrganizationalOperations, SuspensionOperations,
-    Transaction,
+    DecisionOperations, EdgeId, HierarchyOperations, NodeId, OrganizationalOperations,
+    SuspensionOperations, Transaction,
 };
 use bezotcorp_site_common::CalendarDate;
 use serde_json::{Value, json};
 
-use crate::{collaborators::{OrganizationCatalog, Registry, ToolAdministration}, administration::Administration, invalid_input::invalid_input, cli_options::CliOptions};
+use crate::{
+    administration::Administration,
+    cli_options::CliOptions,
+    collaborators::{OrganizationCatalog, Registry, ToolAdministration},
+    invalid_input::invalid_input,
+};
 
 /// The `graph-administration` command: structure of an organization and
 /// rights of its collaborators.
@@ -22,9 +27,18 @@ impl<'a> GraphAdministration<'a> {
     pub(crate) fn run(options: &'a CliOptions<'a>) -> io::Result<Value> {
         let operation = options.required("--operation")?;
 
-        if options.has("--date") && !matches!(operation.as_str(),
-            "hierarchy" | "detach-reporting" | "detach-service" | "detach-position"
-            | "detach-responsibility" | "detach-permission" | "revoke" | "revoke-exclusion")
+        if options.has("--date")
+            && !matches!(
+                operation.as_str(),
+                "hierarchy"
+                    | "detach-reporting"
+                    | "detach-service"
+                    | "detach-position"
+                    | "detach-responsibility"
+                    | "detach-permission"
+                    | "revoke"
+                    | "revoke-exclusion"
+            )
         {
             return Err(invalid_input("Date is not applicable to this operation"));
         }
@@ -94,8 +108,11 @@ impl<'a> GraphAdministration<'a> {
     fn hierarchy(&self) -> io::Result<Value> {
         let date = self.effective_date()?;
 
-        let collaborator = self.options.optional("--collaborator")
-            .map(|key| self.registry.collaborator_id(&key)).transpose()?;
+        let collaborator = self
+            .options
+            .optional("--collaborator")
+            .map(|key| self.registry.collaborator_id(&key))
+            .transpose()?;
         self.registry.graph()?.read(async |transaction| {
             let hierarchy = HierarchyOperations::new(transaction);
             let mut result = json!({
@@ -104,8 +121,11 @@ impl<'a> GraphAdministration<'a> {
                 "history": hierarchy.history(self.organization).await?,
             });
             if let Some(collaborator) = collaborator {
-                let context = hierarchy.reporting(self.organization, Some(collaborator), &date).await?
-                    .remove(&collaborator).unwrap_or_default();
+                let context = hierarchy
+                    .reporting(self.organization, Some(collaborator), &date)
+                    .await?
+                    .remove(&collaborator)
+                    .unwrap_or_default();
                 result["reporting"] = json!(context);
             }
             Ok(result)
@@ -117,8 +137,11 @@ impl<'a> GraphAdministration<'a> {
     fn access(&self) -> io::Result<Value> {
         let key = self.options.required("--collaborator")?;
         let collaborator = self.registry.collaborator_id(&key)?;
-        let mut result =
-            ToolAdministration::new(&self.registry).describe(&key, self.organization, self.options.page_offset()?)?;
+        let mut result = ToolAdministration::new(&self.registry).describe(
+            &key,
+            self.organization,
+            self.options.page_offset()?,
+        )?;
 
         let (history, suspensions) = self.registry.graph()?.read(async |transaction| {
             Ok((
@@ -174,11 +197,19 @@ impl<'a> GraphAdministration<'a> {
                 json!(structure.create_responsibility(act, &name()?).await?)
             }
             "create-permission" => json!(structure.create_permission(act, &name()?).await?),
-            "attach-reporting" => json!(HierarchyOperations::new(transaction)
-                .attach(act, node("--superior-position-id")?, node("--subordinate-position-id")?).await?),
+            "attach-reporting" => json!(
+                HierarchyOperations::new(transaction)
+                    .attach(
+                        act,
+                        node("--superior-position-id")?,
+                        node("--subordinate-position-id")?
+                    )
+                    .await?
+            ),
             "detach-reporting" => {
                 HierarchyOperations::new(transaction)
-                    .detach_no_retroactive_date(act, self.options.edge("--id")?, &date).await?;
+                    .detach_no_retroactive_date(act, self.options.edge("--id")?, &date)
+                    .await?;
                 return Ok(json!({ "detached": true }));
             }
             "attach-service" => {
@@ -200,11 +231,7 @@ impl<'a> GraphAdministration<'a> {
             ),
             "attach-permission" => json!(
                 structure
-                    .attach_permission(
-                        act,
-                        node("--responsibility-id")?,
-                        node("--permission-id")?,
-                    )
+                    .attach_permission(act, node("--responsibility-id")?, node("--permission-id")?,)
                     .await?
             ),
             _ => {
@@ -286,13 +313,20 @@ impl<'a> GraphAdministration<'a> {
         match operation {
             "revoke" => {
                 let id = self.options.edge("--id")?;
-                assignments.revoke_no_retroactive_date(act, collaborator, id, &self.effective_date()?).await?;
+                assignments
+                    .revoke_no_retroactive_date(act, collaborator, id, &self.effective_date()?)
+                    .await?;
                 Ok(id)
             }
             "revoke-exclusion" => {
                 let id = self.options.edge("--id")?;
                 assignments
-                    .revoke_exclusion_no_retroactive_date(act, collaborator, id, &self.effective_date()?)
+                    .revoke_exclusion_no_retroactive_date(
+                        act,
+                        collaborator,
+                        id,
+                        &self.effective_date()?,
+                    )
                     .await?;
                 Ok(id)
             }

@@ -135,7 +135,8 @@ impl<'a> AuthorizationOperations<'a> {
         collaborator: Option<NodeId>,
         date: &CalendarDate,
     ) -> Result<Vec<GraphDocument>, Box<dyn Error>> {
-        let documents = self.transaction
+        let documents = self
+            .transaction
             .documents(&format!(
                 "match {} {} {} \
                  fetch {{ {HOLDER}, \
@@ -241,10 +242,7 @@ impl<'a> AuthorizationOperations<'a> {
 
         for page in identifiers.chunks(RESPONSIBILITY_PAGE) {
             let selection = match page {
-                [id] => format!(
-                    "$responsibility has graph-id {};",
-                    TypeqlLiteral::node(*id),
-                ),
+                [id] => format!("$responsibility has graph-id {};", TypeqlLiteral::node(*id),),
                 _ => {
                     let alternatives = page
                         .iter()

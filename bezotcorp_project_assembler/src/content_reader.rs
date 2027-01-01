@@ -1,18 +1,18 @@
 use std::{io, path::Path};
 
-use bezotcorp_site_filesystem::{Directory, EntryKind, RelativePath, Json};
+use bezotcorp_site_filesystem::{Directory, EntryKind, Json, RelativePath};
 use serde_json::{Map, Value};
 
-use crate::{
-    content_validator::validate_section,
-    string_operations::{string_at, string_field},
-};
 use crate::{
     asserts::{
         assert_array_contains_string, assert_no_locale_index_fields, assert_non_empty_string,
         assert_object, assert_safe_relative_path, assert_status, assert_unique_strings,
     },
     content_validator::invalid_data_message,
+};
+use crate::{
+    content_validator::validate_section,
+    string_operations::{string_at, string_field},
 };
 
 #[derive(Debug, Clone)]

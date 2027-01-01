@@ -49,7 +49,10 @@ impl<'a> ContractOperations<'a> {
         contract.validate()?;
         Self::require_party(act, contract)?;
         if contract.events().len() != 1 || contract.status()? != ContractStatus::Proposed {
-            return Err(bezotcorp_site_common::invalid_input("A new contract must contain only its proposal").into());
+            return Err(bezotcorp_site_common::invalid_input(
+                "A new contract must contain only its proposal",
+            )
+            .into());
         }
 
         let id = TypeqlLiteral::edge(contract.id());
@@ -82,7 +85,14 @@ impl<'a> ContractOperations<'a> {
         }
 
         DecisionOperations::new(self.transaction)
-            .record_dated(act, "contract-proposed", "contract", &id, &CalendarDate::parse(contract.events()[0].date())?, None)
+            .record_dated(
+                act,
+                "contract-proposed",
+                "contract",
+                &id,
+                &CalendarDate::parse(contract.events()[0].date())?,
+                None,
+            )
             .await
     }
 
@@ -142,17 +152,11 @@ impl<'a> ContractOperations<'a> {
         Ok(contract)
     }
 
-    pub async fn read(
-        &self,
-        collaborator: NodeId,
-        id: EdgeId,
-    ) -> Result<Contract, Box<dyn Error>> {
+    pub async fn read(&self, collaborator: NodeId, id: EdgeId) -> Result<Contract, Box<dyn Error>> {
         self.load(Some(collaborator), Some(id))
             .await?
             .pop()
-            .ok_or_else(|| {
-                io::Error::new(io::ErrorKind::NotFound, "Unknown contract").into()
-            })
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Unknown contract").into())
     }
 
     /// Contracts of a collaborator, or all of them, oldest first.
@@ -200,7 +204,10 @@ impl<'a> ContractOperations<'a> {
             .await?
         {
             let event = Self::event(&document)?;
-            events.entry(event.contract_id().to_string()).or_default().push(event);
+            events
+                .entry(event.contract_id().to_string())
+                .or_default()
+                .push(event);
         }
 
         let documents = self

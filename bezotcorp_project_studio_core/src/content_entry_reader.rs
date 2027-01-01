@@ -1,7 +1,7 @@
 use std::{io, path::Path};
 
 use bezotcorp_site_common::{ContentEntry, invalid_data};
-use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
+use bezotcorp_site_filesystem::{Directory, Json, RelativePath};
 use serde_json::Value;
 
 use crate::{
@@ -17,7 +17,7 @@ pub(crate) fn read_content_entries(project_root: &Path) -> io::Result<Vec<Conten
 }
 
 fn read_pages(project: &Directory) -> io::Result<Vec<ContentEntry>> {
-    let pages_index: Value = Json::read(&project, &RelativePath::new("content/pages/index.json")?)?;
+    let pages_index: Value = Json::read(project, &RelativePath::new("content/pages/index.json")?)?;
     let page_ids = pages_index
         .get("pageIds")
         .and_then(Value::as_array)
@@ -30,7 +30,7 @@ fn read_pages(project: &Directory) -> io::Result<Vec<ContentEntry>> {
             .ok_or_else(|| invalid_data("page id must be a string"))?;
         let page_dir = RelativePath::new(format!("content/pages/{page_id}"))?;
         let page_index: Value =
-            Json::read(&project, &page_dir.join(&RelativePath::new("index.json")?))?;
+            Json::read(project, &page_dir.join(&RelativePath::new("index.json")?))?;
         let locales = read_page_locales(project, &page_dir, &page_index)?;
 
         entries.push(ContentEntry::page(page_id.to_string(), locales));
@@ -40,7 +40,7 @@ fn read_pages(project: &Directory) -> io::Result<Vec<ContentEntry>> {
 }
 
 fn read_posts(project: &Directory) -> io::Result<Vec<ContentEntry>> {
-    let blog_index: Value = Json::read(&project, &RelativePath::new("content/blog/index.json")?)?;
+    let blog_index: Value = Json::read(project, &RelativePath::new("content/blog/index.json")?)?;
     let post_paths = blog_index
         .get("postPaths")
         .and_then(Value::as_array)
@@ -51,8 +51,10 @@ fn read_posts(project: &Directory) -> io::Result<Vec<ContentEntry>> {
         let post_path = post_path
             .as_str()
             .ok_or_else(|| invalid_data("post path must be a string"))?;
-        let post: Value =
-            Json::read(&project, &RelativePath::new(format!("content/blog/{post_path}"))?)?;
+        let post: Value = Json::read(
+            project,
+            &RelativePath::new(format!("content/blog/{post_path}"))?,
+        )?;
         let id = required_string(&post, "id")?;
         let status = required_string(&post, "status")?.to_string();
         let locales_object = post

@@ -1,11 +1,7 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use reqwest::{
-    Client,
-    header::HeaderMap,
-    redirect::Policy,
-};
+use reqwest::{Client, header::HeaderMap, redirect::Policy};
 use serde::Serialize;
 
 use crate::{Error, HttpResponse, Result};
@@ -93,10 +89,7 @@ impl HttpClient {
         maximum_response_bytes: usize,
         use_proxy: bool,
     ) -> Result<Self> {
-        if connect_timeout.is_zero()
-            || request_timeout.is_zero()
-            || maximum_response_bytes == 0
-        {
+        if connect_timeout.is_zero() || request_timeout.is_zero() || maximum_response_bytes == 0 {
             return Err(Error::InvalidConfiguration(
                 "HTTP timeouts and response limit must be positive",
             ));
@@ -120,11 +113,7 @@ impl HttpClient {
         })
     }
 
-    pub async fn get(
-        &self,
-        url: &str,
-        headers: HeaderMap,
-    ) -> Result<HttpResponse> {
+    pub async fn get(&self, url: &str, headers: HeaderMap) -> Result<HttpResponse> {
         let response = self.client.get(url).headers(headers).send().await?;
 
         HttpResponse::read(response, self.maximum_response_bytes).await

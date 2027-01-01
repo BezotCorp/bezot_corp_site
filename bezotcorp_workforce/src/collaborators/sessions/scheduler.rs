@@ -14,8 +14,9 @@ use crate::collaborators::sessions::empty_environment::EmptyEnvironment;
 use crate::collaborators::sessions::engine::Engine;
 use crate::collaborators::sessions::private_attention::PrivateAttention;
 use crate::collaborators::{
-    Attention, AttentionListener, DirectoryLock, EditorialSession, Identity, Persona, ProfessionalContext,
-    HumanResources, IndividualSession, Mailbox, PersonalEnvironment, Registry, SessionAuthority, TaskAdministration,
+    Attention, AttentionListener, DirectoryLock, EditorialSession, HumanResources, Identity,
+    IndividualSession, Mailbox, Persona, PersonalEnvironment, ProfessionalContext, Registry,
+    SessionAuthority, TaskAdministration,
 };
 use crate::direct_contact::Client;
 use crate::editorial_target_configuration::EditorialTargetConfiguration;
@@ -45,7 +46,9 @@ impl<'a> Scheduler<'a> {
         if keys.is_empty()
             || model.trim().is_empty()
             || (interval != 0 && interval < 60)
-            || Instant::now().checked_add(Duration::from_secs(interval)).is_none()
+            || Instant::now()
+                .checked_add(Duration::from_secs(interval))
+                .is_none()
         {
             return Err(io::Error::other(
                 "Provide model, collaborators and interval >= 60 or 0",
@@ -101,7 +104,9 @@ impl<'a> Scheduler<'a> {
 
         for key in self.keys {
             match self.worker_paths(key) {
-                Ok(paths) => { workers.insert(key.as_str(), paths); }
+                Ok(paths) => {
+                    workers.insert(key.as_str(), paths);
+                }
                 Err(error) => eprintln!("{key}: {error}"),
             }
         }
@@ -207,7 +212,9 @@ impl<'a> Scheduler<'a> {
                 }
                 if !workers.contains_key(key.as_str()) {
                     match self.worker_paths(key) {
-                        Ok(paths) => { workers.insert(key.as_str(), paths); }
+                        Ok(paths) => {
+                            workers.insert(key.as_str(), paths);
+                        }
                         Err(error) => {
                             eprintln!("{key}: {error}");
                             retry_after.insert(key.clone(), Instant::now() + FAILURE_RETRY_DELAY);
@@ -232,8 +239,9 @@ impl<'a> Scheduler<'a> {
                 ran = true;
                 match self.visit_and_acknowledge(key, directory, professional) {
                     Ok(()) => {
-                        let next = Instant::now().checked_add(period)
-                            .ok_or_else(|| io::Error::other("Scheduler interval exceeds clock range"))?;
+                        let next = Instant::now().checked_add(period).ok_or_else(|| {
+                            io::Error::other("Scheduler interval exceeds clock range")
+                        })?;
                         next_periodic.insert(key.clone(), next);
                         retry_after.insert(key.clone(), Instant::now());
                     }
@@ -259,7 +267,11 @@ impl<'a> Scheduler<'a> {
             for key in self.keys {
                 let ready_at = match workers.get(key.as_str()) {
                     None => retry_after[key],
-                    Some((_, professional)) if Attention::has_pending(professional).unwrap_or(true) => retry_after[key],
+                    Some((_, professional))
+                        if Attention::has_pending(professional).unwrap_or(true) =>
+                    {
+                        retry_after[key]
+                    }
                     Some(_) => next_periodic[key].max(retry_after[key]),
                 };
                 wait = wait.min(ready_at.saturating_duration_since(now));
@@ -276,8 +288,11 @@ impl<'a> Scheduler<'a> {
         let (accesses, mut reporting) = self.team.graph()?.read(async |transaction| {
             let date = Administration::today()?;
             let accesses = AuthorizationOperations::new(transaction)
-                .resolve(Some(self.organization), None, &date, Timestamp::now()).await?;
-            let reporting = HierarchyOperations::new(transaction).reporting(self.organization, None, &date).await?;
+                .resolve(Some(self.organization), None, &date, Timestamp::now())
+                .await?;
+            let reporting = HierarchyOperations::new(transaction)
+                .reporting(self.organization, None, &date)
+                .await?;
             Ok((accesses, reporting))
         })?;
 
@@ -289,14 +304,22 @@ impl<'a> Scheduler<'a> {
             }
 
             // Query order is unspecified; compare a canonical set of sources.
-            let sources = access.justifications().iter()
+            let sources = access
+                .justifications()
+                .iter()
                 .map(serde_json::to_string)
                 .collect::<Result<BTreeSet<_>, _>>()?;
 
             stamps.insert(
                 access.collaborator().to_string(),
-                json!([ProfessionalContext::from_access(&access)
-                    .with_reporting(reporting.remove(&access.collaborator_id()).unwrap_or_default()), sources]),
+                json!([
+                    ProfessionalContext::from_access(&access).with_reporting(
+                        reporting
+                            .remove(&access.collaborator_id())
+                            .unwrap_or_default()
+                    ),
+                    sources
+                ]),
             );
         }
 
@@ -309,20 +332,31 @@ impl<'a> Scheduler<'a> {
         if let Err(error) = Administration::recover_notifications(self.team) {
             eprintln!("administrative notifications: {error}");
         }
-        if let Err(error) = TaskAdministration::new(self.team, self.organization).recover_notifications() {
+        if let Err(error) =
+            TaskAdministration::new(self.team, self.organization).recover_notifications()
+        {
             eprintln!("task notifications: {error}");
         }
         for (key, (_, professional)) in workers {
-            if let Err(error) = Mailbox::open(professional).and_then(|mailbox| mailbox.recover_notifications()) {
+            if let Err(error) =
+                Mailbox::open(professional).and_then(|mailbox| mailbox.recover_notifications())
+            {
                 eprintln!("{key}: mailbox recovery: {error}");
             }
-            if let Err(error) = HumanResources::open(professional).and_then(|hr| hr.recover_notifications()) {
+            if let Err(error) =
+                HumanResources::open(professional).and_then(|hr| hr.recover_notifications())
+            {
                 eprintln!("{key}: HR recovery: {error}");
             }
         }
     }
 
-    fn visit_and_acknowledge(&self, key: &str, directory: &Path, professional: &Path) -> io::Result<()> {
+    fn visit_and_acknowledge(
+        &self,
+        key: &str,
+        directory: &Path,
+        professional: &Path,
+    ) -> io::Result<()> {
         let checkpoint = Attention::checkpoint(professional)?;
         self.visit(key, directory, professional)?;
         Attention::acknowledge_through(professional, checkpoint)
@@ -341,13 +375,12 @@ impl<'a> Scheduler<'a> {
             .run();
         }
 
-        let _lock = DirectoryLock::session(directory)?;
+        let lock = DirectoryLock::session(directory)?;
 
-        Identity::load(directory)?
-            .ok_or_else(|| io::Error::other("Missing identity"))?;
+        Identity::load(directory)?.ok_or_else(|| io::Error::other("Missing identity"))?;
 
-        let persona = Persona::load(directory)?
-            .ok_or_else(|| io::Error::other("Missing persona"))?;
+        let persona =
+            Persona::load(directory)?.ok_or_else(|| io::Error::other("Missing persona"))?;
 
         let persona = persona.prompt()?;
 
@@ -370,15 +403,13 @@ impl<'a> Scheduler<'a> {
             return IndividualSession::run_locked(directory, self.model, client.as_ref(), false);
         }
 
-        let mut environment = PersonalEnvironment::open(
-            EmptyEnvironment,
-            directory,
-            professional,
-            self.team,
-            key,
-        )?;
+        let mut environment =
+            PersonalEnvironment::open(EmptyEnvironment, directory, professional, self.team, key)?;
 
-        Engine::new(self.model, &persona, directory, professional, &authority)
-            .run(&mut environment)
+        let result = Engine::new(self.model, &persona, directory, professional, &authority)
+            .run(&mut environment);
+
+        drop(lock);
+        result
     }
 }

@@ -1,6 +1,4 @@
-use bezotcorp_site_common::{
-    Locale, PageBlock, PageBlockField, PageBlockKind, PageEditorState,
-};
+use bezotcorp_site_common::{Locale, PageBlock, PageBlockField, PageBlockKind, PageEditorState};
 
 /// A new page only holds its hero, so an added block comes right after it.
 const ADDED: usize = 1;
@@ -13,14 +11,24 @@ fn french_block(editor: &PageEditorState, index: usize) -> &PageBlock {
 fn changes_hero_text_fields_and_ignores_foreign_ones() {
     let mut editor = PageEditorState::default();
 
-    editor.change_block_text(Locale::French, 0, PageBlockField::Title, "Titre".to_string());
+    editor.change_block_text(
+        Locale::French,
+        0,
+        PageBlockField::Title,
+        "Titre".to_string(),
+    );
     editor.change_block_text(
         Locale::French,
         0,
         PageBlockField::Subtitle,
         "Sous-titre".to_string(),
     );
-    editor.change_block_text(Locale::French, 0, PageBlockField::Email, "a@b.c".to_string());
+    editor.change_block_text(
+        Locale::French,
+        0,
+        PageBlockField::Email,
+        "a@b.c".to_string(),
+    );
 
     assert_eq!(
         french_block(&editor, 0),
@@ -60,7 +68,12 @@ fn changes_the_text_of_an_added_paragraph() {
     let mut editor = PageEditorState::default();
     editor.add_block(Locale::French, PageBlockKind::Paragraph);
 
-    editor.change_block_text(Locale::French, ADDED, PageBlockField::Text, "après".to_string());
+    editor.change_block_text(
+        Locale::French,
+        ADDED,
+        PageBlockField::Text,
+        "après".to_string(),
+    );
 
     assert_eq!(
         french_block(&editor, ADDED),

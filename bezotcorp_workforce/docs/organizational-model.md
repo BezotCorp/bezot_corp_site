@@ -373,14 +373,14 @@ paths.
 
 ## Where state is kept
 
-| State | Location |
-| --- | --- |
-| Organizations, services, positions, responsibilities, permissions | TypeDB |
-| Collaborators, contracts, assignments, exclusions, suspensions, decisions | TypeDB |
-| Identity, persona, work status, tool requests, personal notes, memory and experience | `collaborators/<collaborator>/` |
+| State                                                                                                       | Location                                                     |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Organizations, services, positions, responsibilities, permissions                                           | TypeDB                                                       |
+| Collaborators, contracts, assignments, exclusions, suspensions, decisions                                   | TypeDB                                                       |
+| Identity, persona, work status, tool requests, personal notes, memory and experience                        | `collaborators/<collaborator>/`                              |
 | Messages, human resources requests, professional event journals, drafts, mission, forge accounts, attention | `collaborators/<collaborator>/organizations/<organization>/` |
-| Tasks | `organizations/<organization>/` |
-| Announcements not delivered yet | `notifications/` |
+| Tasks                                                                                                       | `organizations/<organization>/`                              |
+| Announcements not delivered yet                                                                             | `notifications/`                                             |
 
 A tool request grants nothing. It is a message to the administrators, closed
 when a decision in the graph satisfies it or when it is declined.
@@ -408,13 +408,13 @@ a session against the rights then in force.
 All variables are required by the commands that use the graph. The password
 is never printed.
 
-| Variable | Meaning |
-| --- | --- |
-| `WORKFORCE_TYPEDB_ADDRESS` | `host:port` of the server |
+| Variable                    | Meaning                                      |
+| --------------------------- | -------------------------------------------- |
+| `WORKFORCE_TYPEDB_ADDRESS`  | `host:port` of the server                    |
 | `WORKFORCE_TYPEDB_DATABASE` | Database name, created by `initialize-graph` |
-| `WORKFORCE_TYPEDB_USERNAME` | User |
-| `WORKFORCE_TYPEDB_PASSWORD` | Password |
-| `WORKFORCE_TYPEDB_TLS` | `true` or `false` |
+| `WORKFORCE_TYPEDB_USERNAME` | User                                         |
+| `WORKFORCE_TYPEDB_PASSWORD` | Password                                     |
+| `WORKFORCE_TYPEDB_TLS`      | `true` or `false`                            |
 
 ## Getting started
 
@@ -454,20 +454,20 @@ execution requires an artificial collaborator.
 
 Every decision takes `--organization-id`, `--actor` and `--reason`.
 
-| Need | Command |
-| --- | --- |
-| See the structure | `graph-administration --operation catalog` |
-| See the rights of a collaborator, their sources and history | `graph-administration --operation access` |
-| See all decisions | `graph-administration --operation decisions` |
-| Create a structure | `create-service`, `create-position`, `create-responsibility`, `create-permission` |
-| Link or unlink structures | `attach-…`, `detach-…` |
-| Give a position, responsibility or permission | `assign-position`, `assign-responsibility`, `assign-permission` |
-| End an assignment | `revoke` |
-| Exempt from a mandatory responsibility, and undo it | `exclude-responsibility`, `revoke-exclusion` |
-| Suspend and reactivate | `suspend`, `restore` |
-| Change position | `assign` |
-| Grant, withdraw or decline one tool | `tools --grant`, `--revoke`, `--decline` |
-| Manage contracts | `contracts` |
+| Need                                                        | Command                                                                           |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| See the structure                                           | `graph-administration --operation catalog`                                        |
+| See the rights of a collaborator, their sources and history | `graph-administration --operation access`                                         |
+| See all decisions                                           | `graph-administration --operation decisions`                                      |
+| Create a structure                                          | `create-service`, `create-position`, `create-responsibility`, `create-permission` |
+| Link or unlink structures                                   | `attach-…`, `detach-…`                                                            |
+| Give a position, responsibility or permission               | `assign-position`, `assign-responsibility`, `assign-permission`                   |
+| End an assignment                                           | `revoke`                                                                          |
+| Exempt from a mandatory responsibility, and undo it         | `exclude-responsibility`, `revoke-exclusion`                                      |
+| Suspend and reactivate                                      | `suspend`, `restore`                                                              |
+| Change position                                             | `assign`                                                                          |
+| Grant, withdraw or decline one tool                         | `tools --grant`, `--revoke`, `--decline`                                          |
+| Manage contracts                                            | `contracts`                                                                       |
 
 Running `bezotcorp_workforce` without a command prints the full syntax.
 
@@ -487,7 +487,6 @@ confidential channel.
 Sessions name their organization: `work --organization-id …` and
 `editorial-session --organization-id … --collaborator …`. They only run for
 an initialized artificial collaborator.
-
 
 ## Autonomous editorial teams
 
@@ -673,7 +672,6 @@ including IPv4-mapped IPv6 addresses. Explicit administrator-configured host
 exceptions remain possible. Authenticated subprocess diagnostics do not
 forward raw standard error into the session.
 
-
 ## Direct contact with direction
 
 An individual may contact the designated direction recipient without a
@@ -739,7 +737,6 @@ is refused and must be inspected by the operator after confirming the service
 is stopped. Per-record limits and disk
 exhaustion reject writes rather than deleting existing reports.
 
-
 ## Individual autonomous sessions
 
 `individual-session --collaborator <key> --model <name>` runs an artificial
@@ -754,7 +751,6 @@ sessions and professional sessions use the same persistent note and work-status
 operations. The trusted operator schedules or launches the session; a separate
 identity provider and trusted session client are required for direct-contact
 tools (see the optional integration below).
-
 
 ## Position reporting hierarchy
 
@@ -790,7 +786,6 @@ use the usual organization administration permission and decision audit.
 
 The fresh graph schema includes the reporting relation and an organization
 hierarchy revision. No existing database migration is provided.
-
 
 ## Internal regulations and disciplinary records
 
@@ -870,7 +865,6 @@ credential provisioning, and retention policy remain separate integrations.
 This is an internal record workflow, not a
 substitute for the applicable legal process.
 
-
 ## Authenticated everyday operations
 
 The same authenticated local endpoint also carries individual and professional
@@ -916,7 +910,6 @@ not a distributed transaction. Model sessions retain their trusted operator exec
 given bearer tokens in prompts or model-visible storage. Their optional
 private-contact client is described below. No automatic credential broker
 is introduced.
-
 
 ## Private contact from model sessions
 

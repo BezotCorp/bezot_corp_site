@@ -12,12 +12,14 @@ impl Reflection {
             return Err(io::Error::other("Missing inference model"));
         }
 
-        let _lock = DirectoryLock::session(directory)?;
+        let lock = DirectoryLock::session(directory)?;
         let persona = Persona::load(directory)?
             .ok_or_else(|| io::Error::other("Missing persona"))?
             .prompt()?;
 
-        Self::run_locked(directory, model, &persona)
+        let result = Self::run_locked(directory, model, &persona);
+        drop(lock);
+        result
     }
 
     /// The caller already holds the collaborator's individual session lock.

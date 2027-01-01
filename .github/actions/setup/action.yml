@@ -1,0 +1,30 @@
+name: Setup project environment
+description: Prepare Rust, Node and pnpm
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v6
+      with:
+        package_json_file: site/package.json
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v7.1.0
+      with:
+        node-version: 26
+        architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+        cache: pnpm
+        cache-dependency-path: site/pnpm-lock.yaml
+
+    - name: Install Linux GUI dependencies
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev

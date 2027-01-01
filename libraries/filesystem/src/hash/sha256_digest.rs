@@ -30,10 +30,7 @@ impl Sha256Digest {
         Ok(Self(hasher.finalize().into()))
     }
 
-    pub fn from_file(
-        directory: &Directory,
-        path: &RelativePath,
-    ) -> Result<Self> {
+    pub fn from_file(directory: &Directory, path: &RelativePath) -> Result<Self> {
         Self::from_reader(directory.handle().open(path)?)
     }
 }

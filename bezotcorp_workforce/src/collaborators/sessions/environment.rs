@@ -8,11 +8,23 @@ use crate::collaborators::AccessSnapshot;
 /// collaborator may do at that very moment.
 pub(crate) trait Environment {
     fn context(&self, access: &AccessSnapshot, scope: &BTreeSet<String>) -> io::Result<Value>;
-    fn execute(&mut self, action: Value, access: &AccessSnapshot, scope: &BTreeSet<String>, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<Value>;
+    fn execute(
+        &mut self,
+        action: Value,
+        access: &AccessSnapshot,
+        scope: &BTreeSet<String>,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Value>;
     fn observe(&mut self, _: &Value, _: &BTreeSet<String>) -> io::Result<()> {
         Ok(())
     }
-    fn finish(&mut self, _: &str, _: &str, _: &BTreeSet<String>, _: &dyn Fn() -> io::Result<()>) -> io::Result<()> {
+    fn finish(
+        &mut self,
+        _: &str,
+        _: &str,
+        _: &BTreeSet<String>,
+        _: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<()> {
         Ok(())
     }
 }

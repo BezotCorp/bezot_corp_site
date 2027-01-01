@@ -29,9 +29,7 @@ impl OllamaTagsModel {
     pub(crate) fn details(&self) -> (&str, &str) {
         self.details
             .as_ref()
-            .map(|details| {
-                (details.parameter_size(), details.family())
-            })
+            .map(|details| (details.parameter_size(), details.family()))
             .unwrap_or_default()
     }
 }

@@ -1,0 +1,24 @@
+name: Refresh PR CI status
+
+on:
+  workflow_run:
+    workflows: [Global Orchestrator]
+    types: [requested, in_progress, completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  statuses: read
+  pull-requests: write
+
+concurrency:
+  group: refresh-pr-ci-status
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    uses: BezotCorp/.github/.github/workflows/refresh-pr-ci.yml@main
+    with:
+      ci-workflow: global-orchestrator.yml

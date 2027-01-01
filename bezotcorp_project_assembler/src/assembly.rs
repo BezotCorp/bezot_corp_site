@@ -2,7 +2,6 @@ use std::io;
 use std::path::Path;
 
 use crate::assembler_state::AssemblerState;
-use bezotcorp_site_common::BlockDataset;
 use crate::content_reader::ContentModel;
 use crate::content_validator::validate_content_model;
 use crate::prebuild_writer::{PrebuildMaterialization, materialize_prebuild_sources};
@@ -12,6 +11,7 @@ use crate::site_generator::GeneratedFile;
 use crate::source_boundary::SourceBoundary;
 use crate::state_diff::StateDiff;
 use crate::state_store::{load_state, store_state};
+use bezotcorp_site_common::BlockDataset;
 
 #[derive(Debug)]
 pub(crate) struct AssemblyReport {

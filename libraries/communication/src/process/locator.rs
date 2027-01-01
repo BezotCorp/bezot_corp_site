@@ -10,10 +10,7 @@ use crate::{Error, Result};
 /// executable or the system executable search path.
 ///
 /// An invalid explicit override is an error, not a silent fallback.
-pub fn locate_executable(
-    environment_variable: &str,
-    binary_name: &str,
-) -> Result<PathBuf> {
+pub fn locate_executable(environment_variable: &str, binary_name: &str) -> Result<PathBuf> {
     if let Some(explicit) = env::var_os(environment_variable) {
         return resolve(explicit);
     }
@@ -37,7 +34,6 @@ pub fn locate_executable(
 fn resolve(program: impl AsRef<OsStr>) -> Result<PathBuf> {
     let program = program.as_ref();
 
-    which::which(program).map_err(|_| {
-        Error::ExecutableNotFound(program.to_string_lossy().into_owned())
-    })
+    which::which(program)
+        .map_err(|_| Error::ExecutableNotFound(program.to_string_lossy().into_owned()))
 }

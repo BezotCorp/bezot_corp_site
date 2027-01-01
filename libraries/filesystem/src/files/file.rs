@@ -20,11 +20,7 @@ impl File {
     ///
     /// Preserves the permissions of an existing regular file.
     /// Does not guarantee directory-entry durability after power loss.
-    pub fn replace(
-        directory: &Directory,
-        path: &RelativePath,
-        contents: &[u8],
-    ) -> Result<()> {
+    pub fn replace(directory: &Directory, path: &RelativePath, contents: &[u8]) -> Result<()> {
         let parent = path.as_ref().parent().unwrap_or(Path::new(""));
         let directory = if parent.as_os_str().is_empty() {
             directory.handle().try_clone()?
@@ -33,13 +29,9 @@ impl File {
         };
 
         let permissions = match directory.symlink_metadata(path.file_name()) {
-            Ok(metadata) if metadata.is_file() => {
-                Some(metadata.permissions())
-            }
+            Ok(metadata) if metadata.is_file() => Some(metadata.permissions()),
             Ok(_) => {
-                return Err(Error::UnsupportedEntry(
-                    path.as_ref().to_path_buf(),
-                ));
+                return Err(Error::UnsupportedEntry(path.as_ref().to_path_buf()));
             }
             Err(error) if error.kind() == ErrorKind::NotFound => None,
             Err(error) => return Err(error.into()),
@@ -69,9 +61,7 @@ impl File {
     ) -> Result<WriteOutcome> {
         match directory.handle().symlink_metadata(path) {
             Ok(metadata) if !metadata.is_file() => {
-                return Err(Error::UnsupportedEntry(
-                    path.as_ref().to_path_buf(),
-                ));
+                return Err(Error::UnsupportedEntry(path.as_ref().to_path_buf()));
             }
             Ok(_) => {}
             Err(error) if error.kind() == ErrorKind::NotFound => {}
@@ -87,9 +77,7 @@ impl File {
                     for chunk in contents.chunks(buffer.len()) {
                         match file.read_exact(&mut buffer[..chunk.len()]) {
                             Ok(()) => {}
-                            Err(error)
-                                if error.kind() == ErrorKind::UnexpectedEof =>
-                            {
+                            Err(error) if error.kind() == ErrorKind::UnexpectedEof => {
                                 identical = false;
                                 break;
                             }
@@ -160,9 +148,13 @@ impl File {
 
     /// Reads a bounded regular file without allocating its entire length first.
     /// Rejects an already visible symbolic link or unsupported entry.
-    pub fn read_bounded(directory: &Directory, path: &RelativePath, maximum: usize) -> Result<Vec<u8>> {
+    pub fn read_bounded(
+        directory: &Directory,
+        path: &RelativePath,
+        maximum: usize,
+    ) -> Result<Vec<u8>> {
         match directory.entry_kind(path)? {
-            Some(EntryKind::File) => {},
+            Some(EntryKind::File) => {}
             Some(_) => return Err(Error::UnsupportedEntry(path.as_ref().to_path_buf())),
             None => return Err(io::Error::new(ErrorKind::NotFound, "File not found").into()),
         }
@@ -173,7 +165,9 @@ impl File {
             return Err(limit().into());
         }
         let mut bytes = Vec::new();
-        source.take(maximum.saturating_add(1)).read_to_end(&mut bytes)?;
+        source
+            .take(maximum.saturating_add(1))
+            .read_to_end(&mut bytes)?;
         if bytes.len() as u64 > maximum {
             return Err(limit().into());
         }

@@ -1,7 +1,7 @@
 use std::io;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::{invalid_data, new_uuid, today_yyyy_mm_dd};
 
@@ -22,10 +22,7 @@ pub(crate) struct HrRequest {
 }
 
 impl HrRequest {
-    pub(crate) fn new(
-        subject: &str,
-        message: &str,
-    ) -> io::Result<Self> {
+    pub(crate) fn new(subject: &str, message: &str) -> io::Result<Self> {
         let request = Self {
             id: new_uuid(),
             subject: subject.trim().to_string(),
@@ -67,20 +64,12 @@ impl HrRequest {
         &self.status
     }
 
-    pub(crate) fn resolve(
-        &mut self,
-        status: &str,
-        response: &str,
-    ) -> io::Result<()> {
+    pub(crate) fn resolve(&mut self, status: &str, response: &str) -> io::Result<()> {
         if self.status == status && self.response.as_deref() == Some(response.trim()) {
             return Ok(());
         }
-        if self.status != "pending"
-            || !matches!(status, "accepted" | "declined" | "cancelled")
-        {
-            return Err(io::Error::other(
-                "Invalid HR request transition",
-            ));
+        if self.status != "pending" || !matches!(status, "accepted" | "declined" | "cancelled") {
+            return Err(io::Error::other("Invalid HR request transition"));
         }
 
         let response = response.trim();
@@ -141,12 +130,9 @@ impl HrRequest {
 
         match self.status.as_str() {
             "pending" => {
-                if self.resolution_pending || self.resolved_at.is_some()
-                    || self.response.is_some()
+                if self.resolution_pending || self.resolved_at.is_some() || self.response.is_some()
                 {
-                    return Err(invalid_data(
-                        "Pending HR request cannot be resolved",
-                    ));
+                    return Err(invalid_data("Pending HR request cannot be resolved"));
                 }
             }
 
@@ -154,11 +140,7 @@ impl HrRequest {
                 let resolved_at = self
                     .resolved_at
                     .as_deref()
-                    .ok_or_else(|| {
-                        invalid_data(
-                            "Resolved HR request has no date",
-                        )
-                    })?;
+                    .ok_or_else(|| invalid_data("Resolved HR request has no date"))?;
 
                 if CalendarDate::parse(resolved_at)? < CalendarDate::parse(&self.requested_at)? {
                     return Err(invalid_data("HR resolution predates request"));
@@ -167,25 +149,15 @@ impl HrRequest {
                 let response = self
                     .response
                     .as_deref()
-                    .ok_or_else(|| {
-                        invalid_data(
-                            "Resolved HR request has no response",
-                        )
-                    })?;
+                    .ok_or_else(|| invalid_data("Resolved HR request has no response"))?;
 
-                if response.trim().is_empty()
-                    || response.len() > 4096
-                {
-                    return Err(invalid_data(
-                        "Invalid HR response",
-                    ));
+                if response.trim().is_empty() || response.len() > 4096 {
+                    return Err(invalid_data("Invalid HR response"));
                 }
             }
 
             _ => {
-                return Err(invalid_data(
-                    "Invalid HR request status",
-                ));
+                return Err(invalid_data("Invalid HR request status"));
             }
         }
 

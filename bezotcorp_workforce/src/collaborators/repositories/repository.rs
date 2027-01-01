@@ -3,7 +3,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::collaborators::{Forge, ForgeConfiguration, GitCommand, RepositoryName, BASE_BRANCH};
+use crate::collaborators::{
+    BASE_BRANCH, ContributionTarget, Forge, GitCommand, Mission, RepositoryName,
+};
 use crate::invalid_input::invalid_input;
 
 pub(crate) struct Repository {
@@ -21,14 +23,15 @@ pub(crate) struct Repository {
 impl Repository {
     pub(crate) fn open(
         root: &Path,
-        upstream: &str,
-        fork: &str,
-        account: &str,
+        target: &ContributionTarget,
         git_name: &str,
-        git_email: &str,
-        git_signing_key_environment: &str,
-        forge_configuration: &ForgeConfiguration,
     ) -> io::Result<Self> {
+        let upstream = target.upstream();
+        let fork = target.fork();
+        let account = target.account();
+        let git_email = target.git_email()?;
+        let git_signing_key_environment = target.git_signing_key_environment()?;
+        let forge_configuration = target.forge();
         let root = root.canonicalize()?;
         let git_command = GitCommand::new(root.clone());
         let forge = Forge::open(&root, forge_configuration, account)?;
@@ -109,9 +112,14 @@ impl Repository {
         self.require_clean()
     }
 
-    pub(crate) fn find_pull_request(&self, branch: &str, commit: &str) -> io::Result<Option<String>> {
+    pub(crate) fn find_pull_request(
+        &self,
+        branch: &str,
+        commit: &str,
+    ) -> io::Result<Option<String>> {
         self.validate_branch(branch)?;
-        self.forge.find_pull_request(&self.upstream, &self.fork, branch, commit)
+        self.forge
+            .find_pull_request(&self.upstream, &self.fork, branch, commit)
     }
 
     pub(crate) fn require_clean(&self) -> io::Result<()> {
@@ -179,10 +187,17 @@ impl Repository {
             return Err(io::Error::other("Editorial preparation base changed"));
         }
         let (document, index, status) = self.content_status(content_root, date, article_id)?;
-        for entry in status.split(|byte| *byte == 0).filter(|entry| !entry.is_empty()) {
-            let path = entry.get(3..).ok_or_else(|| io::Error::other("Invalid Git status entry"))?;
+        for entry in status
+            .split(|byte| *byte == 0)
+            .filter(|entry| !entry.is_empty())
+        {
+            let path = entry
+                .get(3..)
+                .ok_or_else(|| io::Error::other("Invalid Git status entry"))?;
             if path != document.as_bytes() && path != index.as_bytes() {
-                return Err(io::Error::other("Unexpected modification during editorial preparation"));
+                return Err(io::Error::other(
+                    "Unexpected modification during editorial preparation",
+                ));
             }
         }
         Ok(())
@@ -314,14 +329,22 @@ impl Repository {
 
     pub(crate) fn verify_contribution(
         &self,
-        branch: &str,
-        base: &str,
-        tree: &str,
+        mission: &Mission,
         commit: &str,
-        title: &str,
-        body: &str,
         content_root: &Path,
     ) -> io::Result<()> {
+        let branch = mission.branch();
+
+        let base = mission
+            .base_commit()
+            .ok_or_else(|| io::Error::other("Editorial mission has no recorded base commit"))?;
+
+        let tree = mission
+            .prepared_tree()
+            .ok_or_else(|| io::Error::other("Missing prepared editorial tree"))?;
+
+        let title = mission.commit_title();
+        let body = mission.commit_body();
         self.require_branch(branch)?;
         self.require_commit(commit)?;
         self.validate_commit_title(title)?;
@@ -451,12 +474,7 @@ impl Repository {
             .create_pull_request(&self.upstream, branch, title, body)
     }
 
-    fn require_remote_commit(
-        &self,
-        remote: &str,
-        branch: &str,
-        commit: &str,
-    ) -> io::Result<()> {
+    fn require_remote_commit(&self, remote: &str, branch: &str, commit: &str) -> io::Result<()> {
         let reference = format!("refs/heads/{branch}");
         let remote_head = self.forge.git_remote(
             remote,

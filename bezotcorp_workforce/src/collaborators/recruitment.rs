@@ -2,9 +2,9 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
-use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
+use serde::{Deserialize, Serialize};
 
 use crate::collaborators::{
     CalendarDate, Experience, Identity, IdentityGenerator, Persona, ProfessionalContext,
@@ -46,9 +46,9 @@ impl Recruitment {
                         model: model.to_string(),
                     }
                     .record(directory_path)?;
-                    return identity.zip(persona).ok_or_else(|| {
-                        invalid_data("Incomplete collaborator identity state")
-                    });
+                    return identity
+                        .zip(persona)
+                        .ok_or_else(|| invalid_data("Incomplete collaborator identity state"));
                 }
                 (None, None) => {
                     let (identity, persona) =
@@ -59,16 +59,18 @@ impl Recruitment {
                         model: model.to_string(),
                         date: today_yyyy_mm_dd(),
                     };
-                    let content = serde_json::to_vec_pretty(&recruitment)
-                        .map_err(invalid_data)?;
+                    let content = serde_json::to_vec_pretty(&recruitment).map_err(invalid_data)?;
                     if content.len() > MAX_JOURNAL_BYTES {
                         return Err(invalid_data("Recruitment journal exceeds storage limit"));
                     }
-                    File::replace(&directory, &path, &content)
-                        .map_err(io::Error::from)?;
+                    File::replace(&directory, &path, &content).map_err(io::Error::from)?;
                     recruitment
                 }
-                _ => return Err(invalid_data("Incomplete collaborator identity without recruitment journal")),
+                _ => {
+                    return Err(invalid_data(
+                        "Incomplete collaborator identity without recruitment journal",
+                    ));
+                }
             }
         };
 
@@ -79,19 +81,21 @@ impl Recruitment {
             return Err(invalid_data("Missing recruitment model"));
         }
 
-        if let Some(existing) = &identity {
-            if serde_json::to_value(existing).map_err(invalid_data)?
+        if let Some(existing) = &identity
+            && serde_json::to_value(existing).map_err(invalid_data)?
                 != serde_json::to_value(&recruitment.identity).map_err(invalid_data)?
-            {
-                return Err(invalid_data("Recruitment journal conflicts with existing identity"));
-            }
+        {
+            return Err(invalid_data(
+                "Recruitment journal conflicts with existing identity",
+            ));
         }
-        if let Some(existing) = &persona {
-            if serde_json::to_value(existing).map_err(invalid_data)?
+        if let Some(existing) = &persona
+            && serde_json::to_value(existing).map_err(invalid_data)?
                 != serde_json::to_value(&recruitment.persona).map_err(invalid_data)?
-            {
-                return Err(invalid_data("Recruitment journal conflicts with existing persona"));
-            }
+        {
+            return Err(invalid_data(
+                "Recruitment journal conflicts with existing persona",
+            ));
         }
         if identity.is_none() {
             recruitment.identity.save(directory_path)?;

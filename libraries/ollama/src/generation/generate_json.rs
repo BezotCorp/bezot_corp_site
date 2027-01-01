@@ -4,8 +4,7 @@ use bezotcorp_site_communication::{Error, HeaderMap, block_on};
 use serde_json::{Value, json};
 
 use crate::{
-    client::client,
-    generation::ollama_generate_response::OllamaGenerateResponse,
+    client::client, generation::ollama_generate_response::OllamaGenerateResponse,
     inference_gate::InferenceGate,
 };
 
@@ -36,9 +35,7 @@ pub fn generate_json(model: &str, prompt: &str) -> io::Result<Value> {
     serde_json::from_str(&response).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
-            format!(
-                "model {model} returned invalid JSON: {error}"
-            ),
+            format!("model {model} returned invalid JSON: {error}"),
         )
     })
 }

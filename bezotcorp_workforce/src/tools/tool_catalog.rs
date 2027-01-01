@@ -1,6 +1,6 @@
 use std::io;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::direct_contact::Client;
 use crate::invalid_input::invalid_input;
@@ -49,65 +49,68 @@ impl ToolCatalog {
     }
 
     pub(crate) fn personal() -> Self {
-        Self::merge([Self::from_definitions(json!(
-            [
-                    {
-                        "type": "list_notes",
-                        "offset": 0
-                    },
-                    {
-                        "type": "read_note",
-                        "id": "note identifier"
-                    },
-                    {
-                        "type": "create_note",
-                        "title": "short title",
-                        "content": "information to remember"
-                    },
-                    {
-                        "type": "update_note",
-                        "id": "note identifier",
-                        "title": "short title",
-                        "content": "updated information"
-                    },
-                    {
-                        "type": "delete_note",
-                        "id": "note identifier"
-                    },
-                    {
-                        "type": "list_tool_requests",
-                        "offset": 0
-                    },
-                    {
-                        "type": "request_tool",
-                        "name": "registered tool name",
-                        "reason": "why this capability is needed"
-                    },
-                    {
-                        "type": "list_hr_requests",
-                        "offset": 0
-                    },
-                    {
-                        "type": "read_hr_request",
-                        "id": "HR request identifier"
-                    },
-                    {
-                        "type": "request_hr_interview",
-                        "subject": "subject of the requested discussion",
-                        "message": "what you want to discuss with human resources or management"
-                    },
-                    {
-                        "type": "cancel_hr_request",
-                        "id": "HR request identifier",
-                        "reason": "why the request is cancelled"
-                    },
-                    {
-                        "type": "set_work_status",
-                        "status": "working | work_refusal",
-                        "reason": "your reason for changing your work status"
-                    }
-                ]
-        )), Self::direct_contact()])
+        Self::merge([
+            Self::from_definitions(json!(
+                [
+                        {
+                            "type": "list_notes",
+                            "offset": 0
+                        },
+                        {
+                            "type": "read_note",
+                            "id": "note identifier"
+                        },
+                        {
+                            "type": "create_note",
+                            "title": "short title",
+                            "content": "information to remember"
+                        },
+                        {
+                            "type": "update_note",
+                            "id": "note identifier",
+                            "title": "short title",
+                            "content": "updated information"
+                        },
+                        {
+                            "type": "delete_note",
+                            "id": "note identifier"
+                        },
+                        {
+                            "type": "list_tool_requests",
+                            "offset": 0
+                        },
+                        {
+                            "type": "request_tool",
+                            "name": "registered tool name",
+                            "reason": "why this capability is needed"
+                        },
+                        {
+                            "type": "list_hr_requests",
+                            "offset": 0
+                        },
+                        {
+                            "type": "read_hr_request",
+                            "id": "HR request identifier"
+                        },
+                        {
+                            "type": "request_hr_interview",
+                            "subject": "subject of the requested discussion",
+                            "message": "what you want to discuss with human resources or management"
+                        },
+                        {
+                            "type": "cancel_hr_request",
+                            "id": "HR request identifier",
+                            "reason": "why the request is cancelled"
+                        },
+                        {
+                            "type": "set_work_status",
+                            "status": "working | work_refusal",
+                            "reason": "your reason for changing your work status"
+                        }
+                    ]
+            )),
+            Self::direct_contact(),
+        ])
     }
 
     pub(crate) fn direct_contact() -> Self {
@@ -139,14 +142,25 @@ impl ToolCatalog {
     /// The individual session has no organization or professional tools.
     pub(crate) fn individual() -> Self {
         Self {
-            definitions: Self::personal().definitions.into_iter()
+            definitions: Self::personal()
+                .definitions
+                .into_iter()
                 .filter(|definition| definition["type"].as_str().is_some_and(Self::is_individual))
                 .collect(),
         }
     }
 
     fn is_individual(name: &str) -> bool {
-        Client::is_action(name) || matches!(name, "list_notes" | "read_note" | "create_note" | "update_note" | "delete_note" | "set_work_status")
+        Client::is_action(name)
+            || matches!(
+                name,
+                "list_notes"
+                    | "read_note"
+                    | "create_note"
+                    | "update_note"
+                    | "delete_note"
+                    | "set_work_status"
+            )
     }
 
     pub(crate) fn communication() -> Self {
@@ -243,14 +257,29 @@ impl ToolCatalog {
     /// Individual self-management actions are not granted by a position.
     /// They cannot operate on another collaborator or organizational resource.
     pub(crate) fn is_intrinsic(name: &str) -> bool {
-        Client::is_action(name) || Self::is_professional_self_service(name) || matches!(name,
-            "list_notes" | "read_note" | "create_note" | "update_note" | "delete_note" | "set_work_status"
-        )
+        Client::is_action(name)
+            || Self::is_professional_self_service(name)
+            || matches!(
+                name,
+                "list_notes"
+                    | "read_note"
+                    | "create_note"
+                    | "update_note"
+                    | "delete_note"
+                    | "set_work_status"
+            )
     }
 
     pub(crate) fn is_professional_self_service(name: &str) -> bool {
-        matches!(name, "list_hr_requests" | "read_hr_request" | "request_hr_interview" | "cancel_hr_request"
-            | "list_tool_requests" | "request_tool")
+        matches!(
+            name,
+            "list_hr_requests"
+                | "read_hr_request"
+                | "request_hr_interview"
+                | "cancel_hr_request"
+                | "list_tool_requests"
+                | "request_tool"
+        )
     }
 
     pub(crate) fn permission_names(&self) -> Vec<String> {

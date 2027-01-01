@@ -71,11 +71,7 @@ impl RegistryClient {
         Ok(string_at(&krate["max_stable_version"]).or_else(|| string_at(&krate["newest_version"])))
     }
 
-    async fn marketplace_version(
-        &self,
-        publisher: &str,
-        name: &str,
-    ) -> io::Result<Option<String>> {
+    async fn marketplace_version(&self, publisher: &str, name: &str) -> io::Result<Option<String>> {
         let query = json!({
             "filters": [{ "criteria": [{ "filterType": 7, "value": format!("{publisher}.{name}") }] }],
             "flags": 914,

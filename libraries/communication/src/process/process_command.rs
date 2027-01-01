@@ -50,15 +50,9 @@ impl ProcessCommand {
         self
     }
 
-    pub fn env(
-        mut self,
-        name: impl AsRef<OsStr>,
-        value: impl AsRef<OsStr>,
-    ) -> Self {
-        self.environment.push((
-            name.as_ref().to_owned(),
-            value.as_ref().to_owned(),
-        ));
+    pub fn env(mut self, name: impl AsRef<OsStr>, value: impl AsRef<OsStr>) -> Self {
+        self.environment
+            .push((name.as_ref().to_owned(), value.as_ref().to_owned()));
         self
     }
 
@@ -148,9 +142,7 @@ impl ProcessCommand {
                 Ok::<(), Error>(())
             };
 
-            let wait = async {
-                Ok::<ExitStatus, Error>(child.wait().await?)
-            };
+            let wait = async { Ok::<ExitStatus, Error>(child.wait().await?) };
 
             let (_, stdout, stderr, status) = tokio::try_join!(
                 send,
@@ -176,10 +168,7 @@ impl ProcessCommand {
     }
 }
 
-async fn read_bounded(
-    mut reader: impl AsyncRead + Unpin,
-    limit: usize,
-) -> Result<Vec<u8>> {
+async fn read_bounded(mut reader: impl AsyncRead + Unpin, limit: usize) -> Result<Vec<u8>> {
     let mut output = Vec::new();
     let mut buffer = [0_u8; 8192];
 

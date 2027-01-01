@@ -1,6 +1,6 @@
 use std::{io, time::Duration};
 
-use bezotcorp_site_communication::{block_on, ProcessCommand};
+use bezotcorp_site_communication::{ProcessCommand, block_on};
 
 const DEADLINE: Duration = Duration::from_secs(30 * 60);
 const MAXIMUM_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
@@ -16,13 +16,14 @@ impl ProcessText {
     }
 
     pub(crate) fn run(self) -> io::Result<String> {
-        let output = block_on(self.command.capture(b"", DEADLINE, MAXIMUM_OUTPUT_BYTES))
-            .map_err(|error| {
+        let output = block_on(self.command.capture(b"", DEADLINE, MAXIMUM_OUTPUT_BYTES)).map_err(
+            |error| {
                 io::Error::new(
                     io::Error::from(error).kind(),
                     format!("{} could not complete", self.label),
                 )
-            })?;
+            },
+        )?;
 
         if !output.is_success() {
             return Err(io::Error::other(format!("{} failed", self.label)));

@@ -1,11 +1,13 @@
-use std::{sync::{Mutex, PoisonError}, env, io, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{
+    env, io,
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use serde_json::{Value, json};
 
-use crate::collaborators::forges::{
-    ForgeHttp, GitHubAppClaims, GitHubAppCredentials,
-};
+use crate::collaborators::forges::{ForgeHttp, GitHubAppClaims, GitHubAppCredentials};
 
 const TOKEN_LIFETIME: Duration = Duration::from_secs(50 * 60);
 
@@ -35,9 +37,7 @@ impl GitHubAppTokenSource {
         response["account"]["login"]
             .as_str()
             .map(str::to_string)
-            .ok_or_else(|| {
-                io::Error::other("GitHub App installation has no account login")
-            })
+            .ok_or_else(|| io::Error::other("GitHub App installation has no account login"))
     }
 
     pub(crate) fn token(&self) -> io::Result<String> {
@@ -56,19 +56,15 @@ impl GitHubAppTokenSource {
             self.credentials.installation_id(),
         ))?;
 
-        let response: Value = self.http.post_json(
-            &endpoint,
-            &self.jwt_authorization()?,
-            &json!({}),
-        )?;
+        let response: Value =
+            self.http
+                .post_json(&endpoint, &self.jwt_authorization()?, &json!({}))?;
 
         let token = response["token"]
             .as_str()
             .filter(|value| !value.trim().is_empty())
             .ok_or_else(|| {
-                io::Error::other(
-                    "GitHub App installation token response is missing token",
-                )
+                io::Error::other("GitHub App installation token response is missing token")
             })?
             .to_string();
 
@@ -88,9 +84,7 @@ impl GitHubAppTokenSource {
         let private_key_environment = self.credentials.private_key_environment();
 
         let app_id = env::var(app_id_environment).map_err(|_| {
-            io::Error::other(format!(
-                "Missing GitHub App id in {app_id_environment}",
-            ))
+            io::Error::other(format!("Missing GitHub App id in {app_id_environment}",))
         })?;
 
         let private_key = env::var(private_key_environment)
@@ -113,8 +107,7 @@ impl GitHubAppTokenSource {
                 now.saturating_add(9 * 60),
                 app_id.trim(),
             ),
-            &EncodingKey::from_rsa_pem(private_key.as_bytes())
-                .map_err(io::Error::other)?,
+            &EncodingKey::from_rsa_pem(private_key.as_bytes()).map_err(io::Error::other)?,
         )
         .map_err(io::Error::other)
     }

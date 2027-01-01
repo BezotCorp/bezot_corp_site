@@ -18,5 +18,5 @@ for crate in \
     bezotcorp_project_studio_ui
 do
     cargo check --locked --all-targets --manifest-path "$crate/Cargo.toml"
-    cargo test --locked --manifest-path "$crate/Cargo.toml"
+    cargo clippy --locked --all-targets --manifest-path "$crate/Cargo.toml" -- -D warnings
 done

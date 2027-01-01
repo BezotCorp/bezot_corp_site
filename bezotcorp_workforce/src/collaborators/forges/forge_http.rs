@@ -1,8 +1,6 @@
 use std::{io, time::Duration};
 
-use bezotcorp_site_communication::{
-    HeaderMap, HeaderName, HeaderValue, HttpClient, block_on,
-};
+use bezotcorp_site_communication::{HeaderMap, HeaderName, HeaderValue, HttpClient, block_on};
 use serde_json::Value;
 use url::Url;
 
@@ -28,11 +26,7 @@ impl ForgeHttp {
             .api_url(self.configuration.base_url(), path)
     }
 
-    pub(crate) fn get_json(
-        &self,
-        url: &Url,
-        authorization: &str,
-    ) -> io::Result<Value> {
+    pub(crate) fn get_json(&self, url: &Url, authorization: &str) -> io::Result<Value> {
         let headers = self.headers(authorization)?;
         let client = self.client()?;
 

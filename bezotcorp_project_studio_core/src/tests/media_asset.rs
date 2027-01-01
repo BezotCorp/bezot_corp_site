@@ -1,4 +1,3 @@
-
 use super::{list_media_assets, media_dir, upload_media_asset};
 use crate::tests::support::temporary_project_root;
 
@@ -23,7 +22,9 @@ fn uploads_an_image_and_sanitizes_its_name() {
     assert_eq!(asset.name, "my-photo-final.png");
     assert_eq!(asset.public_path, "/media/my-photo-final.png");
     assert_eq!(asset.size_bytes, "fake-png-bytes".len() as u64);
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(media_dir(&project_root).join("my-photo-final.png")));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        media_dir(&project_root).join("my-photo-final.png")
+    ));
 
     crate::tests::support::remove_directory(project_root).unwrap();
 }

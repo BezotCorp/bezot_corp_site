@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, io, path::Path};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_ollama::generate_json;
 use bezotcorp_site_common::invalid_data;
@@ -94,7 +94,12 @@ impl LongTermMemory {
         }))
     }
 
-    pub(crate) fn observe(&mut self, result: &Value, directory: &Path, scope: &BTreeSet<String>) -> io::Result<()> {
+    pub(crate) fn observe(
+        &mut self,
+        result: &Value,
+        directory: &Path,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<()> {
         let Some(action) = result.get("action").and_then(Value::as_str) else {
             return Ok(());
         };
@@ -126,7 +131,11 @@ impl LongTermMemory {
             .and_then(Value::as_bool)
             .unwrap_or(false);
 
-        let mut compact = if success { result.clone() } else { json!({"action": action, "success": false, "organization_id": result["organization_id"]}) };
+        let mut compact = if success {
+            result.clone()
+        } else {
+            json!({"action": action, "success": false, "organization_id": result["organization_id"]})
+        };
         let size = serde_json::to_vec(&compact).map_err(invalid_data)?.len();
 
         if size > MAXIMUM_OBSERVATION_BYTES {
@@ -143,7 +152,8 @@ impl LongTermMemory {
             entries: self.entries.clone(),
             observations: self.observations.clone(),
         };
-        next.observations.push(MemoryObservation::new(action, success, compact));
+        next.observations
+            .push(MemoryObservation::new(action, success, compact));
 
         if next.observations.len() > MAXIMUM_OBSERVATIONS {
             return Err(invalid_data("Pending memory observation limit reached"));
@@ -181,7 +191,10 @@ impl LongTermMemory {
         }
 
         current.reverse();
-        let preserved = self.entries.iter().enumerate()
+        let preserved = self
+            .entries
+            .iter()
+            .enumerate()
             .filter(|(index, _)| !selected_entries.contains(index))
             .map(|(_, entry)| entry.clone())
             .collect::<Vec<_>>();
@@ -262,7 +275,9 @@ Réponds uniquement en JSON :
         let mut seen = BTreeSet::new();
         for entry in &preserved {
             let context = entry.context();
-            let topic = context["topic"].as_str().ok_or_else(|| invalid_data("Missing memory topic"))?;
+            let topic = context["topic"]
+                .as_str()
+                .ok_or_else(|| invalid_data("Missing memory topic"))?;
             seen.insert(topic.trim().to_ascii_lowercase());
         }
 
@@ -289,7 +304,10 @@ Réponds uniquement en JSON :
 
         let next = Self {
             entries,
-            observations: self.observations.iter().enumerate()
+            observations: self
+                .observations
+                .iter()
+                .enumerate()
                 .filter(|(index, _)| !selected_observations.contains(index))
                 .map(|(_, observation)| observation.clone())
                 .collect(),

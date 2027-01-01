@@ -1,4 +1,3 @@
-
 use bezotcorp_site_common::{Locale, PostEditorState};
 use serde_json::Value;
 
@@ -17,20 +16,25 @@ fn deletes_a_draft_post_without_recording_a_gone_route() {
 "#,
     )
     .unwrap();
-    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
+    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n")
+        .unwrap();
 
     let editor = PostEditorState::default();
     save_post(&project_root, &editor).unwrap();
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date())
+        .join(editor.date())
         .join(format!("{}.json", editor.id()));
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(&post_path));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        &post_path
+    ));
 
-    delete_post(&project_root, &editor.id()).unwrap();
+    delete_post(&project_root, editor.id()).unwrap();
 
-    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&post_path));
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(
+        &post_path
+    ));
     let index = read_json(&blog_dir.join("index.json")).unwrap();
     assert!(
         index
@@ -56,26 +60,21 @@ fn deleting_a_published_post_records_gone_routes() {
 "#,
     )
     .unwrap();
-    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
+    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n")
+        .unwrap();
 
     let mut editor = PostEditorState::default();
     editor.publish();
     save_post(&project_root, &editor).unwrap();
 
-    delete_post(&project_root, &editor.id()).unwrap();
+    delete_post(&project_root, editor.id()).unwrap();
 
     let gone = read_json(&project_root.join("content/gone-routes.json")).unwrap();
     let routes = gone.as_array().unwrap();
-    assert!(
-        routes
-            .iter()
-            .any(|value| value.as_str() == Some(format!("/fr-fr/{}", editor.locale(Locale::French).slug()).as_str()))
-    );
-    assert!(
-        routes
-            .iter()
-            .any(|value| value.as_str() == Some(format!("/en-us/{}", editor.locale(Locale::English).slug()).as_str()))
-    );
+    assert!(routes.iter().any(|value| value.as_str()
+        == Some(format!("/fr-fr/{}", editor.locale(Locale::French).slug()).as_str())));
+    assert!(routes.iter().any(|value| value.as_str()
+        == Some(format!("/en-us/{}", editor.locale(Locale::English).slug()).as_str())));
 
     crate::tests::support::remove_directory(project_root).unwrap();
 }

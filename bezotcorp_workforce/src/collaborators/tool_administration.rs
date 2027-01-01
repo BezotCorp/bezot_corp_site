@@ -1,8 +1,6 @@
 use std::io;
 
-use bezotcorp_common_graph::{
-    AssignmentKind, AssignmentOperations, NodeId, ValidityPeriod,
-};
+use bezotcorp_common_graph::{AssignmentKind, AssignmentOperations, NodeId, ValidityPeriod};
 use serde_json::{Value, json};
 
 use crate::administration::Administration;
@@ -19,7 +17,12 @@ impl<'a> ToolAdministration<'a> {
         Self { team }
     }
 
-    pub(crate) fn describe(&self, key: &str, organization: NodeId, offset: usize) -> io::Result<Value> {
+    pub(crate) fn describe(
+        &self,
+        key: &str,
+        organization: NodeId,
+        offset: usize,
+    ) -> io::Result<Value> {
         let access = self.access(key, organization)?;
         let directory = self.team.directory(key)?;
 
@@ -56,16 +59,17 @@ impl<'a> ToolAdministration<'a> {
             "permission",
             &format!("grant:{name}"),
             async |transaction, act| {
-                let held = AccessSnapshot::load_all(transaction, Some(organization), Some(collaborator))
-                    .await?
-                    .into_values()
-                    .flatten()
-                    .any(|access| {
-                        access
-                            .justifications()
-                            .iter()
-                            .any(|source| source.permission() == name)
-                    });
+                let held =
+                    AccessSnapshot::load_all(transaction, Some(organization), Some(collaborator))
+                        .await?
+                        .into_values()
+                        .flatten()
+                        .any(|access| {
+                            access
+                                .justifications()
+                                .iter()
+                                .any(|source| source.permission() == name)
+                        });
 
                 if held {
                     return Ok(false);
@@ -123,13 +127,14 @@ impl<'a> ToolAdministration<'a> {
             "permission",
             &format!("revoke:{name}"),
             async |transaction, act| {
-                let sources = AccessSnapshot::load_all(transaction, Some(organization), Some(collaborator))
-                    .await?
-                    .into_values()
-                    .flatten()
-                    .flat_map(|access| access.justifications().to_vec())
-                    .filter(|source| source.permission() == name)
-                    .collect::<Vec<_>>();
+                let sources =
+                    AccessSnapshot::load_all(transaction, Some(organization), Some(collaborator))
+                        .await?
+                        .into_values()
+                        .flatten()
+                        .flat_map(|access| access.justifications().to_vec())
+                        .filter(|source| source.permission() == name)
+                        .collect::<Vec<_>>();
 
                 let (individual, required): (Vec<_>, Vec<_>) = sources
                     .into_iter()

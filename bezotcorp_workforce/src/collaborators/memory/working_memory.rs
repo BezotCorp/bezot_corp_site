@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, io, path::Path};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
@@ -62,7 +62,7 @@ impl WorkingMemory {
         }
 
         Ok(json!({
-            "count": self.notes.iter().count(),
+            "count": self.notes.len(),
             "recent_notes": notes,
         }))
     }
@@ -72,14 +72,13 @@ impl WorkingMemory {
             .notes
             .iter()
             .rev()
-            
             .skip(offset)
             .take(10)
             .map(Note::summary)
             .collect();
 
         json!({
-            "count": self.notes.iter().count(),
+            "count": self.notes.len(),
             "offset": offset,
             "notes": notes,
         })
@@ -95,7 +94,12 @@ impl WorkingMemory {
         serde_json::to_value(note).map_err(invalid_data)
     }
 
-    pub(crate) fn create(&mut self, title: &str, content: &str, _scope: &BTreeSet<String>) -> io::Result<Value> {
+    pub(crate) fn create(
+        &mut self,
+        title: &str,
+        content: &str,
+        _scope: &BTreeSet<String>,
+    ) -> io::Result<Value> {
         if self.notes.len() >= MAXIMUM_NOTES {
             return Err(io::Error::other("Working memory note limit reached"));
         }
@@ -108,7 +112,13 @@ impl WorkingMemory {
         Ok(summary)
     }
 
-    pub(crate) fn update(&mut self, id: &str, title: &str, content: &str, _scope: &BTreeSet<String>) -> io::Result<Value> {
+    pub(crate) fn update(
+        &mut self,
+        id: &str,
+        title: &str,
+        content: &str,
+        _scope: &BTreeSet<String>,
+    ) -> io::Result<Value> {
         let position = self.position(id)?;
 
         self.notes[position].update(title, content)?;
@@ -137,8 +147,12 @@ impl WorkingMemory {
     /// operation; the caller must authorize the action itself.
     pub(crate) fn execute(&mut self, directory: &Path, action: &Value) -> io::Result<Value> {
         let field = |name: &str| {
-            action.get(name).and_then(Value::as_str)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("Missing note field: {name}")))
+            action.get(name).and_then(Value::as_str).ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("Missing note field: {name}"),
+                )
+            })
         };
         let scope = BTreeSet::new();
         let kind = field("type")?;
@@ -147,7 +161,9 @@ impl WorkingMemory {
             "list_notes" => {
                 let offset = match action.get("offset") {
                     None => 0,
-                    Some(value) => value.as_u64().ok_or_else(|| invalid_data("Invalid note offset"))?,
+                    Some(value) => value
+                        .as_u64()
+                        .ok_or_else(|| invalid_data("Invalid note offset"))?,
                 };
                 return Ok(self.list(usize::try_from(offset).map_err(invalid_data)?, None));
             }

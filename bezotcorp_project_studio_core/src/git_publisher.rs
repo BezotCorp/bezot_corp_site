@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bezotcorp_site_common::invalid_input;
 use bezotcorp_site_communication::{ProcessCommand, ProcessOutput, block_on, locate_executable};
-use bezotcorp_site_filesystem::{Directory, RelativePath, File};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 const GIT_ENVIRONMENT_VARIABLE: &str = "BEZOTCORP_GIT";
 const GH_ENVIRONMENT_VARIABLE: &str = "BEZOTCORP_GH";
@@ -43,8 +43,8 @@ pub(crate) fn publish_content_change(
         sanitize_branch_slug(branch_slug),
         unique_suffix()
     );
-    let worktree_relative = RelativePath::new(".git-publish-worktrees")?
-        .join(&RelativePath::new(&branch_name)?);
+    let worktree_relative =
+        RelativePath::new(".git-publish-worktrees")?.join(&RelativePath::new(&branch_name)?);
     let worktree_path = repo_root.join(worktree_relative.as_ref());
 
     if Directory::open(&repo_root)?
@@ -138,7 +138,12 @@ fn discover_changed_content_files(
     repo_root: &Path,
     content_root_relative: &Path,
 ) -> io::Result<Vec<PathBuf>> {
-    let output = capture(repo_root, GIT_ENVIRONMENT_VARIABLE, "git", &["status", "--porcelain"])?;
+    let output = capture(
+        repo_root,
+        GIT_ENVIRONMENT_VARIABLE,
+        "git",
+        &["status", "--porcelain"],
+    )?;
 
     if !output.is_success() {
         return Err(command_failure("git status", output.stderr()));

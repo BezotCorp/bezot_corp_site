@@ -1,7 +1,7 @@
 use std::{io, path::Path};
 
 use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{Directory, RelativePath, File};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 use oxc_allocator::Allocator;
 use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
@@ -27,7 +27,10 @@ impl SourceBoundary {
         let mut violations = Vec::new();
 
         for directory in FORBIDDEN_SOURCE_DIRECTORIES {
-            if project.entry_kind(&RelativePath::new(directory)?)?.is_some() {
+            if project
+                .entry_kind(&RelativePath::new(directory)?)?
+                .is_some()
+            {
                 violations.push(format!(
                     "{directory}/ is forbidden: generated or composition code must live in the assembler-owned prebuild, not in site/src"
                 ));

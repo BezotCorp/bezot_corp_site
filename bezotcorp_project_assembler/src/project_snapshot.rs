@@ -15,7 +15,8 @@ pub(crate) struct ProjectSnapshot {
 
 impl ProjectSnapshot {
     pub(crate) fn scan_project(project_root: &Path, config: &ProjectConfig) -> io::Result<Self> {
-        let canonical_project_root = bezotcorp_site_filesystem::PathOperations::canonicalize(project_root)?;
+        let canonical_project_root =
+            bezotcorp_site_filesystem::PathOperations::canonicalize(project_root)?;
         let project = Directory::open(&canonical_project_root)?;
         let mut files = Vec::new();
 

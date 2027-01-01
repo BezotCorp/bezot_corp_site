@@ -23,20 +23,29 @@ impl PrivateRecordStore {
         let root = parent.join(name);
         match DirBuilder::new().mode(0o700).create(&root) {
             Ok(()) => bezotcorp_site_filesystem::Directory::sync(parent)?,
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {},
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error),
         }
         Storage::require_directory(&root, owner)?;
         let metadata = root.symlink_metadata()?;
         if metadata.uid() != owner || metadata.mode() & 0o077 != 0 {
-            return Err(invalid_data("Private record directory must be service-owned and private"));
+            return Err(invalid_data(
+                "Private record directory must be service-owned and private",
+            ));
         }
-        Ok(Self { root, owner, maximum })
+        Ok(Self {
+            root,
+            owner,
+            maximum,
+        })
     }
 
     fn valid_id(id: &str) -> bool {
-        !id.is_empty() && id.len() <= 64
-            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        !id.is_empty()
+            && id.len() <= 64
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     }
 
     fn path(&self, id: &str) -> io::Result<PathBuf> {
@@ -53,7 +62,10 @@ impl PrivateRecordStore {
         let mut cleaned = false;
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
-            let name = entry.file_name().into_string().map_err(|_| invalid_data("Invalid private record filename"))?;
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| invalid_data("Invalid private record filename"))?;
             if let Some(id) = name.strip_prefix(".pending-") {
                 if !Self::valid_id(id) {
                     return Err(invalid_data("Invalid private temporary filename"));
@@ -81,16 +93,20 @@ impl PrivateRecordStore {
     pub(crate) fn read<T: DeserializeOwned>(&self, id: &str) -> io::Result<Option<T>> {
         let path = self.path(id)?;
         match Storage::require_file(&path, self.owner, true) {
-            Ok(()) => {},
+            Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         }
         let mut bytes = Vec::new();
-        File::open(path)?.take(self.maximum as u64 + 1).read_to_end(&mut bytes)?;
+        File::open(path)?
+            .take(self.maximum as u64 + 1)
+            .read_to_end(&mut bytes)?;
         if bytes.len() > self.maximum {
             return Err(invalid_data("Private record exceeds size limit"));
         }
-        serde_json::from_slice(&bytes).map(Some).map_err(invalid_data)
+        serde_json::from_slice(&bytes)
+            .map(Some)
+            .map_err(invalid_data)
     }
 
     /// Update the caller's index immediately after publication, even if the
@@ -104,9 +120,14 @@ impl PrivateRecordStore {
     ) -> io::Result<()> {
         let path = self.path(id)?;
         match Storage::require_file(&path, self.owner, true) {
-            Ok(()) if new => return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Private record already exists")),
-            Ok(()) => {},
-            Err(error) if new && error.kind() == io::ErrorKind::NotFound => {},
+            Ok(()) if new => {
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    "Private record already exists",
+                ));
+            }
+            Ok(()) => {}
+            Err(error) if new && error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
         let bytes = serde_json::to_vec(record).map_err(invalid_data)?;
@@ -117,10 +138,14 @@ impl PrivateRecordStore {
         let temporary = self.root.join(format!(".pending-{id}"));
         match Storage::require_file(&temporary, self.owner, true) {
             Ok(()) => fs::remove_file(&temporary)?,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {},
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
-        let mut file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temporary)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
         drop(file);

@@ -2,9 +2,7 @@ use std::{collections::BTreeMap, error::Error, io};
 
 use serde_json::Value;
 
-use crate::{
-    Collaborator, CollaboratorKind, GraphDocument, NodeId, Transaction, TypeqlLiteral,
-};
+use crate::{Collaborator, CollaboratorKind, GraphDocument, NodeId, Transaction, TypeqlLiteral};
 
 pub struct CollaboratorOperations<'a> {
     transaction: &'a Transaction,
@@ -27,7 +25,8 @@ impl<'a> CollaboratorOperations<'a> {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
                     "Collaborator kind cannot be changed",
-                ).into());
+                )
+                .into());
             }
 
             return Ok(collaborator.id());
@@ -56,10 +55,7 @@ impl<'a> CollaboratorOperations<'a> {
         Ok(collaborator.id())
     }
 
-    pub async fn read(
-        &self,
-        key: &str,
-    ) -> Result<Option<Collaborator>, Box<dyn Error>> {
+    pub async fn read(&self, key: &str) -> Result<Option<Collaborator>, Box<dyn Error>> {
         Self::validate_key(key)?;
 
         let key = TypeqlLiteral::string(key)?;
@@ -76,19 +72,15 @@ impl<'a> CollaboratorOperations<'a> {
         match documents.as_slice() {
             [] => Ok(None),
             [document] => Ok(Some(Self::decode(document)?)),
-            _ => Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Duplicate collaborator key",
-            ).into()),
+            _ => {
+                Err(io::Error::new(io::ErrorKind::InvalidData, "Duplicate collaborator key").into())
+            }
         }
     }
 
     /// Resolve an immutable graph identity without relying on a mutable key
     /// supplied by a caller.
-    pub async fn read_id(
-        &self,
-        id: NodeId,
-    ) -> Result<Option<Collaborator>, Box<dyn Error>> {
+    pub async fn read_id(&self, id: NodeId) -> Result<Option<Collaborator>, Box<dyn Error>> {
         let identifier = TypeqlLiteral::node(id);
         let query = format!(
             "match $collaborator isa collaborator, \
@@ -101,31 +93,42 @@ impl<'a> CollaboratorOperations<'a> {
         match documents.as_slice() {
             [] => Ok(None),
             [document] => Ok(Some(Self::decode(document)?)),
-            _ => Err(io::Error::new(io::ErrorKind::InvalidData, "Duplicate collaborator identity").into()),
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Duplicate collaborator identity",
+            )
+            .into()),
         }
     }
 
     /// Resolve the unique registered key of an authenticated graph identity.
     pub async fn key(&self, id: NodeId) -> Result<String, Box<dyn Error>> {
         let identifier = TypeqlLiteral::node(id);
-        let documents = self.transaction.documents(&format!(
-            "match $collaborator isa collaborator, has graph-id {identifier}; {}",
-            Self::projection(),
-        )).await?;
+        let documents = self
+            .transaction
+            .documents(&format!(
+                "match $collaborator isa collaborator, has graph-id {identifier}; {}",
+                Self::projection(),
+            ))
+            .await?;
         match documents.as_slice() {
             [document] => {
                 let key = document.text("key")?;
                 Self::validate_key(key)?;
                 Ok(key.to_owned())
             }
-            [] => Err(io::Error::new(io::ErrorKind::NotFound, "Unknown collaborator identity").into()),
-            _ => Err(io::Error::new(io::ErrorKind::InvalidData, "Duplicate collaborator identity").into()),
+            [] => {
+                Err(io::Error::new(io::ErrorKind::NotFound, "Unknown collaborator identity").into())
+            }
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Duplicate collaborator identity",
+            )
+            .into()),
         }
     }
 
-    pub async fn list(
-        &self,
-    ) -> Result<BTreeMap<String, Collaborator>, Box<dyn Error>> {
+    pub async fn list(&self) -> Result<BTreeMap<String, Collaborator>, Box<dyn Error>> {
         let query = format!(
             "match $collaborator isa collaborator; {}",
             Self::projection(),
@@ -146,7 +149,8 @@ impl<'a> CollaboratorOperations<'a> {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
                     "Duplicate collaborator key",
-                ).into());
+                )
+                .into());
             }
         }
 
@@ -177,10 +181,7 @@ impl<'a> CollaboratorOperations<'a> {
         if key.is_empty()
             || key.len() > 128
             || !key.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || byte == b'-'
-                    || byte == b'_'
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
             })
         {
             return Err(io::Error::new(

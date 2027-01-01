@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
-use time::{
-    Date,
-    format_description::well_known::Iso8601,
-};
+use time::{Date, format_description::well_known::Iso8601};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,11 +26,10 @@ impl PublicationRecord {
 
     pub(crate) fn is_valid(&self, today: Date) -> bool {
         self.fingerprint.len() == 64
-            && self.fingerprint.bytes().all(|byte| {
-                byte.is_ascii_digit()
-                    || (b'a'..=b'f').contains(&byte)
-            })
-            && Date::parse(&self.last_modified, &Iso8601::DEFAULT)
-                .is_ok_and(|date| date <= today)
+            && self
+                .fingerprint
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+            && Date::parse(&self.last_modified, &Iso8601::DEFAULT).is_ok_and(|date| date <= today)
     }
 }

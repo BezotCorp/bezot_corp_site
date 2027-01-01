@@ -17,8 +17,7 @@ impl GraphDocument {
     }
 
     pub fn text(&self, name: &str) -> io::Result<&str> {
-        self.optional_text(name)?
-            .ok_or_else(|| Self::invalid(name))
+        self.optional_text(name)?.ok_or_else(|| Self::invalid(name))
     }
 
     pub fn optional_text(&self, name: &str) -> io::Result<Option<&str>> {

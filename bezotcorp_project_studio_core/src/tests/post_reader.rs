@@ -76,7 +76,10 @@ fn loads_existing_post_into_editor_state() {
 
     assert_eq!(editor.id(), "sample-post");
     assert_eq!(editor.locale(Locale::French).title(), "Article exemple");
-    assert_eq!(editor.locale(Locale::French).og_image(), "/og/article-exemple.png");
+    assert_eq!(
+        editor.locale(Locale::French).og_image(),
+        "/og/article-exemple.png"
+    );
     assert_eq!(
         editor.locale(Locale::French).paragraphs(),
         vec![
@@ -85,7 +88,10 @@ fn loads_existing_post_into_editor_state() {
         ]
     );
     assert_eq!(editor.locale(Locale::English).title(), "Sample post");
-    assert_eq!(editor.locale(Locale::English).paragraphs(), vec!["English paragraph".to_string()]);
+    assert_eq!(
+        editor.locale(Locale::English).paragraphs(),
+        vec!["English paragraph".to_string()]
+    );
 
     crate::tests::support::remove_directory(project_root).unwrap();
 }

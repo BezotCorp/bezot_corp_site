@@ -15,10 +15,7 @@ pub struct Permission {
 
 impl Permission {
     pub fn new(name: &str) -> io::Result<Self> {
-        if name.is_empty()
-            || name.trim() != name
-            || name.chars().any(char::is_control)
-        {
+        if name.is_empty() || name.trim() != name || name.chars().any(char::is_control) {
             return Err(invalid_input("Invalid permission name"));
         }
 

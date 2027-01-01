@@ -286,7 +286,7 @@ async fn save_page_async(
     existed_before_save: bool,
 ) -> std::result::Result<String, String> {
     save_page_with_core(&project_root, &editor)
-        .map(|()| save_page_notice(existed_before_save, &editor.id()))
+        .map(|()| save_page_notice(existed_before_save, editor.id()))
         .map_err(|error| error.to_string())
 }
 
@@ -328,8 +328,10 @@ fn theme(_state: &StudioState) -> Theme {
 }
 
 fn prepare_site(project_root: &std::path::Path) -> io::Result<()> {
-    let output =
-        run_studio_core_to_prepare_site(&[project_root.as_os_str().to_owned(), "production".into()])?;
+    let output = run_studio_core_to_prepare_site(&[
+        project_root.as_os_str().to_owned(),
+        "production".into(),
+    ])?;
 
     if output.is_success() {
         Ok(())

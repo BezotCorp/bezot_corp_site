@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::content_loader::load_content_entries;
-use bezotcorp_ollama::generate_json;
 use crate::post_bridge::load_post_via_core;
+use bezotcorp_ollama::generate_json;
 
 #[derive(Debug, Serialize)]
 struct PostReview {

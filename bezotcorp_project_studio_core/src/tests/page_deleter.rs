@@ -1,4 +1,3 @@
-
 use bezotcorp_site_common::PageEditorState;
 use serde_json::Value;
 
@@ -26,7 +25,8 @@ fn write_content_index(project_root: &std::path::Path) {
 "#,
     )
     .unwrap();
-    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n").unwrap();
+    crate::tests::support::write_file(project_root.join("content/gone-routes.json"), "[]\n")
+        .unwrap();
 }
 
 #[test]
@@ -43,7 +43,9 @@ fn deletes_a_draft_page() {
 
     delete_page(&project_root, "about").unwrap();
 
-    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&page_dir));
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(
+        &page_dir
+    ));
     let index = read_json(&project_root.join("content/pages/index.json")).unwrap();
     assert!(
         index
@@ -66,7 +68,9 @@ fn refuses_to_delete_the_home_page() {
     save_page(&project_root, &editor).unwrap();
 
     assert!(delete_page(&project_root, "home").is_err());
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(&project_root.join("content/pages/home")));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        project_root.join("content/pages/home")
+    ));
 
     crate::tests::support::remove_directory(project_root).unwrap();
 }

@@ -12,13 +12,15 @@ impl PrivateAttention {
         let mut failed = false;
         for key in keys {
             match Self::visit(team, model, key) {
-                Ok(()) => {},
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {},
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
                 Err(_) => failed = true,
             }
         }
         if failed {
-            Err(io::Error::other("Private session or notification scan unavailable"))
+            Err(io::Error::other(
+                "Private session or notification scan unavailable",
+            ))
         } else {
             Ok(())
         }
@@ -32,12 +34,14 @@ impl PrivateAttention {
         let directory = team.worker_directory(key)?;
         // Acquire before consulting the delivery state and retain until the
         // completion is recorded. Other organization schedulers share this lock.
-        let _lock = DirectoryLock::session(&directory)?;
+        let lock = DirectoryLock::session(&directory)?;
         let Some(ticket) = client.offer_notification_delivery()? else {
             return Ok(());
         };
         let session = IndividualSession::run_locked(&directory, model, Some(&client), true);
         let completion = client.complete_notification_delivery(&ticket, session.is_ok());
-        session.and(completion)
+        let result = session.and(completion);
+        drop(lock);
+        result
     }
 }

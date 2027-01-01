@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use bezotcorp_site_common::{CalendarDate, Timestamp, invalid_data};
 
-use crate::graphs::edges::{EdgeBase, EdgeId};
 use crate::graphs::edges::legal::contracts::ContractStatus;
+use crate::graphs::edges::{EdgeBase, EdgeId};
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -92,13 +92,8 @@ impl ContractEvent {
     }
 
     pub fn validate(&self) -> io::Result<()> {
-
-        if self.reason.trim().is_empty()
-            || self.reason.len() > 4096
-        {
-            return Err(invalid_data(
-                "Invalid contract decision reason",
-            ));
+        if self.reason.trim().is_empty() || self.reason.len() > 4096 {
+            return Err(invalid_data("Invalid contract decision reason"));
         }
 
         Ok(())

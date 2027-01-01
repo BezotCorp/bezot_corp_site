@@ -15,7 +15,6 @@ mod employment_state;
 mod experience;
 mod forges;
 mod hiring;
-mod recruitment;
 mod hr_request;
 mod human_resources;
 mod identity;
@@ -24,19 +23,20 @@ mod memory;
 mod mission;
 mod mission_start;
 mod mission_target;
-mod registry;
-mod record_archive;
 mod organization_catalog;
 mod organization_registry;
 mod persona;
 mod professional_context;
 mod professional_self_service;
+mod record_archive;
+mod recruitment;
+mod registry;
 mod repositories;
 mod resources;
 mod sessions;
 mod task;
-mod task_board;
 mod task_administration;
+mod task_board;
 mod tool_administration;
 mod tool_request;
 mod tool_requests;
@@ -49,6 +49,7 @@ pub(crate) use attention::Attention;
 pub(crate) use attention_event::AttentionEvent;
 pub(crate) use attention_listener::AttentionListener;
 pub(crate) use attention_state::AttentionState;
+pub(crate) use bezotcorp_site_common::CalendarDate;
 pub(crate) use communication::{CommunicationOperations, Mailbox, Message, MessageKind};
 pub(crate) use contract_registry::ContractRegistry;
 pub(crate) use contribution_message::ContributionMessage;
@@ -58,8 +59,8 @@ pub(crate) use directory_lock::DirectoryLock;
 pub(crate) use employment_state::EmploymentState;
 pub(crate) use experience::Experience;
 pub(crate) use forges::{
-    Forge, ForgeAuthentication, ForgeConfiguration, ForgeIdentity, ForgeKind, ForgeRegistry,
-    GitHubAppCredentials, RepositoryName, BASE_BRANCH,
+    BASE_BRANCH, Forge, ForgeAuthentication, ForgeConfiguration, ForgeIdentity, ForgeKind,
+    ForgeRegistry, GitHubAppCredentials, RepositoryName,
 };
 pub(crate) use hiring::Hiring;
 pub(crate) use hr_request::HrRequest;
@@ -74,21 +75,18 @@ pub(crate) use organization_registry::OrganizationRegistry;
 pub(crate) use persona::Persona;
 pub(crate) use professional_context::ProfessionalContext;
 pub(crate) use professional_self_service::ProfessionalSelfService;
-pub(crate) use registry::Registry;
 pub(crate) use record_archive::RecordArchive;
-pub(crate) use repositories::{
-    ContributionTarget, GitCommand, Repository, RepositoryOwnership,
-};
+pub(crate) use registry::Registry;
+pub(crate) use repositories::{ContributionTarget, GitCommand, Repository, RepositoryOwnership};
 pub(crate) use resources::{ResourcePolicy, SessionBudget};
 pub(crate) use sessions::{
-    EditorialEnvironment, EditorialSession, Engine, Environment, IndividualSession, PersonalEnvironment, Reflection, Scheduler,
-    SessionAuthority,
+    EditorialEnvironment, EditorialSession, Engine, Environment, IndividualSession,
+    PersonalEnvironment, Reflection, Scheduler, SessionAuthority,
 };
 pub(crate) use task::Task;
-pub(crate) use task_board::TaskBoard;
 pub(crate) use task_administration::TaskAdministration;
+pub(crate) use task_board::TaskBoard;
 pub(crate) use tool_administration::ToolAdministration;
 pub(crate) use tool_request::ToolRequest;
 pub(crate) use tool_requests::ToolRequests;
-pub(crate) use bezotcorp_site_common::CalendarDate;
-pub(crate) use workspaces::{ Draft, EditorialInstructions, Workspace};
+pub(crate) use workspaces::{Draft, EditorialInstructions, Workspace};

@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{invalid_data, Locale, PostEditorState};
+use bezotcorp_site_common::{Locale, PostEditorState, invalid_data};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{Draft, Experience, Mission, ResourcePolicy};
@@ -69,12 +69,12 @@ impl Workspace {
             .count()
     }
 
-    pub(crate) fn create_draft(&mut self, mut article: PostEditorState, scope: &BTreeSet<String>) -> io::Result<String> {
-        if self
-            .drafts
-            .iter()
-            .any(|draft| draft.id() == article.id())
-        {
+    pub(crate) fn create_draft(
+        &mut self,
+        mut article: PostEditorState,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<String> {
+        if self.drafts.iter().any(|draft| draft.id() == article.id()) {
             return Err(io::Error::other("Draft already exists"));
         }
         article.mark_draft();
@@ -90,15 +90,29 @@ impl Workspace {
             .ok_or_else(|| io::Error::other("Unknown draft"))
     }
 
-    pub(crate) fn revise_draft(&mut self, id: &str, article: PostEditorState, scope: &BTreeSet<String>) -> io::Result<()> {
+    pub(crate) fn revise_draft(
+        &mut self,
+        id: &str,
+        article: PostEditorState,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<()> {
         self.find_draft(id, Some(scope))?.revise(article, scope)
     }
 
-    pub(crate) fn schedule_draft(&mut self, id: &str, date: String, scope: &BTreeSet<String>) -> io::Result<()> {
+    pub(crate) fn schedule_draft(
+        &mut self,
+        id: &str,
+        date: String,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<()> {
         self.find_draft(id, Some(scope))?.schedule(date, scope)
     }
 
-    pub(crate) fn unschedule_draft(&mut self, id: &str, scope: &BTreeSet<String>) -> io::Result<()> {
+    pub(crate) fn unschedule_draft(
+        &mut self,
+        id: &str,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<()> {
         self.find_draft(id, Some(scope))?.unschedule()
     }
 
@@ -121,7 +135,9 @@ impl Workspace {
         if let Some(mission) = Mission::load(directory)?
             && mission.article().id() == id
         {
-            return Err(io::Error::other("Draft belongs to an existing editorial mission"));
+            return Err(io::Error::other(
+                "Draft belongs to an existing editorial mission",
+            ));
         }
 
         Ok(())

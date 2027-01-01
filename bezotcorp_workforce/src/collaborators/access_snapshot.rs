@@ -5,8 +5,8 @@ use std::{
 };
 
 use bezotcorp_common_graph::{
-    AssignmentKind, AuthorizationOperations, HierarchyOperations, Justification, NodeId, OrganizationOperations,
-    Transaction,
+    AssignmentKind, AuthorizationOperations, HierarchyOperations, Justification, NodeId,
+    OrganizationOperations, Transaction,
 };
 use bezotcorp_site_common::Timestamp;
 use serde_json::{Value, json};
@@ -74,12 +74,16 @@ impl AccessSnapshot {
             .await?
         {
             let organization_id = access.organization_id();
-            if !reporting.contains_key(&organization_id) {
+            if let std::collections::btree_map::Entry::Vacant(entry) =
+                reporting.entry(organization_id)
+            {
                 let context = HierarchyOperations::new(transaction)
-                    .reporting(organization_id, collaborator, &date).await?;
-                reporting.insert(organization_id, context);
+                    .reporting(organization_id, collaborator, &date)
+                    .await?;
+                entry.insert(context);
             }
-            let relationships = reporting.get_mut(&organization_id)
+            let relationships = reporting
+                .get_mut(&organization_id)
                 .and_then(|contexts| contexts.remove(&access.collaborator_id()))
                 .unwrap_or_default();
 
@@ -88,7 +92,8 @@ impl AccessSnapshot {
                 .or_default()
                 .push(Self {
                     organization_id: access.organization_id(),
-                    professional: ProfessionalContext::from_access(&access).with_reporting(relationships),
+                    professional: ProfessionalContext::from_access(&access)
+                        .with_reporting(relationships),
                     justifications: access.justifications().to_vec(),
                 });
         }

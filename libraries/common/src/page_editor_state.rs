@@ -75,12 +75,26 @@ impl PageEditorState {
         self.locale_mut(locale).move_block_down(index);
     }
 
-    pub fn change_block_text(&mut self, locale: Locale, index: usize, field: PageBlockField, value: String) {
-        self.locale_mut(locale).change_block_text(index, field, value);
+    pub fn change_block_text(
+        &mut self,
+        locale: Locale,
+        index: usize,
+        field: PageBlockField,
+        value: String,
+    ) {
+        self.locale_mut(locale)
+            .change_block_text(index, field, value);
     }
 
-    pub fn change_block_number(&mut self, locale: Locale, index: usize, field: PageBlockField, value: &str) {
-        self.locale_mut(locale).change_block_number(index, field, value);
+    pub fn change_block_number(
+        &mut self,
+        locale: Locale,
+        index: usize,
+        field: PageBlockField,
+        value: &str,
+    ) {
+        self.locale_mut(locale)
+            .change_block_number(index, field, value);
     }
 
     pub fn toggle_block_flag(&mut self, locale: Locale, index: usize, field: PageBlockField) {
@@ -95,8 +109,16 @@ impl PageEditorState {
         self.locale_mut(locale).remove_card(index, card_index);
     }
 
-    pub fn change_card(&mut self, locale: Locale, index: usize, card_index: usize, field: CardItemField, value: String) {
-        self.locale_mut(locale).change_card(index, card_index, field, value);
+    pub fn change_card(
+        &mut self,
+        locale: Locale,
+        index: usize,
+        card_index: usize,
+        field: CardItemField,
+        value: String,
+    ) {
+        self.locale_mut(locale)
+            .change_card(index, card_index, field, value);
     }
 
     pub fn validate(&self, dataset: &BlockDataset) -> io::Result<()> {

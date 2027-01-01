@@ -38,7 +38,11 @@ pub(crate) fn build_preview_root(project_root: &Path) -> io::Result<PathBuf> {
 
     Directory::open(project_root)?.copy_tree_to(
         preview.directory(),
-        |path| !EXCLUDED_DIR_NAMES.iter().any(|excluded| path.file_name() == *excluded),
+        |path| {
+            !EXCLUDED_DIR_NAMES
+                .iter()
+                .any(|excluded| path.file_name() == *excluded)
+        },
         UnsupportedEntryPolicy::Skip,
     )?;
 

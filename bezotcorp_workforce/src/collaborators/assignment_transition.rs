@@ -62,7 +62,7 @@ impl AssignmentTransition {
 
         let directory = registry.professional_directory(key, organization)?;
 
-        let _lock = DirectoryLock::tool_administration(&directory)?;
+        let lock = DirectoryLock::tool_administration(&directory)?;
 
         Self::recover_locked(graph, &directory, organization, collaborator)?;
 
@@ -114,11 +114,8 @@ impl AssignmentTransition {
 
         transition.save(&directory)?;
 
-        let result = administration.decide(
-            key,
-            "assignment",
-            "assign",
-            async |transaction, act| {
+        let result =
+            administration.decide(key, "assignment", "assign", async |transaction, act| {
                 AssignmentOperations::new(transaction)
                     .replace_positions_no_retroactive_date(
                         act,
@@ -130,8 +127,7 @@ impl AssignmentTransition {
                         &today,
                     )
                     .await
-            },
-        );
+            });
 
         // Even after an error, only the graph tells whether it was committed.
         let recovered = Self::recover_locked(graph, &directory, organization, collaborator);
@@ -144,7 +140,7 @@ impl AssignmentTransition {
 
         let access = AccessSnapshot::load(graph, organization, collaborator)?;
 
-        Ok(json!({
+        let result = Ok(json!({
             "collaborator": key,
             "organization_id": organization,
             "assignment_id": transition.assignment_id,
@@ -154,12 +150,20 @@ impl AssignmentTransition {
             "permissions": access.effective(),
             "effective_from": period.starts_at(),
             "status": "changed",
-        }))
+        }));
+
+        drop(lock);
+        result
     }
 
     /// Finishes a change interrupted after its commit. Another process
     /// changing the position right now takes care of it itself.
-    pub(crate) fn recover(graph: &Graph, directory: &Path, organization: NodeId, collaborator: NodeId) -> io::Result<()> {
+    pub(crate) fn recover(
+        graph: &Graph,
+        directory: &Path,
+        organization: NodeId,
+        collaborator: NodeId,
+    ) -> io::Result<()> {
         match DirectoryLock::tool_administration(directory) {
             Ok(_lock) => Self::recover_locked(graph, directory, organization, collaborator),
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(()),
@@ -167,7 +171,12 @@ impl AssignmentTransition {
         }
     }
 
-    fn recover_locked(graph: &Graph, directory: &Path, organization: NodeId, collaborator: NodeId) -> io::Result<()> {
+    fn recover_locked(
+        graph: &Graph,
+        directory: &Path,
+        organization: NodeId,
+        collaborator: NodeId,
+    ) -> io::Result<()> {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new(JOURNAL)?;
 
@@ -183,13 +192,22 @@ impl AssignmentTransition {
 
         let transition: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
-        if transition.organization_id != organization || transition.collaborator_id != collaborator {
-            return Err(invalid_data("Assignment transition journal belongs to another collaborator or organization"));
+        if transition.organization_id != organization || transition.collaborator_id != collaborator
+        {
+            return Err(invalid_data(
+                "Assignment transition journal belongs to another collaborator or organization",
+            ));
         }
 
         let committed = graph.read(async |transaction| {
             AssignmentOperations::new(transaction)
-                .position_assignment_exists(organization, collaborator, transition.position_id, transition.assignment_id, &transition.date)
+                .position_assignment_exists(
+                    organization,
+                    collaborator,
+                    transition.position_id,
+                    transition.assignment_id,
+                    &transition.date,
+                )
                 .await
         })?;
 
@@ -216,7 +234,12 @@ impl AssignmentTransition {
             };
         }
 
-        if replaced.iter().collect::<std::collections::BTreeSet<_>>().len() != replaced.len() {
+        if replaced
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            != replaced.len()
+        {
             return Err(invalid_input("Duplicate position assignment in --replace"));
         }
 

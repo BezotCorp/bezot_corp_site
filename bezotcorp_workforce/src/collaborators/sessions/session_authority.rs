@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 
 use crate::collaborators::sessions::error_summary::ErrorSummary;
 use crate::collaborators::{
-    AccessSnapshot, AssignmentTransition, EmploymentState, Environment, Registry, SessionBudget, ToolRequests,
+    AccessSnapshot, AssignmentTransition, EmploymentState, Environment, Registry, SessionBudget,
+    ToolRequests,
 };
 use crate::direct_contact::Client;
 use crate::graph::Graph;
@@ -61,8 +62,17 @@ impl<'a> SessionAuthority<'a> {
         Ok((access, employment, tools))
     }
 
-    pub(crate) fn stamp(access: &AccessSnapshot, employment: &EmploymentState, tools: &ToolRegistry) -> Value {
-        json!([access.context(), access.professional(), employment.professional_context(), tools.names()])
+    pub(crate) fn stamp(
+        access: &AccessSnapshot,
+        employment: &EmploymentState,
+        tools: &ToolRegistry,
+    ) -> Value {
+        json!([
+            access.context(),
+            access.professional(),
+            employment.professional_context(),
+            tools.names()
+        ])
     }
 
     /// Runs an action if it is authorized now. Rights may have changed since
@@ -84,19 +94,19 @@ impl<'a> SessionAuthority<'a> {
         let scope = tools.names();
         let checkpoint = || self.checkpoint(expected, budget);
 
-        let result = tools
-            .authorize(&action)
-            .map(str::to_string)
-            .map(|name| {
-                let result = checkpoint().and_then(|()| {
-                    if Client::is_action(&name) {
-                        self.contact.as_ref().ok_or_else(|| io::Error::other("Private contact unavailable"))?.execute(&name, &action)
-                    } else {
-                        environment.execute(action, &access, &scope, &checkpoint)
-                    }
-                });
-                (result, name)
+        let result = tools.authorize(&action).map(str::to_string).map(|name| {
+            let result = checkpoint().and_then(|()| {
+                if Client::is_action(&name) {
+                    self.contact
+                        .as_ref()
+                        .ok_or_else(|| io::Error::other("Private contact unavailable"))?
+                        .execute(&name, &action)
+                } else {
+                    environment.execute(action, &access, &scope, &checkpoint)
+                }
             });
+            (result, name)
+        });
 
         Ok(Some(match result {
             Ok((Ok(value), name)) if Client::is_action(&name) => json!({
@@ -127,12 +137,18 @@ impl<'a> SessionAuthority<'a> {
 
     pub(crate) fn checkpoint(&self, expected: &Value, budget: &SessionBudget) -> io::Result<()> {
         if budget.is_exhausted() {
-            return Err(io::Error::new(io::ErrorKind::TimedOut, "Session budget exhausted"));
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "Session budget exhausted",
+            ));
         }
 
         let (access, employment, tools) = self.resolve()?;
         if &Self::stamp(&access, &employment, &tools) != expected {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Session authority changed"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Session authority changed",
+            ));
         }
 
         Ok(())
@@ -177,15 +193,23 @@ impl<'a> SessionAuthority<'a> {
         // A verified organizational relationship allows the collaborator
         // to manage their own situation even if all job rights are suspended.
         if access.is_member() {
-            granted.extend(ToolCatalog::personal().names().into_iter()
-                .filter(|name| ToolCatalog::is_intrinsic(name) && !Client::is_action(name) && self.offers(name)));
+            granted.extend(ToolCatalog::personal().names().into_iter().filter(|name| {
+                ToolCatalog::is_intrinsic(name) && !Client::is_action(name) && self.offers(name)
+            }));
         }
 
         if self.contact.is_some() {
-            granted.extend(ToolCatalog::direct_contact().names().into_iter()
-                .filter(|name| self.offers(name)));
+            granted.extend(
+                ToolCatalog::direct_contact()
+                    .names()
+                    .into_iter()
+                    .filter(|name| self.offers(name)),
+            );
         }
-        let tools = ToolRegistry::new(self.catalog.clone(), &granted.into_iter().collect::<Vec<_>>())?;
+        let tools = ToolRegistry::new(
+            self.catalog.clone(),
+            &granted.into_iter().collect::<Vec<_>>(),
+        )?;
 
         Ok((access, employment, tools))
     }

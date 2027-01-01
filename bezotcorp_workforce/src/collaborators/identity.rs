@@ -44,8 +44,7 @@ impl Identity {
         }
 
         let content = File::read(&directory, &path)?;
-        let identity: Self =
-            serde_json::from_slice(&content).map_err(invalid_data)?;
+        let identity: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
         identity.validate()?;
 
@@ -58,11 +57,9 @@ impl Identity {
         let directory = Directory::open(directory)?;
         let path = RelativePath::new("identity.json")?;
 
-        let content =
-            serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
-        File::replace(&directory, &path, &content)
-            .map_err(io::Error::from)
+        File::replace(&directory, &path, &content).map_err(io::Error::from)
     }
 
     pub(crate) fn full_name(&self) -> String {
@@ -86,9 +83,7 @@ impl Identity {
             ));
         }
 
-        if self.avatar_svg.is_empty()
-            || self.avatar_svg.len() > 128 * 1024
-        {
+        if self.avatar_svg.is_empty() || self.avatar_svg.len() > 128 * 1024 {
             return Err(invalid_data("Invalid collaborator avatar"));
         }
 

@@ -25,7 +25,8 @@ impl<'a> DecisionOperations<'a> {
         subject_type: &str,
         subject: &TypeqlLiteral,
     ) -> Result<(), Box<dyn Error>> {
-        self.record_with_dates(act, kind, subject_type, subject, None).await
+        self.record_with_dates(act, kind, subject_type, subject, None)
+            .await
     }
 
     pub(crate) async fn record_dated(
@@ -37,7 +38,8 @@ impl<'a> DecisionOperations<'a> {
         date: &CalendarDate,
         previous: Option<&CalendarDate>,
     ) -> Result<(), Box<dyn Error>> {
-        self.record_with_dates(act, kind, subject_type, subject, Some((date, previous))).await
+        self.record_with_dates(act, kind, subject_type, subject, Some((date, previous)))
+            .await
     }
 
     async fn record_with_dates(
@@ -52,7 +54,10 @@ impl<'a> DecisionOperations<'a> {
             Some((date, previous)) => {
                 let mut attributes = format!(", has decision-date {}", TypeqlLiteral::date(date));
                 if let Some(previous) = previous {
-                    attributes.push_str(&format!(", has previous-decision-date {}", TypeqlLiteral::date(previous)));
+                    attributes.push_str(&format!(
+                        ", has previous-decision-date {}",
+                        TypeqlLiteral::date(previous)
+                    ));
                 }
                 attributes
             }
@@ -91,11 +96,7 @@ impl<'a> DecisionOperations<'a> {
     }
 
     /// Written in the same transaction as the administrative operation.
-    pub async fn confirm(
-        &self,
-        organization: NodeId,
-        id: EdgeId,
-    ) -> Result<(), Box<dyn Error>> {
+    pub async fn confirm(&self, organization: NodeId, id: EdgeId) -> Result<(), Box<dyn Error>> {
         let organization = TypeqlLiteral::node(organization);
         let id = TypeqlLiteral::edge(id);
         let now = TypeqlLiteral::datetime(Timestamp::now());
@@ -120,11 +121,15 @@ impl<'a> DecisionOperations<'a> {
         let organization = TypeqlLiteral::node(organization);
         let id = TypeqlLiteral::edge(id);
 
-        Ok(!self.transaction.documents(&format!(
-            "match $org isa organization, has graph-id {organization}; \
+        Ok(!self
+            .transaction
+            .documents(&format!(
+                "match $org isa organization, has graph-id {organization}; \
              $receipt isa administrative-receipt, links (organization: $org), \
              has graph-id {id}; fetch {{ \"id\": $receipt.graph-id }};"
-        )).await?.is_empty())
+            ))
+            .await?
+            .is_empty())
     }
 
     pub async fn history(&self, organization: NodeId) -> Result<Vec<Value>, Box<dyn Error>> {

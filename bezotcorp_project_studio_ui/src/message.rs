@@ -3,7 +3,6 @@ use crate::content_kind_filter::ContentKindFilter;
 use crate::content_loader::load_content_entries;
 use crate::editor_target::EditorTarget;
 use crate::editorial_ai_client::{OllamaModel, PostReview};
-use bezotcorp_site_common::Locale;
 use crate::media_client::{self, MediaAsset};
 use crate::media_task::MediaTask;
 use crate::page::Page;
@@ -13,10 +12,8 @@ use crate::post_reader::load_post_editor;
 use crate::post_writer::delete_post_with_core;
 use crate::preview_client::PreviewSession;
 use crate::studio_state::StudioState;
-use crate::{
-    prepare_site,
-    preview_client,
-};
+use crate::{prepare_site, preview_client};
+use bezotcorp_site_common::Locale;
 use bezotcorp_site_common::{CardItemField, PageBlockField, PageField};
 use bezotcorp_site_common::{PageBlockKind, PostEditorState, PostField};
 
@@ -401,10 +398,14 @@ impl Message {
                 state.page_editor.move_block_down(locale, index);
             }
             Self::PageBlockTextChanged(locale, index, field, value) => {
-                state.page_editor.change_block_text(locale, index, field, value);
+                state
+                    .page_editor
+                    .change_block_text(locale, index, field, value);
             }
             Self::PageBlockNumberChanged(locale, index, field, value) => {
-                state.page_editor.change_block_number(locale, index, field, &value);
+                state
+                    .page_editor
+                    .change_block_number(locale, index, field, &value);
             }
             Self::PageBlockFlagToggled(locale, index, field) => {
                 state.page_editor.toggle_block_flag(locale, index, field);
@@ -413,7 +414,9 @@ impl Message {
                 state.page_editor.add_card(locale, block_index);
             }
             Self::RemoveCardItem(locale, block_index, item_index) => {
-                state.page_editor.remove_card(locale, block_index, item_index);
+                state
+                    .page_editor
+                    .remove_card(locale, block_index, item_index);
             }
             Self::CardItemFieldChanged(locale, block_index, item_index, field, value) => {
                 state

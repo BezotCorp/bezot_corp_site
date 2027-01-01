@@ -1,7 +1,4 @@
-use std::{
-    collections::BTreeMap,
-    io,
-};
+use std::{collections::BTreeMap, io};
 
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::Sha256Digest;
@@ -29,27 +26,17 @@ impl PublicationState {
         }
     }
 
-    pub(crate) fn validate(
-        &self,
-        site: &str,
-        today: Date,
-    ) -> io::Result<()> {
+    pub(crate) fn validate(&self, site: &str, today: Date) -> io::Result<()> {
         if self.schema_version != SCHEMA_VERSION {
-            return Err(invalid_data(
-                "Unsupported publication state schema",
-            ));
+            return Err(invalid_data("Unsupported publication state schema"));
         }
 
         if self.site != site {
-            return Err(invalid_data(
-                "Publication state belongs to another site",
-            ));
+            return Err(invalid_data("Publication state belongs to another site"));
         }
 
         if self.routes.values().any(|record| !record.is_valid(today)) {
-            return Err(invalid_data(
-                "Invalid publication state record",
-            ));
+            return Err(invalid_data("Invalid publication state record"));
         }
 
         Ok(())
@@ -75,9 +62,7 @@ impl PublicationState {
         };
 
         if self.routes.insert(url.clone(), record).is_some() {
-            return Err(invalid_data(format!(
-                "Duplicate publication URL: {url}"
-            )));
+            return Err(invalid_data(format!("Duplicate publication URL: {url}")));
         }
 
         Ok(())

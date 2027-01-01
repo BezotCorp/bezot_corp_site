@@ -1,12 +1,12 @@
 use std::{collections::BTreeSet, io, path::Path};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use bezotcorp_site_common::{today_yyyy_mm_dd, PostEditorState};
+use bezotcorp_site_common::{PostEditorState, today_yyyy_mm_dd};
 
 use crate::collaborators::{
-    AccessSnapshot, Action, CalendarDate, ContributionRun, ContributionTarget, EditorialInstructions, Environment,
-    Identity, Workspace,
+    AccessSnapshot, Action, CalendarDate, ContributionRun, ContributionTarget,
+    EditorialInstructions, Environment, Identity, Workspace,
 };
 use crate::tools::EditorialGenerator;
 
@@ -51,17 +51,27 @@ impl<'a> EditorialEnvironment<'a> {
         Ok(())
     }
 
-    fn perform(&mut self, action: Action, scope: &BTreeSet<String>, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<Value> {
+    fn perform(
+        &mut self,
+        action: Action,
+        scope: &BTreeSet<String>,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
         match action {
             Action::ListDrafts => self.workspace.inventory(scope),
 
             Action::ReadDraft { id } => {
-                serde_json::to_value(self.workspace.draft(&id, Some(scope))?).map_err(io::Error::other)
+                serde_json::to_value(self.workspace.draft(&id, Some(scope))?)
+                    .map_err(io::Error::other)
             }
 
-            Action::CreateDraft { instructions } => self.create_draft(&instructions, scope, checkpoint),
+            Action::CreateDraft { instructions } => {
+                self.create_draft(&instructions, scope, checkpoint)
+            }
 
-            Action::ReviseDraft { id, instructions } => self.revise_draft(&id, &instructions, scope, checkpoint),
+            Action::ReviseDraft { id, instructions } => {
+                self.revise_draft(&id, &instructions, scope, checkpoint)
+            }
 
             Action::ScheduleDraft { id, date } => self.schedule_draft(&id, &date, scope),
 
@@ -105,7 +115,12 @@ impl<'a> EditorialEnvironment<'a> {
         .generate(Some(instructions))
     }
 
-    fn create_draft(&mut self, instructions: &str, scope: &BTreeSet<String>, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<Value> {
+    fn create_draft(
+        &mut self,
+        instructions: &str,
+        scope: &BTreeSet<String>,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
         let instructions = EditorialInstructions::parse(instructions)?;
         let article = self.generate(instructions.as_str())?;
         checkpoint()?;
@@ -117,7 +132,13 @@ impl<'a> EditorialEnvironment<'a> {
         }))
     }
 
-    fn revise_draft(&mut self, id: &str, instructions: &str, scope: &BTreeSet<String>, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<Value> {
+    fn revise_draft(
+        &mut self,
+        id: &str,
+        instructions: &str,
+        scope: &BTreeSet<String>,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
         let draft = self.workspace.draft(id, Some(scope))?;
         Workspace::require_mutable_draft(self.state_directory, id)?;
         let instructions = EditorialInstructions::parse(instructions)?;
@@ -146,7 +167,12 @@ impl<'a> EditorialEnvironment<'a> {
         }))
     }
 
-    fn schedule_draft(&mut self, id: &str, date: &str, scope: &BTreeSet<String>) -> io::Result<Value> {
+    fn schedule_draft(
+        &mut self,
+        id: &str,
+        date: &str,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<Value> {
         self.workspace.draft(id, Some(scope))?;
         Workspace::require_mutable_draft(self.state_directory, id)?;
         let date = CalendarDate::parse(date)?.into_string();
@@ -159,7 +185,12 @@ impl<'a> EditorialEnvironment<'a> {
         }))
     }
 
-    fn submit_draft(&mut self, id: &str, scope: &BTreeSet<String>, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<Value> {
+    fn submit_draft(
+        &mut self,
+        id: &str,
+        scope: &BTreeSet<String>,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
         self.workspace.recover_submission(self.state_directory)?;
         let draft = self.workspace.draft(id, Some(scope))?;
 
@@ -202,7 +233,13 @@ impl Environment for EditorialEnvironment<'_> {
         }
     }
 
-    fn execute(&mut self, action: Value, _: &AccessSnapshot, scope: &BTreeSet<String>, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<Value> {
+    fn execute(
+        &mut self,
+        action: Value,
+        _: &AccessSnapshot,
+        scope: &BTreeSet<String>,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
         let action: Action = serde_json::from_value(action).map_err(io::Error::other)?;
 
         let result = self.perform(action, scope, checkpoint);

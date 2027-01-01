@@ -25,7 +25,13 @@ impl EditorialTargetConfiguration {
         fork: String,
         forge: String,
     ) -> Self {
-        Self { project_root, repository, upstream, fork, forge }
+        Self {
+            project_root,
+            repository,
+            upstream,
+            fork,
+            forge,
+        }
     }
 
     pub(crate) fn resolve(&self, professional: &std::path::Path) -> io::Result<ContributionTarget> {
@@ -35,15 +41,12 @@ impl EditorialTargetConfiguration {
 
         let identity = ForgeRegistry::open(professional)?.get(&self.forge)?;
 
-        Ok(ContributionTarget::new(
+        ContributionTarget::new(
             self.project_root.canonicalize()?,
             self.repository.canonicalize()?,
-            identity.account().to_string(),
-            identity.git_email()?.to_string(),
-            identity.git_signing_key_environment()?.to_string(),
             self.upstream.clone(),
             self.fork.clone(),
-            identity.configuration().clone(),
-        ))
+            identity,
+        )
     }
 }

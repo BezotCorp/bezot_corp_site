@@ -13,7 +13,9 @@ pub struct ValidityPeriod {
 impl ValidityPeriod {
     pub fn new(starts_at: CalendarDate, ends_at: Option<CalendarDate>) -> io::Result<Self> {
         if ends_at.as_ref().is_some_and(|end| *end < starts_at) {
-            return Err(invalid_input("A validity period cannot end before it starts"));
+            return Err(invalid_input(
+                "A validity period cannot end before it starts",
+            ));
         }
 
         Ok(Self { starts_at, ends_at })
@@ -29,7 +31,9 @@ impl ValidityPeriod {
 
     pub fn require_not_before(&self, date: &CalendarDate) -> io::Result<()> {
         if self.starts_at() < date {
-            return Err(invalid_input("A validity period cannot start before its decision"));
+            return Err(invalid_input(
+                "A validity period cannot start before its decision",
+            ));
         }
         Ok(())
     }

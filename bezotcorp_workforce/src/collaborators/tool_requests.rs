@@ -40,21 +40,40 @@ impl ToolRequests {
         Ok(state)
     }
 
-    pub(crate) fn page(&self, directory: &Path, organization: NodeId, offset: usize) -> io::Result<Value> {
+    pub(crate) fn page(
+        &self,
+        directory: &Path,
+        organization: NodeId,
+        offset: usize,
+    ) -> io::Result<Value> {
         let archive = Self::archive(directory, organization)?;
-        let matching = self.requests.iter().rev()
+        let matching = self
+            .requests
+            .iter()
+            .rev()
             .filter(|request| request.organization_id() == organization)
             .collect::<Vec<_>>();
-        let active_ids = matching.iter().map(|request| request.id()).collect::<BTreeSet<_>>();
+        let active_ids = matching
+            .iter()
+            .map(|request| request.id())
+            .collect::<BTreeSet<_>>();
         let mut ids = archive.ids()?;
         ids.retain(|id| !active_ids.contains(id.as_str()));
         let count = matching.len() + ids.len();
 
-        let mut entries = matching.iter().skip(offset).take(PAGE_SIZE)
+        let mut entries = matching
+            .iter()
+            .skip(offset)
+            .take(PAGE_SIZE)
             .map(|request| serde_json::to_value(request).map_err(invalid_data))
             .collect::<io::Result<Vec<_>>>()?;
         if entries.len() < PAGE_SIZE {
-            for id in ids.iter().rev().skip(offset.saturating_sub(matching.len())).take(PAGE_SIZE - entries.len()) {
+            for id in ids
+                .iter()
+                .rev()
+                .skip(offset.saturating_sub(matching.len()))
+                .take(PAGE_SIZE - entries.len())
+            {
                 let request = Self::archived(&archive, organization, id)?
                     .ok_or_else(|| invalid_data("Missing archived tool request"))?;
                 entries.push(serde_json::to_value(&request).map_err(invalid_data)?);
@@ -89,7 +108,7 @@ impl ToolRequests {
             }));
         }
 
-        let _lock = DirectoryLock::tool_administration(directory)?;
+        let lock = DirectoryLock::tool_administration(directory)?;
         let mut state = Self::load(directory)?;
 
         state.archive_completed(directory)?;
@@ -97,28 +116,38 @@ impl ToolRequests {
             return Ok(json!({ "tool": name, "status": "pending", "request_id": request.id() }));
         }
         if state.requests.len() >= MAXIMUM_REQUESTS {
-            return Err(io::Error::other("Pending tool request storage limit reached"));
+            return Err(io::Error::other(
+                "Pending tool request storage limit reached",
+            ));
         }
 
         let request = ToolRequest::new(organization, name, reason);
         request.validate()?;
-        if state.requests.iter().any(|previous| previous.id() == request.id())
-            || Self::archived(&Self::archive(directory, organization)?, organization, request.id())?.is_some()
+        if state
+            .requests
+            .iter()
+            .any(|previous| previous.id() == request.id())
+            || Self::archived(
+                &Self::archive(directory, organization)?,
+                organization,
+                request.id(),
+            )?
+            .is_some()
         {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Tool request identifier already exists"));
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Tool request identifier already exists",
+            ));
         }
         let result = json!({ "tool": name, "status": "pending", "request_id": request.id() });
         state.requests.push(request);
         state.save(directory)?;
+        drop(lock);
         Ok(result)
     }
 
-    pub(crate) fn decline(
-        directory: &Path,
-        organization: NodeId,
-        name: &str,
-    ) -> io::Result<()> {
-        let _lock = DirectoryLock::tool_administration(directory)?;
+    pub(crate) fn decline(directory: &Path, organization: NodeId, name: &str) -> io::Result<()> {
+        let lock = DirectoryLock::tool_administration(directory)?;
         let mut state = Self::load(directory)?;
 
         state
@@ -132,6 +161,7 @@ impl ToolRequests {
         if let Err(error) = state.archive_completed(directory) {
             eprintln!("Tool request archival postponed: {error}");
         }
+        drop(lock);
         Ok(())
     }
 
@@ -142,7 +172,7 @@ impl ToolRequests {
         organization: NodeId,
         effective: &[String],
     ) -> io::Result<()> {
-        let _lock = DirectoryLock::tool_administration(directory)?;
+        let lock = DirectoryLock::tool_administration(directory)?;
         let mut state = Self::load(directory)?;
         let mut changed = false;
 
@@ -157,7 +187,9 @@ impl ToolRequests {
             state.save(directory)?;
         }
 
-        state.archive_completed(directory)
+        let result = state.archive_completed(directory);
+        drop(lock);
+        result
     }
 
     fn archive(directory: &Path, organization: NodeId) -> io::Result<RecordArchive> {
@@ -165,11 +197,18 @@ impl ToolRequests {
         RecordArchive::open_named(&professional, "tool-request-archive")
     }
 
-    fn archived(archive: &RecordArchive, organization: NodeId, id: &str) -> io::Result<Option<ToolRequest>> {
+    fn archived(
+        archive: &RecordArchive,
+        organization: NodeId,
+        id: &str,
+    ) -> io::Result<Option<ToolRequest>> {
         let request = archive.read::<ToolRequest>(id)?;
         if let Some(request) = &request {
             request.validate()?;
-            if request.id() != id || request.organization_id() != organization || request.is_pending() {
+            if request.id() != id
+                || request.organization_id() != organization
+                || request.is_pending()
+            {
                 return Err(invalid_data("Invalid archived tool request"));
             }
         }
@@ -191,7 +230,8 @@ impl ToolRequests {
             bezotcorp_site_filesystem::Directory::sync(directory.join("organizations"))?;
             bezotcorp_site_filesystem::Directory::sync(directory)?;
         }
-        self.requests.retain(|request| !archived.contains(request.id()));
+        self.requests
+            .retain(|request| !archived.contains(request.id()));
         self.save(directory)
     }
 
@@ -217,8 +257,7 @@ impl ToolRequests {
                 return Err(invalid_data("Duplicate tool request identifier"));
             }
 
-            if request.is_pending()
-                && !pending.insert((request.organization_id(), request.name()))
+            if request.is_pending() && !pending.insert((request.organization_id(), request.name()))
             {
                 return Err(invalid_data("Duplicate pending tool request"));
             }

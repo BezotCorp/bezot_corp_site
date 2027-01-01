@@ -1,4 +1,4 @@
-use crate::{Directory, RelativePath, Result, File};
+use crate::{Directory, File, RelativePath, Result};
 
 #[derive(Default)]
 pub(crate) struct Tree {
@@ -28,11 +28,7 @@ impl Tree {
 
     /// Recreates the directories, including empty ones, then copies
     /// the files without overwriting existing destination files.
-    pub(crate) fn copy(
-        &self,
-        source: &Directory,
-        destination: &Directory,
-    ) -> Result<()> {
+    pub(crate) fn copy(&self, source: &Directory, destination: &Directory) -> Result<()> {
         for directory in &self.directories {
             destination.create_directories(directory)?;
         }

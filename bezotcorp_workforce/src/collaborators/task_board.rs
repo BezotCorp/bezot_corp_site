@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, io, path::Path};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
@@ -36,9 +36,13 @@ impl TaskBoard {
         }
         let mut notifications = BTreeSet::new();
         for (target, event) in &board.notifications {
-            let (id, status) = event.split_once(':')
+            let (id, status) = event
+                .split_once(':')
                 .ok_or_else(|| io::Error::other("Invalid task notification"))?;
-            let task = board.tasks.iter().find(|task| task.has_id(id))
+            let task = board
+                .tasks
+                .iter()
+                .find(|task| task.has_id(id))
                 .ok_or_else(|| io::Error::other("Task notification has no task"))?;
             let valid = match status {
                 "pending" | "cancelled" => task.recipient() == Some(target.as_str()),
@@ -69,12 +73,18 @@ impl TaskBoard {
     }
 
     pub(crate) fn enqueue_notification(&mut self, target: String, event: String) {
-        if !self.notifications.contains(&(target.clone(), event.clone())) {
+        if !self
+            .notifications
+            .contains(&(target.clone(), event.clone()))
+        {
             self.notifications.push((target, event));
         }
     }
 
-    pub(crate) fn deliver_notifications(&mut self, mut deliver: impl FnMut(&str, &str) -> io::Result<()>) -> (bool, Option<io::Error>) {
+    pub(crate) fn deliver_notifications(
+        &mut self,
+        mut deliver: impl FnMut(&str, &str) -> io::Result<()>,
+    ) -> (bool, Option<io::Error>) {
         let before = self.notifications.len();
         let mut failure = None;
         self.notifications.retain(|(target, event)| {
@@ -91,7 +101,12 @@ impl TaskBoard {
     pub(crate) fn list(&self, root: &Path, key: &str, offset: usize) -> io::Result<Value> {
         let mut remaining = offset;
         let mut items = Vec::new();
-        for task in self.tasks.iter().rev().filter(|task| task.is_visible_to(key)) {
+        for task in self
+            .tasks
+            .iter()
+            .rev()
+            .filter(|task| task.is_visible_to(key))
+        {
             if remaining > 0 {
                 remaining -= 1;
             } else {
@@ -102,7 +117,10 @@ impl TaskBoard {
             }
         }
 
-        let active = self.tasks.iter().map(Task::id)
+        let active = self
+            .tasks
+            .iter()
+            .map(Task::id)
             .collect::<io::Result<BTreeSet<_>>>()?;
         let archive = RecordArchive::open(root)?;
         for id in archive.ids()?.into_iter().rev() {
@@ -136,7 +154,9 @@ impl TaskBoard {
         for task in self.tasks.iter().filter(|task| !task.is_active()) {
             let id = task.id()?;
             if self.notifications.iter().any(|(_, event)| {
-                event.split_once(':').is_some_and(|(task_id, _)| task_id == id)
+                event
+                    .split_once(':')
+                    .is_some_and(|(task_id, _)| task_id == id)
             }) {
                 continue;
             }
@@ -144,7 +164,8 @@ impl TaskBoard {
             completed.insert(id.to_string());
         }
         if !completed.is_empty() {
-            self.tasks.retain(|task| !task.id().is_ok_and(|id| completed.contains(id)));
+            self.tasks
+                .retain(|task| !task.id().is_ok_and(|id| completed.contains(id)));
             self.save(root)?;
         }
         Ok(())
@@ -195,7 +216,10 @@ impl TaskBoard {
 
     pub(crate) fn require_new_id(&self, root: &Path, id: &str) -> io::Result<()> {
         if self.tasks.iter().any(|task| task.has_id(id)) || Self::archived(root, id)?.is_some() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Task identifier already exists"));
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Task identifier already exists",
+            ));
         }
         Ok(())
     }

@@ -1,6 +1,6 @@
 use std::io;
 
-use bezotcorp_site_filesystem::{Directory, RelativePath, Sha256Digest, File};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath, Sha256Digest};
 
 use crate::project_config::ProjectConfig;
 
@@ -23,7 +23,9 @@ impl ProjectFile {
     ) -> io::Result<()> {
         let root = project.open_directory(input_root)?;
 
-        for path in root.files(|path| !should_ignore(&slash_path(&input_root.join(path)), config))? {
+        for path in
+            root.files(|path| !should_ignore(&slash_path(&input_root.join(path)), config))?
+        {
             files.push(Self::read_file(project, &input_root.join(&path))?);
         }
 

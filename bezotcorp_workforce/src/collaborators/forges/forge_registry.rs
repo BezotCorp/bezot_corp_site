@@ -9,7 +9,7 @@ use serde_json::Value;
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
-use crate::collaborators::{ForgeIdentity, DirectoryLock};
+use crate::collaborators::{DirectoryLock, ForgeIdentity};
 use crate::invalid_input::invalid_input;
 
 #[derive(Debug)]
@@ -44,15 +44,17 @@ impl ForgeRegistry {
     pub(crate) fn set(&self, name: &str, identity: ForgeIdentity) -> io::Result<()> {
         Self::validate_name(name)?;
         identity.validate()?;
-        let _lock = DirectoryLock::session(&self.root)?;
+        let lock = DirectoryLock::session(&self.root)?;
         let mut identities = self.load()?;
         identities.insert(name.to_string(), identity);
-        self.save(&identities)
+        let result = self.save(&identities);
+        drop(lock);
+        result
     }
 
     pub(crate) fn remove(&self, name: &str) -> io::Result<bool> {
         Self::validate_name(name)?;
-        let _lock = DirectoryLock::session(&self.root)?;
+        let lock = DirectoryLock::session(&self.root)?;
         let mut identities = self.load()?;
         let removed = identities.remove(name).is_some();
 
@@ -60,6 +62,7 @@ impl ForgeRegistry {
             self.save(&identities)?;
         }
 
+        drop(lock);
         Ok(removed)
     }
 

@@ -2,7 +2,7 @@ use std::env;
 use std::io;
 
 use bezotcorp_site_communication::{HeaderMap, HeaderName, HeaderValue};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use url::Url;
 
 use crate::invalid_input::invalid_input;

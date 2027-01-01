@@ -4,18 +4,73 @@ use serde::{Deserialize, Serialize};
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum CaseEvent {
-    Response { actor: NodeId, date: String, text: String },
-    Proposal { actor: NodeId, date: String, sanction: Option<String>, reason: String },
-    SubjectReview { actor: NodeId, date: String, contest: bool, text: String },
-    AssignReviewer { actor: NodeId, date: String, reviewer: NodeId },
-    IndependentReview { actor: NodeId, date: String, sanction: Option<String>, reason: String },
-    ReplaceReviewer { actor: NodeId, date: String, reviewer: NodeId, reason: String },
-    Appeal { actor: NodeId, date: String, text: String },
-    AssignAppealReviewer { actor: NodeId, date: String, reviewer: NodeId, reason: String },
-    ReplaceAppealReviewer { actor: NodeId, date: String, reviewer: NodeId, reason: String },
-    AppealReview { actor: NodeId, date: String, sanction: Option<String>, reason: String },
-    Finalized { actor: NodeId, date: String, reason: String },
-    Dismissed { actor: NodeId, date: String, reason: String },
+    Response {
+        actor: NodeId,
+        date: String,
+        text: String,
+    },
+    Proposal {
+        actor: NodeId,
+        date: String,
+        sanction: Option<String>,
+        reason: String,
+    },
+    SubjectReview {
+        actor: NodeId,
+        date: String,
+        contest: bool,
+        text: String,
+    },
+    AssignReviewer {
+        actor: NodeId,
+        date: String,
+        reviewer: NodeId,
+    },
+    IndependentReview {
+        actor: NodeId,
+        date: String,
+        sanction: Option<String>,
+        reason: String,
+    },
+    ReplaceReviewer {
+        actor: NodeId,
+        date: String,
+        reviewer: NodeId,
+        reason: String,
+    },
+    Appeal {
+        actor: NodeId,
+        date: String,
+        text: String,
+    },
+    AssignAppealReviewer {
+        actor: NodeId,
+        date: String,
+        reviewer: NodeId,
+        reason: String,
+    },
+    ReplaceAppealReviewer {
+        actor: NodeId,
+        date: String,
+        reviewer: NodeId,
+        reason: String,
+    },
+    AppealReview {
+        actor: NodeId,
+        date: String,
+        sanction: Option<String>,
+        reason: String,
+    },
+    Finalized {
+        actor: NodeId,
+        date: String,
+        reason: String,
+    },
+    Dismissed {
+        actor: NodeId,
+        date: String,
+        reason: String,
+    },
 }
 
 impl CaseEvent {

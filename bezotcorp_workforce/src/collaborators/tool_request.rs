@@ -62,8 +62,7 @@ impl ToolRequest {
             return Err(invalid_data("Invalid tool request name"));
         }
 
-        if self.reason.is_empty() || self.reason != self.reason.trim() || self.reason.len() > 1024
-        {
+        if self.reason.is_empty() || self.reason != self.reason.trim() || self.reason.len() > 1024 {
             return Err(invalid_data("Invalid tool request reason"));
         }
 

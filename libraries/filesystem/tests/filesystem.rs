@@ -1,4 +1,6 @@
-use bezotcorp_site_filesystem::{Directory, RelativePath, Sha256Digest, WriteOutcome, Binary, File, Json, Ron};
+use bezotcorp_site_filesystem::{
+    Binary, Directory, File, Json, RelativePath, Ron, Sha256Digest, WriteOutcome,
+};
 
 fn path(value: &str) -> RelativePath {
     RelativePath::new(value).unwrap()
@@ -44,10 +46,7 @@ fn copy_does_not_overwrite_existing_file() {
     File::replace(&root, &path("source"), b"source").unwrap();
     File::replace(&root, &path("target"), b"target").unwrap();
 
-    assert!(
-        File::copy_new(&root, &path("source"), &root, &path("target"))
-            .is_err()
-    );
+    assert!(File::copy_new(&root, &path("source"), &root, &path("target")).is_err());
 
     assert_eq!(File::read(&root, &path("target")).unwrap(), b"target");
 }
@@ -128,9 +127,9 @@ fn traverses_and_copies_selected_files() {
     File::replace(&source, &path("nested/data"), b"data").unwrap();
     File::replace(&source, &path("excluded"), b"excluded").unwrap();
 
-    source.copy_files_to(&destination, |entry| {
-        entry != &path("excluded")
-    }).unwrap();
+    source
+        .copy_files_to(&destination, |entry| entry != &path("excluded"))
+        .unwrap();
 
     assert_eq!(
         destination.files(|_| true).unwrap(),
@@ -151,11 +150,9 @@ fn refuses_external_symbolic_link_access() {
     let temporary = tempfile::tempdir().unwrap();
     let external = tempfile::tempdir().unwrap();
 
-    std::fs::write(external.path().join("data"), b"external")
-        .unwrap();
+    std::fs::write(external.path().join("data"), b"external").unwrap();
 
-    symlink(external.path(), temporary.path().join("escape"))
-        .unwrap();
+    symlink(external.path(), temporary.path().join("escape")).unwrap();
 
     let root = Directory::open(temporary.path()).unwrap();
 

@@ -30,14 +30,19 @@ impl ContactIndex {
     }
 
     pub(crate) fn candidate(&self, actor: NodeId, recipient: NodeId, subject: &str) -> bool {
-        self.owner == actor && self.recipient == recipient && self.status == "pending"
+        self.owner == actor
+            && self.recipient == recipient
+            && self.status == "pending"
             && self.summary["subject"].as_str() == Some(subject.trim())
     }
 
-    pub(crate) fn archived(&self) -> bool { self.status != "pending" }
+    pub(crate) fn archived(&self) -> bool {
+        self.status != "pending"
+    }
 
     pub(crate) fn unread(&self, actor: NodeId) -> bool {
-        (self.owner == actor && self.owner_unread) || (self.recipient == actor && self.recipient_unread)
+        (self.owner == actor && self.owner_unread)
+            || (self.recipient == actor && self.recipient_unread)
     }
 
     pub(crate) fn notification(&self, actor: NodeId) -> Option<&str> {

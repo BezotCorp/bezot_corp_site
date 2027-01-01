@@ -52,11 +52,17 @@ fn preview_page_from_stdin(project_root: &Path) -> io::Result<()> {
 
     println!(
         "PREVIEW_ROUTE_FR: {}",
-        preview_route(bezotcorp_site_common::FRENCH_LOCALE, editor.locale(Locale::French).slug())
+        preview_route(
+            bezotcorp_site_common::FRENCH_LOCALE,
+            editor.locale(Locale::French).slug()
+        )
     );
     println!(
         "PREVIEW_ROUTE_EN: {}",
-        preview_route(bezotcorp_site_common::ENGLISH_LOCALE, editor.locale(Locale::English).slug())
+        preview_route(
+            bezotcorp_site_common::ENGLISH_LOCALE,
+            editor.locale(Locale::English).slug()
+        )
     );
 
     run_preview(&preview_root)

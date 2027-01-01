@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use bezotcorp_site_common::{CalendarDate, Timestamp, invalid_data};
 
-use crate::graphs::edges::{EdgeBase, EdgeId};
-use crate::graphs::nodes::NodeId;
 use crate::graphs::edges::legal::contracts::ContractEvent;
 use crate::graphs::edges::legal::contracts::ContractStatus;
+use crate::graphs::edges::{EdgeBase, EdgeId};
+use crate::graphs::nodes::NodeId;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -121,19 +121,23 @@ impl Contract {
     pub fn status_at(&self, date: &str) -> io::Result<Option<ContractStatus>> {
         CalendarDate::parse(date)?;
 
-        Ok(self.events.iter().rev()
+        Ok(self
+            .events
+            .iter()
+            .rev()
             .find(|event| event.date() <= date)
             .map(|event| event.status()))
     }
 
-    pub fn is_effective_at(
-        &self,
-        date: &str,
-    ) -> io::Result<bool> {
+    pub fn is_effective_at(&self, date: &str) -> io::Result<bool> {
         CalendarDate::parse(date)?;
 
         if date < self.starts_at.as_str()
-            || self.ends_at.as_ref().map(CalendarDate::as_str).is_some_and(|end| date > end)
+            || self
+                .ends_at
+                .as_ref()
+                .map(CalendarDate::as_str)
+                .is_some_and(|end| date > end)
         {
             return Ok(false);
         }
@@ -150,7 +154,9 @@ impl Contract {
         self.validate()?;
         CalendarDate::parse(date)?;
 
-        let previous = self.events.last()
+        let previous = self
+            .events
+            .last()
             .ok_or_else(|| invalid_data("Missing contract history"))?;
 
         if !previous.status().permits_transition(status) {
@@ -161,7 +167,12 @@ impl Contract {
             return Err(invalid_data("Contract history cannot move backwards"));
         }
 
-        if self.ends_at.as_ref().map(CalendarDate::as_str).is_some_and(|end| date > end) {
+        if self
+            .ends_at
+            .as_ref()
+            .map(CalendarDate::as_str)
+            .is_some_and(|end| date > end)
+        {
             return Err(invalid_data("Contract has expired"));
         }
 
@@ -169,25 +180,25 @@ impl Contract {
             return Err(invalid_data("Contract history capacity exceeded"));
         }
 
-        self.events.push(
-            ContractEvent::new(self.id(), self.events.len(), status, date, reason)?,
-        );
+        self.events.push(ContractEvent::new(
+            self.id(),
+            self.events.len(),
+            status,
+            date,
+            reason,
+        )?);
 
         Ok(())
     }
 
     pub fn validate(&self) -> io::Result<()> {
-
-        if let Some(end) = &self.ends_at {
-
-            if end < &self.starts_at {
-                return Err(invalid_data("Invalid contract validity period"));
-            }
+        if let Some(end) = &self.ends_at
+            && end < &self.starts_at
+        {
+            return Err(invalid_data("Invalid contract validity period"));
         }
 
-        if self.terms.trim().is_empty()
-            || self.terms.len() > 65536
-        {
+        if self.terms.trim().is_empty() || self.terms.len() > 65536 {
             return Err(invalid_data("Invalid contract terms"));
         }
 
@@ -205,18 +216,25 @@ impl Contract {
             }
             if sequence > 0 {
                 let previous = &self.events[sequence - 1];
-                if !previous.status().permits_transition(event.status()) || event.date() < previous.date() {
+                if !previous.status().permits_transition(event.status())
+                    || event.date() < previous.date()
+                {
                     return Err(invalid_data("Invalid contract history transition"));
                 }
             }
             event.validate()?;
             if event.contract_id() != self.id() || event.sequence() != sequence {
-                return Err(invalid_data("Invalid contract decision identity or sequence"));
+                return Err(invalid_data(
+                    "Invalid contract decision identity or sequence",
+                ));
             }
 
-            if self.ends_at.as_ref().map(CalendarDate::as_str).is_some_and(
-                |end| event.date() > end,
-            ) {
+            if self
+                .ends_at
+                .as_ref()
+                .map(CalendarDate::as_str)
+                .is_some_and(|end| event.date() > end)
+            {
                 return Err(invalid_data("Invalid contract event"));
             }
         }

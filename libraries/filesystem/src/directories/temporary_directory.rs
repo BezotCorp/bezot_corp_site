@@ -97,7 +97,9 @@ impl TemporaryDirectory {
     }
 
     pub fn directory(&self) -> &Directory {
-        self.directory.as_ref().expect("temporary directory is being dropped")
+        self.directory
+            .as_ref()
+            .expect("temporary directory is being dropped")
     }
 
     /// Removes directories created by [`TemporaryDirectory::create`] with
@@ -110,17 +112,13 @@ impl TemporaryDirectory {
     pub fn remove_abandoned(prefix: &str) -> Result<usize> {
         validate_prefix(prefix)?;
 
-        let parent = Dir::open_ambient_dir(
-            std::env::temp_dir(),
-            ambient_authority(),
-        )?;
+        let parent = Dir::open_ambient_dir(std::env::temp_dir(), ambient_authority())?;
         let _coordination = lock_coordination(&parent)?;
-        let mut removed = usize::from(
-            resume_cleanup(&parent)?
-                .is_some_and(|name| name.starts_with(prefix)),
-        );
+        let mut removed =
+            usize::from(resume_cleanup(&parent)?.is_some_and(|name| name.starts_with(prefix)));
 
-        let names = parent.entries()?
+        let names = parent
+            .entries()?
             .map(|entry| entry.map(|entry| entry.file_name()))
             .collect::<std::io::Result<Vec<_>>>()?;
 
@@ -198,9 +196,9 @@ fn lock_coordination(parent: &Dir) -> Result<File> {
 }
 
 fn remove_owned_directory(parent: &Dir, name: &OsString) -> Result<()> {
-    let name = name.to_str().ok_or_else(|| {
-        Error::InvalidPath(PathBuf::from(name))
-    })?;
+    let name = name
+        .to_str()
+        .ok_or_else(|| Error::InvalidPath(PathBuf::from(name)))?;
 
     validate_prefix(name)?;
 
@@ -258,11 +256,7 @@ fn validate_prefix(prefix: &str) -> Result<()> {
     let mut components = path.components();
 
     match (components.next(), components.next()) {
-        (Some(Component::Normal(name)), None)
-            if name == path.as_os_str() =>
-        {
-            Ok(())
-        }
+        (Some(Component::Normal(name)), None) if name == path.as_os_str() => Ok(()),
         _ => Err(Error::InvalidPath(path.to_path_buf())),
     }
 }

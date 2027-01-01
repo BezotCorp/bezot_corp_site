@@ -1,27 +1,27 @@
 {
-	"slug": "contact",
-	"seo": {
-		"title": "Contact - BezotCorp",
-		"description": "Contact BezotCorp for a question, idea, or software project.",
-		"robots": "index, follow",
-		"ogTitle": "Contact - BezotCorp",
-		"ogDescription": "Have a question, idea, or software project? Contact BezotCorp.",
-		"ogImage": "/og/bezotcorp-default.png"
-	},
-	"blocks": [
-		{
-			"type": "hero",
-			"props": {
-				"title": "Contact",
-				"subtitle": "Have a question, idea, or project?"
-			}
-		},
-		{
-			"type": "mail_link",
-			"props": {
-				"email": "contact@bezotcorp.com",
-				"label": "Send an email"
-			}
-		}
-	]
+  "slug": "contact",
+  "seo": {
+    "title": "Contact - BezotCorp",
+    "description": "Contact BezotCorp for a question, idea, or software project.",
+    "robots": "index, follow",
+    "ogTitle": "Contact - BezotCorp",
+    "ogDescription": "Have a question, idea, or software project? Contact BezotCorp.",
+    "ogImage": "/og/bezotcorp-default.png"
+  },
+  "blocks": [
+    {
+      "type": "hero",
+      "props": {
+        "title": "Contact",
+        "subtitle": "Have a question, idea, or project?"
+      }
+    },
+    {
+      "type": "mail_link",
+      "props": {
+        "email": "contact@bezotcorp.com",
+        "label": "Send an email"
+      }
+    }
+  ]
 }

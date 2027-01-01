@@ -1,4 +1,3 @@
-
 use crate::preview_runner::{build_preview_root, preview_route};
 use crate::tests::support::temporary_project_root;
 
@@ -24,16 +23,24 @@ fn copies_the_project_excluding_install_and_build_output() {
     let project_root = temporary_project_root("source_for_preview_test");
     crate::tests::support::create_directory(project_root.join("content")).unwrap();
     crate::tests::support::write_file(project_root.join("content/index.json"), "{}").unwrap();
-    crate::tests::support::create_directory(project_root.join("node_modules/some-package")).unwrap();
-    crate::tests::support::write_file(project_root.join("node_modules/some-package/index.js"), "").unwrap();
+    crate::tests::support::create_directory(project_root.join("node_modules/some-package"))
+        .unwrap();
+    crate::tests::support::write_file(project_root.join("node_modules/some-package/index.js"), "")
+        .unwrap();
     crate::tests::support::create_directory(project_root.join("prebuild/dist")).unwrap();
     crate::tests::support::write_file(project_root.join("prebuild/dist/index.html"), "").unwrap();
 
     let preview_root = build_preview_root(&project_root).unwrap();
 
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(&preview_root.join("content/index.json")));
-    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&preview_root.join("node_modules")));
-    assert!(!bezotcorp_site_filesystem::PathOperations::exists(&preview_root.join("prebuild")));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        preview_root.join("content/index.json")
+    ));
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(
+        preview_root.join("node_modules")
+    ));
+    assert!(!bezotcorp_site_filesystem::PathOperations::exists(
+        preview_root.join("prebuild")
+    ));
 
     crate::tests::support::remove_directory(project_root).unwrap();
     crate::tests::support::remove_directory(preview_root).unwrap();

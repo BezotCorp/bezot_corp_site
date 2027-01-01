@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, io, path::Path};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 use bezotcorp_site_filesystem::{Directory, File, FileLock, RelativePath};
@@ -61,18 +61,12 @@ pub(crate) enum Experience {
 }
 
 impl Experience {
-    pub(crate) fn record(
-        self,
-        directory: &Path,
-    ) -> io::Result<()> {
+    pub(crate) fn record(self, directory: &Path) -> io::Result<()> {
         let _lock = FileLock::acquire(&directory.join("experiences.lock"))?;
 
         let mut experiences = Self::load(directory)?;
 
-        if experiences
-            .iter()
-            .any(|previous| self.duplicates(previous))
-        {
+        if experiences.iter().any(|previous| self.duplicates(previous)) {
             return Ok(());
         }
 
@@ -80,16 +74,13 @@ impl Experience {
             .iter()
             .any(|previous| self.conflicts_with(previous))
         {
-            return Err(io::Error::other(
-                "Conflicting collaborator experience",
-            ));
+            return Err(io::Error::other("Conflicting collaborator experience"));
         }
 
         experiences.push(self);
 
         if experiences.len() > MAXIMUM_EXPERIENCES {
-            let remove =
-                experiences.len() - MAXIMUM_EXPERIENCES;
+            let remove = experiences.len() - MAXIMUM_EXPERIENCES;
 
             experiences.drain(0..remove);
         }
@@ -123,8 +114,8 @@ impl Experience {
                 return Err(invalid_data("Invalid organizational experience directory"));
             }
 
-            let mut partitions = std::fs::read_dir(&organizations)?
-                .collect::<Result<Vec<_>, _>>()?;
+            let mut partitions =
+                std::fs::read_dir(&organizations)?.collect::<Result<Vec<_>, _>>()?;
             partitions.sort_by_key(|entry| entry.file_name());
 
             for partition in partitions {
@@ -132,7 +123,9 @@ impl Experience {
                     return Err(invalid_data("Invalid organizational experience partition"));
                 }
 
-                let origin = partition.file_name().into_string()
+                let origin = partition
+                    .file_name()
+                    .into_string()
                     .map_err(|_| invalid_data("Invalid organization identifier"))?;
                 bezotcorp_common_graph::NodeId::parse(&origin)?;
                 let journal = Self::context(&partition.path(), &scope)?;
@@ -152,9 +145,7 @@ impl Experience {
     }
 
     fn rank_recent(recent: &mut Vec<Value>) {
-        recent.sort_by(|left, right| {
-            right["date"].as_str().cmp(&left["date"].as_str())
-        });
+        recent.sort_by(|left, right| right["date"].as_str().cmp(&left["date"].as_str()));
         recent.truncate(CONTEXT_EXPERIENCES);
     }
 
@@ -174,10 +165,7 @@ impl Experience {
             .iter()
             .rev()
             .take(CONTEXT_EXPERIENCES)
-            .map(|experience| {
-                serde_json::to_value(experience)
-                    .map_err(invalid_data)
-            })
+            .map(|experience| serde_json::to_value(experience).map_err(invalid_data))
             .collect::<io::Result<Vec<_>>>()?;
 
         Ok(json!({
@@ -196,37 +184,26 @@ impl Experience {
 
         let content = File::read_bounded(&directory, &path, MAXIMUM_STORAGE_BYTES)?;
 
-        let experiences: Vec<Self> =
-            serde_json::from_slice(&content).map_err(invalid_data)?;
+        let experiences: Vec<Self> = serde_json::from_slice(&content).map_err(invalid_data)?;
 
         if experiences.len() > MAXIMUM_EXPERIENCES {
-            return Err(invalid_data(
-                "Too many collaborator experiences",
-            ));
+            return Err(invalid_data("Too many collaborator experiences"));
         }
 
         Ok(experiences)
     }
 
-    fn save(
-        directory: &Path,
-        experiences: &[Self],
-    ) -> io::Result<()> {
+    fn save(directory: &Path, experiences: &[Self]) -> io::Result<()> {
         let directory = Directory::open(directory)?;
         let path = RelativePath::new("experiences.json")?;
 
-        let content =
-            serde_json::to_vec_pretty(experiences)
-                .map_err(invalid_data)?;
+        let content = serde_json::to_vec_pretty(experiences).map_err(invalid_data)?;
 
         if content.len() > MAXIMUM_STORAGE_BYTES {
-            return Err(invalid_data(
-                "Experience storage limit exceeded",
-            ));
+            return Err(invalid_data("Experience storage limit exceeded"));
         }
 
-        File::replace(&directory, &path, &content)
-            .map_err(io::Error::from)
+        File::replace(&directory, &path, &content).map_err(io::Error::from)
     }
 
     fn duplicates(&self, previous: &Self) -> bool {
@@ -240,9 +217,10 @@ impl Experience {
                     operation_id: Some(previous_id),
                     ..
                 },
-            ) => id == previous_id
-                && serde_json::to_value(self).ok()
-                    == serde_json::to_value(previous).ok(),
+            ) => {
+                id == previous_id
+                    && serde_json::to_value(self).ok() == serde_json::to_value(previous).ok()
+            }
 
             (
                 Self::ContributionSubmitted {
@@ -262,10 +240,7 @@ impl Experience {
             }
 
             (
-                Self::HrRequestSubmitted {
-                    request_id,
-                    ..
-                },
+                Self::HrRequestSubmitted { request_id, .. },
                 Self::HrRequestSubmitted {
                     request_id: previous_id,
                     ..
@@ -274,24 +249,16 @@ impl Experience {
 
             (
                 Self::HrRequestResolved {
-                    request_id,
-                    status,
-                    ..
+                    request_id, status, ..
                 },
                 Self::HrRequestResolved {
                     request_id: previous_id,
                     status: previous_status,
                     ..
                 },
-            ) => {
-                request_id == previous_id
-                    && status == previous_status
-            }
+            ) => request_id == previous_id && status == previous_status,
 
-            (
-                Self::Initialized { .. },
-                Self::Initialized { .. },
-            ) => true,
+            (Self::Initialized { .. }, Self::Initialized { .. }) => true,
 
             _ => false,
         }
@@ -321,10 +288,7 @@ impl Experience {
                     pull_request: previous_request,
                     ..
                 },
-            ) => {
-                article_id == previous_article
-                    || pull_request == previous_request
-            }
+            ) => article_id == previous_article || pull_request == previous_request,
 
             _ => false,
         }

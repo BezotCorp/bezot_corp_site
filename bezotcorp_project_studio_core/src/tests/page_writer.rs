@@ -1,4 +1,3 @@
-
 use bezotcorp_site_common::{Locale, PageEditorState, PageField};
 use serde_json::Value;
 
@@ -24,9 +23,15 @@ fn saves_page_and_registers_it_in_pages_index() {
     save_page(&project_root, &editor).unwrap();
 
     let page_dir = project_root.join("content/pages/about");
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(&page_dir.join("index.json")));
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(&page_dir.join("fr-fr.json")));
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(&page_dir.join("en-us.json")));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        page_dir.join("index.json")
+    ));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        page_dir.join("fr-fr.json")
+    ));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        page_dir.join("en-us.json")
+    ));
 
     let index = read_json(&project_root.join("content/pages/index.json")).unwrap();
     let page_ids = index.get("pageIds").and_then(Value::as_array).unwrap();

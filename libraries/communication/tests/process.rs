@@ -25,14 +25,9 @@ async fn captures_both_output_streams() {
     let process = command("printf output; printf diagnostic >&2");
 
     #[cfg(windows)]
-    let process = command(
-        "[Console]::Write('output'); [Console]::Error.Write('diagnostic')",
-    );
+    let process = command("[Console]::Write('output'); [Console]::Error.Write('diagnostic')");
 
-    let output = process
-        .capture(b"", DEADLINE, 1024)
-        .await
-        .unwrap();
+    let output = process.capture(b"", DEADLINE, 1024).await.unwrap();
 
     assert!(output.is_success());
     assert_eq!(output.stdout(), b"output");
@@ -73,9 +68,7 @@ async fn sends_input_and_receives_output() {
     let process = ProcessCommand::new("cat");
 
     #[cfg(windows)]
-    let process = command(
-        "[Console]::Write([Console]::In.ReadToEnd())",
-    );
+    let process = command("[Console]::Write([Console]::In.ReadToEnd())");
 
     let output = process
         .capture(b"communication", DEADLINE, 1024)

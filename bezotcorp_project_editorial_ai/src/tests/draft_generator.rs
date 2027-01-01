@@ -2,8 +2,7 @@ use bezotcorp_site_common::Locale;
 use serde_json::json;
 
 use crate::draft_generator::{
-    build_editor, build_editorial_prompt, editor_from_value,
-    unescape_html_entities,
+    build_editor, build_editorial_prompt, editor_from_value, unescape_html_entities,
 };
 
 #[test]
@@ -41,12 +40,18 @@ fn builds_an_editor_state_from_a_well_formed_model_reply() {
             "Paragraphe FR deux".to_string()
         ]
     );
-    assert_eq!(editor.locale(Locale::English).title(), "AI Editorial: Title EN");
+    assert_eq!(
+        editor.locale(Locale::English).title(),
+        "AI Editorial: Title EN"
+    );
     assert_eq!(
         editor.locale(Locale::English).subtitle(),
         "AI-generated, reviewed, and published by BezotCorp."
     );
-    assert_eq!(editor.locale(Locale::English).paragraphs(), vec!["Paragraph EN".to_string()]);
+    assert_eq!(
+        editor.locale(Locale::English).paragraphs(),
+        vec!["Paragraph EN".to_string()]
+    );
 }
 
 #[test]
@@ -100,7 +105,6 @@ fn rejects_a_reply_missing_a_locale() {
     assert!(editor_from_value(value).is_err());
 }
 
-
 #[test]
 fn assisted_draft_has_no_editorial_branding() {
     let value = json!({
@@ -128,10 +132,7 @@ fn assisted_draft_has_no_editorial_branding() {
 
 #[test]
 fn editorial_prompt_allows_free_subject_selection() {
-    let prompt = build_editorial_prompt(
-        Some("Une identité éditoriale personnelle."),
-        None,
-    );
+    let prompt = build_editorial_prompt(Some("Une identité éditoriale personnelle."), None);
 
     assert!(prompt.contains("Une identité éditoriale personnelle."));
     assert!(prompt.contains("Choisis librement ton sujet"));
@@ -139,10 +140,7 @@ fn editorial_prompt_allows_free_subject_selection() {
 
 #[test]
 fn editorial_prompt_accepts_a_proposed_subject() {
-    let prompt = build_editorial_prompt(
-        None,
-        Some("La pérennité des logiciels libres"),
-    );
+    let prompt = build_editorial_prompt(None, Some("La pérennité des logiciels libres"));
 
     assert!(prompt.contains("La pérennité des logiciels libres"));
 }

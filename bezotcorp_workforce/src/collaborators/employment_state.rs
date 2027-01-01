@@ -3,7 +3,7 @@ use std::{collections::BTreeSet, io, path::Path};
 use crate::collaborators::Experience;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
@@ -44,8 +44,7 @@ impl EmploymentState {
 
         let content = File::read(&storage, &path)?;
 
-        let state: Self =
-            serde_json::from_slice(&content).map_err(invalid_data)?;
+        let state: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
         state.validate()?;
 
@@ -116,7 +115,9 @@ impl EmploymentState {
             scope: BTreeSet::new(),
             status: state.status.clone(),
             reason: state.reason.clone().unwrap_or_default(),
-        }).record(directory) {
+        })
+        .record(directory)
+        {
             eprintln!("work status experience recording failed: {error}");
         }
 
@@ -130,12 +131,10 @@ impl EmploymentState {
 
         bezotcorp_site_common::CalendarDate::parse(&self.updated_at)?;
 
-        if let Some(reason) = &self.reason {
-            if reason.trim().is_empty() || reason.len() > 2048 {
-                return Err(invalid_data(
-                    "Invalid work status reason",
-                ));
-            }
+        if let Some(reason) = &self.reason
+            && (reason.trim().is_empty() || reason.len() > 2048)
+        {
+            return Err(invalid_data("Invalid work status reason"));
         }
 
         Ok(())
@@ -147,10 +146,8 @@ impl EmploymentState {
         let storage = Directory::open(directory)?;
         let path = RelativePath::new("employment-state.json")?;
 
-        let content =
-            serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
-        File::replace(&storage, &path, &content)
-            .map_err(io::Error::from)
+        File::replace(&storage, &path, &content).map_err(io::Error::from)
     }
 }

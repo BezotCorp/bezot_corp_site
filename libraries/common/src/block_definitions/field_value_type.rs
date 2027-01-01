@@ -16,7 +16,9 @@ impl FieldValueType {
             Self::String => Self::is_filled(value),
             Self::HttpsUrl => {
                 Self::is_filled(value)
-                    && value.as_str().is_some_and(|url| url.starts_with("https://"))
+                    && value
+                        .as_str()
+                        .is_some_and(|url| url.starts_with("https://"))
             }
             Self::PositiveInteger => value.as_u64().is_some_and(|number| number > 0),
             Self::Boolean => value.is_boolean(),

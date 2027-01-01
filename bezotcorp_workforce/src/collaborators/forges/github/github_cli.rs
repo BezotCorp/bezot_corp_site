@@ -1,7 +1,7 @@
 use std::{io, path::PathBuf};
 
-use bezotcorp_site_communication::{locate_executable, ProcessCommand};
 use crate::collaborators::forges::ProcessText;
+use bezotcorp_site_communication::{ProcessCommand, locate_executable};
 
 pub(crate) struct GitHubCli {
     root: PathBuf,
@@ -41,5 +41,4 @@ impl GitHubCli {
 
         ProcessText::new(command, "gh").run()
     }
-
 }

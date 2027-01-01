@@ -4,8 +4,8 @@ use bezotcorp_site_common::{CalendarDate, Timestamp, invalid_input};
 use serde_json::{Value, json};
 
 use crate::operations::{
-    AdministrativeAct, AssignmentKind, AuthorizationOperations, DecisionOperations, OrganizationalOperations,
-    ValidityPeriod, require_no_retroactive_date,
+    AdministrativeAct, AssignmentKind, AuthorizationOperations, DecisionOperations,
+    OrganizationalOperations, ValidityPeriod, require_no_retroactive_date,
 };
 use crate::{EdgeId, GraphDocument, NodeId, Transaction, TypeqlLiteral};
 
@@ -32,7 +32,8 @@ impl<'a> AssignmentOperations<'a> {
     ) -> Result<EdgeId, Box<dyn Error>> {
         require_no_retroactive_date(period.starts_at())?;
         period.require_not_before(date)?;
-        self.assign(act, kind, collaborator, target, period, date).await
+        self.assign(act, kind, collaborator, target, period, date)
+            .await
     }
 
     /// Allows an effective date before the recording date.
@@ -45,7 +46,8 @@ impl<'a> AssignmentOperations<'a> {
         period: &ValidityPeriod,
         date: &CalendarDate,
     ) -> Result<EdgeId, Box<dyn Error>> {
-        self.assign(act, kind, collaborator, target, period, date).await
+        self.assign(act, kind, collaborator, target, period, date)
+            .await
     }
 
     async fn assign(
@@ -84,7 +86,8 @@ impl<'a> AssignmentOperations<'a> {
     ) -> Result<(), Box<dyn Error>> {
         require_no_retroactive_date(period.starts_at())?;
         period.require_not_before(date)?;
-        self.replace_positions(act, id, collaborator, replaced, position, period, date).await
+        self.replace_positions(act, id, collaborator, replaced, position, period, date)
+            .await
     }
 
     /// Allows an effective date before the recording date.
@@ -99,7 +102,8 @@ impl<'a> AssignmentOperations<'a> {
         period: &ValidityPeriod,
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
-        self.replace_positions(act, id, collaborator, replaced, position, period, date).await
+        self.replace_positions(act, id, collaborator, replaced, position, period, date)
+            .await
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -113,7 +117,12 @@ impl<'a> AssignmentOperations<'a> {
         period: &ValidityPeriod,
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
-        if replaced.iter().collect::<std::collections::BTreeSet<_>>().len() != replaced.len() {
+        if replaced
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            != replaced.len()
+        {
             return Err(invalid_input("Duplicate replaced position assignment").into());
         }
 
@@ -122,13 +131,20 @@ impl<'a> AssignmentOperations<'a> {
         }
 
         let active = AuthorizationOperations::new(self.transaction)
-            .positions(Some(act.organization()), Some(collaborator), period.starts_at())
+            .positions(
+                Some(act.organization()),
+                Some(collaborator),
+                period.starts_at(),
+            )
             .await?;
-        let held = active.iter()
+        let held = active
+            .iter()
             .map(|document| document.edge_id("assignment_id"))
             .collect::<io::Result<std::collections::BTreeSet<_>>>()?;
         if replaced.iter().any(|previous| !held.contains(previous)) {
-            return Err(Self::missing("Replaced position is not held on the effective date"));
+            return Err(Self::missing(
+                "Replaced position is not held on the effective date",
+            ));
         }
 
         for previous in replaced {
@@ -367,7 +383,8 @@ impl<'a> AssignmentOperations<'a> {
     ) -> Result<EdgeId, Box<dyn Error>> {
         require_no_retroactive_date(period.starts_at())?;
         period.require_not_before(date)?;
-        self.exclude(act, collaborator, assignment, responsibility, period, date).await
+        self.exclude(act, collaborator, assignment, responsibility, period, date)
+            .await
     }
 
     /// Allows an effective date before the recording date.
@@ -380,7 +397,8 @@ impl<'a> AssignmentOperations<'a> {
         period: &ValidityPeriod,
         date: &CalendarDate,
     ) -> Result<EdgeId, Box<dyn Error>> {
-        self.exclude(act, collaborator, assignment, responsibility, period, date).await
+        self.exclude(act, collaborator, assignment, responsibility, period, date)
+            .await
     }
 
     async fn exclude(
@@ -400,12 +418,10 @@ impl<'a> AssignmentOperations<'a> {
             .into());
         }
 
-
         // Same principle as the assignments: see `insert`.
         let rank = self.exclusion_count(assignment, responsibility).await?;
-        let key = TypeqlLiteral::string(&format!(
-            "exclusion/{assignment}/{responsibility}/{rank}",
-        ))?;
+        let key =
+            TypeqlLiteral::string(&format!("exclusion/{assignment}/{responsibility}/{rank}",))?;
         let id = EdgeId::new();
         let identifier = TypeqlLiteral::edge(id);
         let organization = TypeqlLiteral::node(act.organization());
@@ -434,12 +450,17 @@ impl<'a> AssignmentOperations<'a> {
 
         // A position may be reachable through several services. Verify
         // membership separately so those paths cannot multiply the insert.
-        let membership = self.transaction.documents(&format!(
-            "match {matching} {} fetch {{ \"id\": $assignment.graph-id }};",
-            AuthorizationOperations::position_membership(period.starts_at()),
-        )).await?;
+        let membership = self
+            .transaction
+            .documents(&format!(
+                "match {matching} {} fetch {{ \"id\": $assignment.graph-id }};",
+                AuthorizationOperations::position_membership(period.starts_at()),
+            ))
+            .await?;
         if membership.is_empty() {
-            return Err(Self::missing("Position assignment or mandatory responsibility not found for this period"));
+            return Err(Self::missing(
+                "Position assignment or mandatory responsibility not found for this period",
+            ));
         }
 
         let repeated = self
@@ -471,7 +492,14 @@ impl<'a> AssignmentOperations<'a> {
             .await?;
 
         DecisionOperations::new(self.transaction)
-            .record_dated(act, "exclude", "responsibility-exclusion", &identifier, period.starts_at(), None)
+            .record_dated(
+                act,
+                "exclude",
+                "responsibility-exclusion",
+                &identifier,
+                period.starts_at(),
+                None,
+            )
             .await?;
 
         Ok(id)
@@ -557,10 +585,8 @@ impl<'a> AssignmentOperations<'a> {
         let rank = self
             .assignment_count(act.organization(), kind, target)
             .await?;
-        let key = TypeqlLiteral::string(&format!(
-            "{label}/{}/{target}/{rank}",
-            act.organization(),
-        ))?;
+        let key =
+            TypeqlLiteral::string(&format!("{label}/{}/{target}/{rank}", act.organization(),))?;
         let organization = TypeqlLiteral::node(act.organization());
         let person = TypeqlLiteral::node(collaborator);
         let target = TypeqlLiteral::node(target);
@@ -701,9 +727,12 @@ impl<'a> AssignmentOperations<'a> {
              not {{ $record has ends-at $end; $end < {effective_date}; }};"
         );
 
-        let records = self.transaction.documents(&format!(
-            "match {matching} fetch {{ \"revoked_at\": $record.revoked-at }};"
-        )).await?;
+        let records = self
+            .transaction
+            .documents(&format!(
+                "match {matching} fetch {{ \"revoked_at\": $record.revoked-at }};"
+            ))
+            .await?;
         let [record] = records.as_slice() else {
             return Err(Self::missing(missing));
         };
@@ -733,7 +762,14 @@ impl<'a> AssignmentOperations<'a> {
             .await?;
 
         DecisionOperations::new(self.transaction)
-            .record_dated(act, decision, relation, &identifier, date, previous.as_ref())
+            .record_dated(
+                act,
+                decision,
+                relation,
+                &identifier,
+                date,
+                previous.as_ref(),
+            )
             .await
     }
 

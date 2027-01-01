@@ -5,13 +5,13 @@ use bezotcorp_site_common::CommandMode;
 use bezotcorp_site_filesystem::{Directory, RelativePath};
 
 use crate::assembly::AssemblyReport;
-use crate::publication_files::PublicationFiles;
 use crate::check_input::CheckInput;
 use crate::confined_directory::reject_symbolic_links;
-use crate::external_command::{run_pnpm, serve_pnpm};
 use crate::dist_snapshot::DistSnapshot;
+use crate::external_command::{run_pnpm, serve_pnpm};
 use crate::output_checks::OutputChecks;
 use crate::output_invariants::OutputInvariants;
+use crate::publication_files::PublicationFiles;
 use crate::render_engine::RenderEngine;
 use crate::site_finalizer::SiteFinalizer;
 
@@ -68,12 +68,8 @@ fn prepare_final_site(
     let manifest = rendered?;
     cleanup?;
 
-    let (routes, publication) = SiteFinalizer::finalize(
-        &dist_dir,
-        &manifest,
-        report.content(),
-        publication_files,
-    )?;
+    let (routes, publication) =
+        SiteFinalizer::finalize(&dist_dir, &manifest, report.content(), publication_files)?;
     println!("Prerender complete ({routes} routes)");
 
     let invariants = OutputInvariants::read(project_root)?;
@@ -85,9 +81,7 @@ fn prepare_final_site(
         content: report.content(),
     })?;
 
-    if let (Some(files), Some(state)) =
-        (publication_files, publication.as_ref())
-    {
+    if let (Some(files), Some(state)) = (publication_files, publication.as_ref()) {
         files.write(state)?;
     }
 

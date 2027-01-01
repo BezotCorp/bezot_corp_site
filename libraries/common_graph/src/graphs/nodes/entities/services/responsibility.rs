@@ -73,8 +73,7 @@ impl<'de> Deserialize<'de> for Responsibility {
 
         let value = Representation::deserialize(deserializer)?;
 
-        Self::validate_name(&value.name)
-            .map_err(serde::de::Error::custom)?;
+        Self::validate_name(&value.name).map_err(serde::de::Error::custom)?;
 
         Ok(Self {
             base: value.base,

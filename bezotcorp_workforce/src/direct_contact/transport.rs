@@ -1,7 +1,10 @@
 use std::{
     io::{self, Read, Write},
     net::Shutdown,
-    os::unix::{fs::{FileTypeExt, MetadataExt}, net::UnixStream},
+    os::unix::{
+        fs::{FileTypeExt, MetadataExt},
+        net::UnixStream,
+    },
     path::Path,
     time::{Duration, Instant},
 };
@@ -18,7 +21,10 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) struct Transport;
 
 impl Transport {
-    pub(crate) fn serve(path: &Path, mut execute: impl FnMut(Request) -> io::Result<Value>) -> io::Result<()> {
+    pub(crate) fn serve(
+        path: &Path,
+        mut execute: impl FnMut(Request) -> io::Result<Value>,
+    ) -> io::Result<()> {
         let (listener, _socket) = SocketGuard::bind(path)?;
 
         for incoming in listener.incoming() {
@@ -28,15 +34,19 @@ impl Transport {
                 Err(error) => return Err(error),
             };
             let response = match Self::receive(&mut stream)
-                .and_then(|bytes| serde_json::from_slice::<Request>(&bytes)
-                    .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "Invalid request")))
+                .and_then(|bytes| {
+                    serde_json::from_slice::<Request>(&bytes)
+                        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "Invalid request"))
+                })
                 .and_then(&mut execute)
             {
                 Ok(result) => json!({ "success": true, "result": result }),
                 Err(error) => {
                     let code = match error.kind() {
                         io::ErrorKind::PermissionDenied => "not_authorized",
-                        io::ErrorKind::InvalidInput | io::ErrorKind::InvalidData => "invalid_request",
+                        io::ErrorKind::InvalidInput | io::ErrorKind::InvalidData => {
+                            "invalid_request"
+                        }
                         _ => "request_unavailable",
                     };
                     json!({ "success": false, "error": code })
@@ -47,7 +57,10 @@ impl Transport {
                     let _ = Self::send(&mut stream, &bytes);
                 }
                 _ => {
-                    let _ = Self::send(&mut stream, br#"{"success":false,"error":"request_unavailable"}"#);
+                    let _ = Self::send(
+                        &mut stream,
+                        br#"{"success":false,"error":"request_unavailable"}"#,
+                    );
                 }
             }
         }
@@ -60,7 +73,10 @@ impl Transport {
         Self::require_socket(path, owner)?;
 
         let mut request = Vec::new();
-        io::stdin().lock().take((MAXIMUM_FRAME_BYTES + 1) as u64).read_to_end(&mut request)?;
+        io::stdin()
+            .lock()
+            .take((MAXIMUM_FRAME_BYTES + 1) as u64)
+            .read_to_end(&mut request)?;
         if request.is_empty() || request.len() > MAXIMUM_FRAME_BYTES {
             return Err(io::Error::other("Invalid direct contact request size"));
         }
@@ -79,11 +95,15 @@ impl Transport {
     }
 
     pub(crate) fn require_socket(path: &Path, owner: u32) -> io::Result<()> {
-        let parent = path.parent().ok_or_else(|| io::Error::other("Missing socket directory"))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| io::Error::other("Missing socket directory"))?;
         Storage::require_directory(parent, owner)?;
         let metadata = path.symlink_metadata()?;
-        if parent.symlink_metadata()?.uid() != owner || metadata.uid() != owner
-            || !metadata.file_type().is_socket() || metadata.mode() & 0o007 != 0
+        if parent.symlink_metadata()?.uid() != owner
+            || metadata.uid() != owner
+            || !metadata.file_type().is_socket()
+            || metadata.mode() & 0o007 != 0
         {
             return Err(io::Error::other("Untrusted direct contact socket"));
         }
@@ -110,7 +130,10 @@ impl Transport {
                 break;
             }
             if bytes.len() + count > MAXIMUM_FRAME_BYTES {
-                return Err(io::Error::new(io::ErrorKind::InvalidInput, "Direct contact frame too large"));
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Direct contact frame too large",
+                ));
             }
             bytes.extend_from_slice(&buffer[..count]);
         }
@@ -127,7 +150,10 @@ impl Transport {
             stream.set_write_timeout(Some(Self::remaining(deadline)?))?;
             let count = stream.write(&bytes[sent..])?;
             if count == 0 {
-                return Err(io::Error::new(io::ErrorKind::WriteZero, "Direct contact connection closed"));
+                return Err(io::Error::new(
+                    io::ErrorKind::WriteZero,
+                    "Direct contact connection closed",
+                ));
             }
             sent += count;
         }
@@ -137,7 +163,10 @@ impl Transport {
     fn remaining(deadline: Instant) -> io::Result<Duration> {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
-            return Err(io::Error::new(io::ErrorKind::TimedOut, "Direct contact transport timed out"));
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "Direct contact transport timed out",
+            ));
         }
         Ok(remaining)
     }

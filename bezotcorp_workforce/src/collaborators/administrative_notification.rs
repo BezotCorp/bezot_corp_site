@@ -80,7 +80,7 @@ impl AdministrativeNotification {
         fs::create_dir_all(&directory)?;
 
         let storage = Directory::open(&directory)?;
-        let path = RelativePath::new(&self.file_name())?;
+        let path = RelativePath::new(self.file_name())?;
         let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
         File::replace(&storage, &path, &content).map_err(io::Error::from)
@@ -142,8 +142,8 @@ impl AdministrativeNotification {
         let mut outcome = Ok(());
 
         for name in names {
-            let delivered = Self::load(&storage, &name)
-                .and_then(|notification| notification.recover(registry));
+            let delivered =
+                Self::load(&storage, &name).and_then(|notification| notification.recover(registry));
 
             if let Err(error) = delivered {
                 outcome = Err(io::Error::new(error.kind(), format!("{name}: {error}")));
@@ -165,7 +165,9 @@ impl AdministrativeNotification {
 
         let notification: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
         if notification.file_name() != name {
-            return Err(invalid_data("Administrative notification identifier mismatch"));
+            return Err(invalid_data(
+                "Administrative notification identifier mismatch",
+            ));
         }
         Ok(notification)
     }

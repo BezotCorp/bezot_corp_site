@@ -7,8 +7,8 @@ use tokio::{
     time::timeout,
 };
 
-use crate::{Error, ProcessCommand, Result};
 use crate::ipc::framing::{decode, encode};
+use crate::{Error, ProcessCommand, Result};
 
 /// A sequential request/reply session using newline-delimited JSON.
 ///

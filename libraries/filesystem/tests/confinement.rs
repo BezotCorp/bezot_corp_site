@@ -1,22 +1,16 @@
-use bezotcorp_site_filesystem::{Directory, RelativePath, File};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 fn path(value: &str) -> RelativePath {
     RelativePath::new(value).unwrap()
 }
 
 #[cfg(unix)]
-fn create_directory_link(
-    source: &std::path::Path,
-    destination: &std::path::Path,
-) {
+fn create_directory_link(source: &std::path::Path, destination: &std::path::Path) {
     std::os::unix::fs::symlink(source, destination).unwrap();
 }
 
 #[cfg(windows)]
-fn create_directory_link(
-    source: &std::path::Path,
-    destination: &std::path::Path,
-) {
+fn create_directory_link(source: &std::path::Path, destination: &std::path::Path) {
     let status = std::process::Command::new("cmd")
         .arg("/C")
         .arg("mklink")
@@ -37,10 +31,7 @@ fn rejects_operations_through_external_directory_links() {
 
     std::fs::write(external.path().join("data"), b"original").unwrap();
 
-    create_directory_link(
-        external.path(),
-        &temporary.path().join("escape"),
-    );
+    create_directory_link(external.path(), &temporary.path().join("escape"));
 
     let root = Directory::open(temporary.path()).unwrap();
 
@@ -52,10 +43,7 @@ fn rejects_operations_through_external_directory_links() {
 
     File::replace(&root, &path("source"), b"source").unwrap();
 
-    assert!(
-        File::copy_new(&root, &path("source"), &root, &path("escape/new"))
-            .is_err()
-    );
+    assert!(File::copy_new(&root, &path("source"), &root, &path("escape/new")).is_err());
 
     assert_eq!(
         std::fs::read(external.path().join("data")).unwrap(),

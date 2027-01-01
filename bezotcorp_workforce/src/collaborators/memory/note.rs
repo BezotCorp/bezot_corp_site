@@ -1,7 +1,7 @@
 use std::io;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::{invalid_data, new_uuid, today_yyyy_mm_dd};
 
@@ -31,7 +31,8 @@ impl Note {
 
     pub(crate) fn validate_record(&self) -> io::Result<()> {
         Self::validate(&self.title, &self.content)?;
-        if self.id.trim().is_empty() || self.id.len() > 64
+        if self.id.trim().is_empty()
+            || self.id.len() > 64
             || bezotcorp_site_common::CalendarDate::parse(&self.updated_at)?
                 < bezotcorp_site_common::CalendarDate::parse(&self.created_at)?
         {

@@ -14,10 +14,7 @@ use std::{
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::RelativePath;
 
-use crate::{
-    publication_files::PublicationFiles,
-    publication_state::PublicationState,
-};
+use crate::{publication_files::PublicationFiles, publication_state::PublicationState};
 use time::OffsetDateTime;
 
 use crate::{
@@ -52,22 +49,16 @@ impl SiteFinalizer {
         let today = OffsetDateTime::now_utc().date();
         let site = context.urls().base_text();
 
-        let previous = publication_files
-            .map(PublicationFiles::read)
-            .transpose()?;
+        let previous = publication_files.map(PublicationFiles::read).transpose()?;
 
         if let Some(previous) = &previous {
             previous.validate(site, today)?;
         }
 
-        let mut publication = previous
-            .as_ref()
-            .map(|_| PublicationState::new(site));
+        let mut publication = previous.as_ref().map(|_| PublicationState::new(site));
 
         for route in &manifest.routes {
-            if let (Some(previous), Some(publication)) =
-                (&previous, &mut publication)
-            {
+            if let (Some(previous), Some(publication)) = (&previous, &mut publication) {
                 publication.register(
                     previous,
                     context.urls().route(&route.path),
@@ -85,8 +76,7 @@ impl SiteFinalizer {
         )?;
         files.add(
             PathBuf::from("sitemap.xml"),
-            SitemapBuilder::new(&context)
-                .build(&manifest.routes, publication.as_ref()),
+            SitemapBuilder::new(&context).build(&manifest.routes, publication.as_ref()),
         )?;
 
         let feed =

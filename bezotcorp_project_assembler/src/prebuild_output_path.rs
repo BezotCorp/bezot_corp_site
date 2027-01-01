@@ -14,13 +14,12 @@ pub(crate) struct PrebuildOutputPath {
 
 impl PrebuildOutputPath {
     pub(crate) fn new(path: &Path) -> io::Result<Self> {
-        let inside = path.strip_prefix(PREBUILD).map_err(|_| {
-            invalid_data(format!("output outside prebuild: {}", path.display()))
-        })?;
+        let inside = path
+            .strip_prefix(PREBUILD)
+            .map_err(|_| invalid_data(format!("output outside prebuild: {}", path.display())))?;
 
-        let in_prebuild = RelativePath::new(inside).map_err(|_| {
-            invalid_data(format!("invalid prebuild output: {}", inside.display()))
-        })?;
+        let in_prebuild = RelativePath::new(inside)
+            .map_err(|_| invalid_data(format!("invalid prebuild output: {}", inside.display())))?;
 
         Ok(Self {
             in_project: RelativePath::new(PREBUILD)?.join(&in_prebuild),

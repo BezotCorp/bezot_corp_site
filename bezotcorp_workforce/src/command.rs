@@ -5,9 +5,10 @@ use serde_json::Value;
 
 use crate::cli_options::CliOptions;
 use crate::collaborators::{
-    AssignmentTransition, CommunicationOperations, ContractRegistry, DirectoryLock, EditorialSession,
-    EmploymentState, ForgeIdentity, ForgeRegistry, Hiring, HumanResources, IndividualSession, OrganizationRegistry, Scheduler,
-    Reflection, TaskAdministration, ToolAdministration, WorkingMemory,
+    AssignmentTransition, CommunicationOperations, ContractRegistry, DirectoryLock,
+    EditorialSession, EmploymentState, ForgeIdentity, ForgeRegistry, Hiring, HumanResources,
+    IndividualSession, OrganizationRegistry, Reflection, Scheduler, TaskAdministration,
+    ToolAdministration, WorkingMemory,
 };
 use crate::editorial_target_configuration::EditorialTargetConfiguration;
 use crate::graph_administration::GraphAdministration;
@@ -179,21 +180,30 @@ impl Command {
 
     #[cfg(unix)]
     fn direct_contact_request(options: &CliOptions) -> io::Result<()> {
-        let owner = options.required("--service-uid")?.parse::<u32>()
+        let owner = options
+            .required("--service-uid")?
+            .parse::<u32>()
             .map_err(|_| invalid_input("Invalid direct contact service UID"))?;
         crate::direct_contact::Transport::request(
-            &PathBuf::from(options.required("--socket")?), owner,
+            &PathBuf::from(options.required("--socket")?),
+            owner,
         )
     }
 
     #[cfg(not(unix))]
     fn direct_contact_service(_: &CliOptions) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "Direct contact service requires Unix"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Direct contact service requires Unix",
+        ))
     }
 
     #[cfg(not(unix))]
     fn direct_contact_request(_: &CliOptions) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "Direct contact client requires Unix"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Direct contact client requires Unix",
+        ))
     }
 
     fn contracts(options: &CliOptions) -> io::Result<()> {
@@ -216,15 +226,11 @@ impl Command {
         }
 
         if decision.is_some() && id.is_none() {
-            return Err(invalid_input(
-                "Contract decision requires --id",
-            ));
+            return Err(invalid_input("Contract decision requires --id"));
         }
 
         if options.has("--decision") && decision.is_none() {
-            return Err(invalid_input(
-                "Missing contract decision",
-            ));
+            return Err(invalid_input("Missing contract decision"));
         }
 
         let result = if propose {
@@ -245,7 +251,10 @@ impl Command {
                     ContractStatus::parse(&decision)?,
                     &today,
                 )?,
-                None => contracts.read(&id, organization.then(|| options.organization()).transpose()?)?,
+                None => contracts.read(
+                    &id,
+                    organization.then(|| options.organization()).transpose()?,
+                )?,
             }
         } else {
             let date = options.optional("--date").unwrap_or(today);
@@ -326,14 +335,22 @@ impl Command {
             .map_err(io::Error::other)?
             .unwrap_or(0);
 
-        let editorial = ["--project-root", "--repository", "--upstream", "--fork", "--forge"]
-            .iter()
-            .any(|option| options.has(option));
+        let editorial = [
+            "--project-root",
+            "--repository",
+            "--upstream",
+            "--fork",
+            "--forge",
+        ]
+        .iter()
+        .any(|option| options.has(option));
 
         let mut targets: BTreeMap<String, EditorialTargetConfiguration> =
             if let Some(path) = options.optional("--editorial-targets") {
                 if editorial {
-                    return Err(invalid_input("Choose explicit editorial options or --editorial-targets"));
+                    return Err(invalid_input(
+                        "Choose explicit editorial options or --editorial-targets",
+                    ));
                 }
 
                 serde_json::from_slice(&fs::read(path)?).map_err(io::Error::other)?
@@ -343,14 +360,18 @@ impl Command {
 
         if editorial {
             if keys.len() != 1 {
-                return Err(invalid_input("Explicit editorial options require one collaborator"));
+                return Err(invalid_input(
+                    "Explicit editorial options require one collaborator",
+                ));
             }
 
             targets.insert(keys[0].clone(), Self::editorial_target(options)?);
         }
 
         if targets.keys().any(|key| !keys.contains(key)) {
-            return Err(invalid_input("Editorial target names a collaborator outside the team"));
+            return Err(invalid_input(
+                "Editorial target names a collaborator outside the team",
+            ));
         }
 
         Scheduler::new(&team, &model, &keys, interval, options.organization()?)?
@@ -490,22 +511,27 @@ impl Command {
     }
 
     fn hr(options: &CliOptions) -> io::Result<()> {
-        let operations = ["--submit", "--cancel", "--accept", "--decline"].into_iter()
-            .filter(|option| options.has(option)).count();
-        if operations > 1 || (options.has("--submit") && options.has("--id"))
+        let operations = ["--submit", "--cancel", "--accept", "--decline"]
+            .into_iter()
+            .filter(|option| options.has(option))
+            .count();
+        if operations > 1
+            || (options.has("--submit") && options.has("--id"))
             || (operations == 1 && !options.has("--submit") && !options.has("--id"))
         {
             return Err(invalid_input("Invalid HR operation"));
         }
 
         let directory = if options.has("--submit") || options.has("--cancel") {
-            options.registry()?.colleague_directory(&options.required("--collaborator")?, options.organization()?)?
+            options.registry()?.colleague_directory(
+                &options.required("--collaborator")?,
+                options.organization()?,
+            )?
         } else {
             options.professional_directory()?
         };
 
-        let human_resources =
-            HumanResources::open(&directory)?;
+        let human_resources = HumanResources::open(&directory)?;
 
         let answer = |id: &str, status: &str| {
             let registry = options.registry()?;
@@ -523,25 +549,20 @@ impl Command {
         };
 
         let result = match options.optional("--id") {
-            None if options.has("--submit") => {
-                human_resources.request(&options.required("--subject")?, &options.required("--message")?)?
-            }
+            None if options.has("--submit") => human_resources.request(
+                &options.required("--subject")?,
+                &options.required("--message")?,
+            )?,
             Some(id) if options.has("--cancel") => {
                 human_resources.resolve(&id, "cancelled", &options.required("--reason")?)?
             }
-            Some(id) if options.has("--accept") => {
-                answer(&id, "accepted")?
-            }
+            Some(id) if options.has("--accept") => answer(&id, "accepted")?,
 
-            Some(id) if options.has("--decline") => {
-                answer(&id, "declined")?
-            }
+            Some(id) if options.has("--decline") => answer(&id, "declined")?,
 
             Some(id) => human_resources.read(&id)?,
 
-            None => {
-                human_resources.list(options.page_offset()?)?
-            }
+            None => human_resources.list(options.page_offset()?)?,
         };
 
         Self::print(&result)?;
@@ -608,17 +629,25 @@ impl Command {
 
     fn notes(options: &CliOptions) -> io::Result<()> {
         if options.has("--organization-id") {
-            return Err(invalid_input("Personal notes do not belong to an organization"));
+            return Err(invalid_input(
+                "Personal notes do not belong to an organization",
+            ));
         }
         let directory = options.collaborator_directory()?;
 
-        let operations = ["--create", "--update", "--delete"].into_iter()
-            .filter(|option| options.has(option)).count();
+        let operations = ["--create", "--update", "--delete"]
+            .into_iter()
+            .filter(|option| options.has(option))
+            .count();
         if operations > 1 {
             return Err(invalid_input("Choose one note operation"));
         }
         let write = operations == 1;
-        let _lock = if write { Some(DirectoryLock::session(&directory)?) } else { None };
+        let lock = if write {
+            Some(DirectoryLock::session(&directory)?)
+        } else {
+            None
+        };
         let mut memory = WorkingMemory::load(&directory)?;
         let action = match options.optional("--id") {
             None if options.has("--create") => serde_json::json!({
@@ -642,29 +671,37 @@ impl Command {
 
         Self::print(&result)?;
 
+        drop(lock);
         Ok(())
     }
 
     fn work_status(options: &CliOptions) -> io::Result<()> {
         let directory = options.collaborator_directory()?;
-        let _lock = DirectoryLock::session(&directory)?;
+        let lock = DirectoryLock::session(&directory)?;
         let value = if let Some(status) = options.optional("--status") {
             EmploymentState::change(&directory, &status, &options.required("--reason")?)?
         } else {
             EmploymentState::load(&directory)?.context()
         };
 
-        Self::print(&value)
+        let result = Self::print(&value);
+        drop(lock);
+        result
     }
 
     fn individual_session(options: &CliOptions) -> io::Result<()> {
         if options.has("--organization-id") {
-            return Err(invalid_input("An individual session does not select an organization"));
+            return Err(invalid_input(
+                "An individual session does not select an organization",
+            ));
         }
         let registry = options.registry()?;
         let key = options.required("--collaborator")?;
         let directory = registry.worker_directory(&key)?;
-        let contact = crate::direct_contact::Client::optional(registry.root(), registry.collaborator_id(&key)?);
+        let contact = crate::direct_contact::Client::optional(
+            registry.root(),
+            registry.collaborator_id(&key)?,
+        );
         IndividualSession::run(&directory, &options.required("--model")?, contact.as_ref())
     }
 

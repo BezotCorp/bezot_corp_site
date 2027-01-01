@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 
 use bezotcorp_site_common::{BlockDataset, Locale, PageEditorState, invalid_data};
-use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
+use bezotcorp_site_filesystem::{Directory, Json, RelativePath};
 use serde_json::Value;
 
 use crate::page_document::{PageIndexDocument, PageLocaleContentDocument};
@@ -19,18 +19,21 @@ pub(crate) fn save_page(project_root: &Path, editor: &PageEditorState) -> io::Re
 
     // Each file is replaced atomically; the page is several files and is
     // not one transaction. The index registers the page last.
-    Json::write(&project, 
+    Json::write(
+        &project,
         &page_dir.join(&RelativePath::new("index.json")?),
         &PageIndexDocument::from(editor),
     )?;
-    Json::write(&project, 
+    Json::write(
+        &project,
         &page_dir.join(&RelativePath::new(format!(
             "{}.json",
             bezotcorp_site_common::FRENCH_LOCALE
         ))?),
         &PageLocaleContentDocument::from(editor.locale(Locale::French)),
     )?;
-    Json::write(&project, 
+    Json::write(
+        &project,
         &page_dir.join(&RelativePath::new(format!(
             "{}.json",
             bezotcorp_site_common::ENGLISH_LOCALE
@@ -76,7 +79,7 @@ fn register_page_id(
     index_path: &RelativePath,
     page_id: &str,
 ) -> io::Result<()> {
-    let mut index: Value = Json::read(&project, index_path)?;
+    let mut index: Value = Json::read(project, index_path)?;
     let page_ids = index
         .get_mut("pageIds")
         .and_then(Value::as_array_mut)
@@ -86,7 +89,7 @@ fn register_page_id(
 
     if !already_indexed {
         page_ids.push(Value::String(page_id.to_string()));
-        Json::write(&project, index_path, &index)?;
+        Json::write(project, index_path, &index)?;
     }
 
     Ok(())

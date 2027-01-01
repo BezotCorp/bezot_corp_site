@@ -159,7 +159,9 @@ impl PageBlock {
             (PageBlock::ToolRelease { tool, .. }, PageBlockField::Tool) => Some(tool),
             (PageBlock::ToolRelease { install, .. }, PageBlockField::Install) => Some(install),
             (PageBlock::ToolRelease { link_url, .. }, PageBlockField::LinkUrl) => Some(link_url),
-            (PageBlock::ToolRelease { link_label, .. }, PageBlockField::LinkLabel) => Some(link_label),
+            (PageBlock::ToolRelease { link_label, .. }, PageBlockField::LinkLabel) => {
+                Some(link_label)
+            }
             (PageBlock::ToolRelease { doc_label, .. }, PageBlockField::DocLabel) => Some(doc_label),
             (PageBlock::ToolChangelog { full_label, .. }, PageBlockField::FullLabel) => {
                 Some(full_label)
@@ -187,7 +189,9 @@ impl PageBlock {
                 },
                 PageBlockField::ShowDescription,
             ) => Some(show_description),
-            (PageBlock::PostList { show_author, .. }, PageBlockField::ShowAuthor) => Some(show_author),
+            (PageBlock::PostList { show_author, .. }, PageBlockField::ShowAuthor) => {
+                Some(show_author)
+            }
             (PageBlock::PostList { show_date, .. }, PageBlockField::ShowDate) => Some(show_date),
             (
                 PageBlock::PostList {

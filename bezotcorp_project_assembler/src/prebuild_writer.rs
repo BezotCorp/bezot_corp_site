@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 
-use bezotcorp_site_filesystem::{Directory, RelativePath, WriteOutcome, File};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath, WriteOutcome};
 
 use crate::assembler_state::AssemblerState;
 use crate::confined_directory::reject_symbolic_links;
@@ -141,7 +141,11 @@ fn write_if_changed(
         prebuild.create_directories(&RelativePath::new(parent)?)?;
     }
 
-    Ok(File::replace_if_changed(prebuild, target.in_prebuild(), bytes)?)
+    Ok(File::replace_if_changed(
+        prebuild,
+        target.in_prebuild(),
+        bytes,
+    )?)
 }
 
 fn validate_output_paths(

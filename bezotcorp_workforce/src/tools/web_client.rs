@@ -3,7 +3,7 @@ use std::net::SocketAddr;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use bezotcorp_site_communication::{block_on, HeaderMap, HttpClient};
+use bezotcorp_site_communication::{HeaderMap, HttpClient, block_on};
 use serde_json::Value;
 use url::Url;
 

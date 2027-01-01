@@ -46,7 +46,10 @@ impl<'a> OrganizationCatalog<'a> {
         }
 
         let (service_name, service_kind) = SERVICE;
-        let services = self.structure.historical_services(self.act.organization()).await?;
+        let services = self
+            .structure
+            .historical_services(self.act.organization())
+            .await?;
 
         let service = match Self::named(&services, service_name)? {
             Some(service) => service,
@@ -62,21 +65,28 @@ impl<'a> OrganizationCatalog<'a> {
         let positions = self.structure.historical_positions(service).await?;
         let fresh_pair = Self::named(&positions, CONTRIBUTOR)?.is_none()
             && Self::named(&positions, EDITOR_IN_CHIEF)?.is_none();
-        let contributor = self.position(service, CONTRIBUTOR, &[PERSONAL_ORGANIZATION, COMMUNICATION], &mut known)
+        let contributor = self
+            .position(
+                service,
+                CONTRIBUTOR,
+                &[PERSONAL_ORGANIZATION, COMMUNICATION],
+                &mut known,
+            )
             .await?;
 
-        let editor = self.position(
-            service,
-            EDITOR_IN_CHIEF,
-            &[
-                PERSONAL_ORGANIZATION,
-                COMMUNICATION,
-                EDITORIAL_MANAGEMENT,
-                RESEARCH,
-            ],
-            &mut known,
-        )
-        .await?;
+        let editor = self
+            .position(
+                service,
+                EDITOR_IN_CHIEF,
+                &[
+                    PERSONAL_ORGANIZATION,
+                    COMMUNICATION,
+                    EDITORIAL_MANAGEMENT,
+                    RESEARCH,
+                ],
+                &mut known,
+            )
+            .await?;
 
         // Never recreate a reporting edge removed by an administrator.
         // Set the initial reporting structure only when both posts are new.
@@ -101,7 +111,9 @@ impl<'a> OrganizationCatalog<'a> {
         responsibilities: &[&str],
         known: &mut BTreeMap<String, NodeId>,
     ) -> Result<NodeId, Box<dyn Error>> {
-        if let Some(position) = Self::named(&self.structure.historical_positions(service).await?, name)? {
+        if let Some(position) =
+            Self::named(&self.structure.historical_positions(service).await?, name)?
+        {
             return Ok(position);
         }
 
@@ -153,9 +165,18 @@ impl<'a> OrganizationCatalog<'a> {
     async fn known_responsibilities(&self) -> Result<BTreeMap<String, NodeId>, Box<dyn Error>> {
         let mut known = BTreeMap::new();
 
-        for responsibility in self.structure.owned_responsibilities(self.act.organization()).await? {
-            let name = responsibility["name"].as_str().ok_or_else(|| invalid_data("Missing responsibility name"))?;
-            if !matches!(name, PERSONAL_ORGANIZATION | COMMUNICATION | EDITORIAL_MANAGEMENT | RESEARCH) {
+        for responsibility in self
+            .structure
+            .owned_responsibilities(self.act.organization())
+            .await?
+        {
+            let name = responsibility["name"]
+                .as_str()
+                .ok_or_else(|| invalid_data("Missing responsibility name"))?;
+            if !matches!(
+                name,
+                PERSONAL_ORGANIZATION | COMMUNICATION | EDITORIAL_MANAGEMENT | RESEARCH
+            ) {
                 continue;
             }
             let id = Self::id(&responsibility)?;

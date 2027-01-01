@@ -1,5 +1,5 @@
-use std::env;
 use bezotcorp_site_filesystem::FileLock;
+use std::env;
 use std::io;
 use std::path::PathBuf;
 use std::thread;
@@ -36,15 +36,11 @@ impl InferenceGate {
         }
 
         if let Some(value) = env::var_os("HOME") {
-            return Ok(PathBuf::from(value)
-                .join(".bezotcorp")
-                .join("ollama"));
+            return Ok(PathBuf::from(value).join(".bezotcorp").join("ollama"));
         }
 
         if let Some(value) = env::var_os("USERPROFILE") {
-            return Ok(PathBuf::from(value)
-                .join(".bezotcorp")
-                .join("ollama"));
+            return Ok(PathBuf::from(value).join(".bezotcorp").join("ollama"));
         }
 
         match (env::var_os("HOMEDRIVE"), env::var_os("HOMEPATH")) {
@@ -53,9 +49,7 @@ impl InferenceGate {
                 home.push(path);
                 Ok(home.join(".bezotcorp").join("ollama"))
             }
-            _ => Err(io::Error::other(
-                "Unable to locate the user home directory",
-            )),
+            _ => Err(io::Error::other("Unable to locate the user home directory")),
         }
     }
 }

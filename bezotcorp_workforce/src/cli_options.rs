@@ -123,9 +123,7 @@ impl<'a> CliOptions<'a> {
                 Ok(PathBuf::from(directory))
             }
 
-            (None, Some(key)) => {
-                self.registry()?.directory(&key)
-            }
+            (None, Some(key)) => self.registry()?.directory(&key),
 
             (Some(_), Some(_)) => Err(invalid_input("Choose either --state-dir or --collaborator")),
 

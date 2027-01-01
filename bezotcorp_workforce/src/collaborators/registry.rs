@@ -6,7 +6,8 @@ use std::{
 
 use bezotcorp_common_graph::{
     AuthorizationOperations, Collaborator, CollaboratorKind, CollaboratorOperations, Contract,
-    ContractOperations, HierarchyOperations, NodeId, OrganizationOperations, OrganizationalOperations,
+    ContractOperations, HierarchyOperations, NodeId, OrganizationOperations,
+    OrganizationalOperations,
 };
 use bezotcorp_site_common::{Timestamp, today_yyyy_mm_dd};
 use serde_json::{Value, json};
@@ -88,12 +89,21 @@ impl Registry {
     /// Directory of an authenticated, initialized individual, independent of
     /// organizational membership and collaborator kind.
     pub(crate) fn individual_directory(&self, id: NodeId) -> io::Result<PathBuf> {
-        let collaborator = self.graph()?.read(async |transaction| {
-            CollaboratorOperations::new(transaction).read_id(id).await
-        })?.ok_or_else(|| io::Error::new(io::ErrorKind::PermissionDenied, "Unknown individual identity"))?;
+        let collaborator = self
+            .graph()?
+            .read(async |transaction| CollaboratorOperations::new(transaction).read_id(id).await)?
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "Unknown individual identity",
+                )
+            })?;
         let directory = self.personal_directory(id)?;
         if !Self::is_initialized(&directory, collaborator.kind())? {
-            return Err(io::Error::new(io::ErrorKind::NotFound, "Individual is not initialized"));
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "Individual is not initialized",
+            ));
         }
         Ok(directory)
     }
@@ -163,11 +173,19 @@ impl Registry {
     /// Resolve a current graph tool permission before opening a professional
     /// directory. The trusted CLI, authenticated clients and model sessions
     /// use this same actor/organization boundary for everyday operations.
-    pub(crate) fn authorized_directory(&self, key: &str, organization: NodeId, permission: &str) -> io::Result<PathBuf> {
+    pub(crate) fn authorized_directory(
+        &self,
+        key: &str,
+        organization: NodeId,
+        permission: &str,
+    ) -> io::Result<PathBuf> {
         let collaborator = self.load_collaborator(key)?;
         let access = AccessSnapshot::load(self.graph()?, organization, collaborator.id())?;
         if !access.effective().iter().any(|name| name == permission) {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Professional operation not authorized"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Professional operation not authorized",
+            ));
         }
         Self::partition(
             &self.initialized_directory(key, collaborator.id(), collaborator.kind())?,
@@ -229,7 +247,9 @@ impl Registry {
                 .resolve(Some(organization), None, &date, Timestamp::now())
                 .await?;
             let records = CollaboratorOperations::new(transaction).list().await?;
-            let reporting = HierarchyOperations::new(transaction).reporting(organization, None, &date).await?;
+            let reporting = HierarchyOperations::new(transaction)
+                .reporting(organization, None, &date)
+                .await?;
             Ok((accesses, records, reporting))
         })?;
 
@@ -240,9 +260,12 @@ impl Registry {
         for access in &accesses {
             let directory = self.personal_directory(access.collaborator_id())?;
 
-            let collaborator = records.get(access.collaborator())
+            let collaborator = records
+                .get(access.collaborator())
                 .filter(|record| record.id() == access.collaborator_id())
-                .ok_or_else(|| io::Error::other("Inconsistent collaborator identity in authorization snapshot"))?;
+                .ok_or_else(|| {
+                    io::Error::other("Inconsistent collaborator identity in authorization snapshot")
+                })?;
             if !Self::is_initialized(&directory, collaborator.kind())? {
                 continue;
             }
@@ -355,7 +378,12 @@ impl Registry {
         Ok(result)
     }
 
-    fn initialized_directory(&self, key: &str, collaborator: NodeId, kind: CollaboratorKind) -> io::Result<PathBuf> {
+    fn initialized_directory(
+        &self,
+        key: &str,
+        collaborator: NodeId,
+        kind: CollaboratorKind,
+    ) -> io::Result<PathBuf> {
         let directory = self.personal_directory(collaborator)?;
 
         if Self::is_initialized(&directory, kind)? {

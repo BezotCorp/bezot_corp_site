@@ -38,11 +38,11 @@ impl ProcessOutput {
         self.stdout
     }
 
-    pub(crate) fn new(
-        status: ExitStatus,
-        stdout: Vec<u8>,
-        stderr: Vec<u8>,
-    ) -> Self {
-        Self { status, stdout, stderr }
+    pub(crate) fn new(status: ExitStatus, stdout: Vec<u8>, stderr: Vec<u8>) -> Self {
+        Self {
+            status,
+            stdout,
+            stderr,
+        }
     }
 }

@@ -8,7 +8,15 @@ root=$(git rev-parse --show-toplevel) || {
 
 cd "$root"
 
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=../scripts/local/install-standardizer.sh
+source "./scripts/local/install-standardizer.sh"
+install_standardizer
+
+standardizer fix
+
 "$root/scripts/common/sync-lockfiles.sh"
+"$root/scripts/common/check.sh"
 
 # Refreshes site/content/versions.json (latest versions + changelogs of the
 # published tools) with the assembler's `versions` command. Best effort: it

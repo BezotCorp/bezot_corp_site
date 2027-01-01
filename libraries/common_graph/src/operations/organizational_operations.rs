@@ -3,7 +3,10 @@ use std::{error::Error, io};
 use bezotcorp_site_common::{CalendarDate, Timestamp, today_yyyy_mm_dd};
 use serde_json::{Value, json};
 
-use crate::operations::{AdministrativeAct, AssignmentKind, AuthorizationOperations, DecisionOperations, HierarchyOperations, StructuralRevocation, require_no_retroactive_date};
+use crate::operations::{
+    AdministrativeAct, AssignmentKind, AuthorizationOperations, DecisionOperations,
+    HierarchyOperations, StructuralRevocation, require_no_retroactive_date,
+};
 use crate::{
     EdgeId, GraphDocument, NodeId, OrganizationService, Permission, Position,
     PositionResponsibility, Responsibility, ResponsibilityPermission, Service, ServicePosition,
@@ -259,7 +262,8 @@ impl<'a> OrganizationalOperations<'a> {
         service: NodeId,
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
-        self.require_owned(act.organization(), "service", service).await?;
+        self.require_owned(act.organization(), "service", service)
+            .await?;
 
         self.detach(
             act,
@@ -303,7 +307,8 @@ impl<'a> OrganizationalOperations<'a> {
         self.require_owned(act.organization(), "service", service)
             .await?;
 
-        self.require_owned(act.organization(), "position", position).await?;
+        self.require_owned(act.organization(), "position", position)
+            .await?;
 
         self.detach(
             act,
@@ -323,7 +328,8 @@ impl<'a> OrganizationalOperations<'a> {
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
         require_no_retroactive_date(date)?;
-        self.detach_responsibility(act, position, responsibility, date).await
+        self.detach_responsibility(act, position, responsibility, date)
+            .await
     }
 
     /// Allows an effective date before the recording date.
@@ -334,7 +340,8 @@ impl<'a> OrganizationalOperations<'a> {
         responsibility: NodeId,
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
-        self.detach_responsibility(act, position, responsibility, date).await
+        self.detach_responsibility(act, position, responsibility, date)
+            .await
     }
 
     async fn detach_responsibility(
@@ -347,7 +354,8 @@ impl<'a> OrganizationalOperations<'a> {
         self.require_owned(act.organization(), "position", position)
             .await?;
 
-        self.require_owned(act.organization(), "responsibility", responsibility).await?;
+        self.require_owned(act.organization(), "responsibility", responsibility)
+            .await?;
 
         self.detach(
             act,
@@ -367,7 +375,8 @@ impl<'a> OrganizationalOperations<'a> {
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
         require_no_retroactive_date(date)?;
-        self.detach_permission(act, responsibility, permission, date).await
+        self.detach_permission(act, responsibility, permission, date)
+            .await
     }
 
     /// Allows an effective date before the recording date.
@@ -378,7 +387,8 @@ impl<'a> OrganizationalOperations<'a> {
         permission: NodeId,
         date: &CalendarDate,
     ) -> Result<(), Box<dyn Error>> {
-        self.detach_permission(act, responsibility, permission, date).await
+        self.detach_permission(act, responsibility, permission, date)
+            .await
     }
 
     async fn detach_permission(
@@ -413,16 +423,21 @@ impl<'a> OrganizationalOperations<'a> {
         match kind {
             AssignmentKind::Position => {
                 self.require_owned(organization, "position", target).await?;
-                let attached = self.transaction.documents(&format!(
-                    "match $org isa organization, has graph-id {}; \
+                let attached = self
+                    .transaction
+                    .documents(&format!(
+                        "match $org isa organization, has graph-id {}; \
                      $position isa position, has graph-id {}; {} \
                      fetch {{ \"id\": $position.graph-id }};",
-                    TypeqlLiteral::node(organization),
-                    TypeqlLiteral::node(target),
-                    AuthorizationOperations::position_membership(date),
-                )).await?;
+                        TypeqlLiteral::node(organization),
+                        TypeqlLiteral::node(target),
+                        AuthorizationOperations::position_membership(date),
+                    ))
+                    .await?;
                 if attached.is_empty() {
-                    return Err(Self::missing("Position is not attached on the effective date"));
+                    return Err(Self::missing(
+                        "Position is not attached on the effective date",
+                    ));
                 }
                 Ok(())
             }
@@ -455,23 +470,40 @@ impl<'a> OrganizationalOperations<'a> {
     }
 
     /// All services ever attached to the organization, including detached ones.
-    pub async fn historical_services(&self, organization: NodeId) -> Result<Vec<Value>, Box<dyn Error>> {
+    pub async fn historical_services(
+        &self,
+        organization: NodeId,
+    ) -> Result<Vec<Value>, Box<dyn Error>> {
         self.children_with_history(
-            "organization-service", ("organization", organization), "service",
-            "\"name\": $child.display-name, \"kind\": $child.service-kind", true,
-        ).await
+            "organization-service",
+            ("organization", organization),
+            "service",
+            "\"name\": $child.display-name, \"kind\": $child.service-kind",
+            true,
+        )
+        .await
     }
 
     /// All positions ever attached to this service.
-    pub async fn historical_positions(&self, service: NodeId) -> Result<Vec<Value>, Box<dyn Error>> {
+    pub async fn historical_positions(
+        &self,
+        service: NodeId,
+    ) -> Result<Vec<Value>, Box<dyn Error>> {
         self.children_with_history(
-            "service-position", ("service", service), "position",
-            "\"name\": $child.display-name", true,
-        ).await
+            "service-position",
+            ("service", service),
+            "position",
+            "\"name\": $child.display-name",
+            true,
+        )
+        .await
     }
 
     /// Ownership is independent of whether a responsibility is currently attached.
-    pub async fn owned_responsibilities(&self, organization: NodeId) -> Result<Vec<Value>, Box<dyn Error>> {
+    pub async fn owned_responsibilities(
+        &self,
+        organization: NodeId,
+    ) -> Result<Vec<Value>, Box<dyn Error>> {
         let documents = self.transaction.documents(&format!(
             "match $organization isa organization, has graph-id {}; \
              $decision isa administrative-decision, links (organization: $organization, subject: $responsibility), \
@@ -479,7 +511,10 @@ impl<'a> OrganizationalOperations<'a> {
              fetch {{ \"id\": $responsibility.graph-id, \"name\": $responsibility.display-name }};",
             TypeqlLiteral::node(organization),
         )).await?;
-        Ok(documents.into_iter().map(GraphDocument::into_value).collect())
+        Ok(documents
+            .into_iter()
+            .map(GraphDocument::into_value)
+            .collect())
     }
 
     /// Name of a position of the organization.
@@ -496,7 +531,9 @@ impl<'a> OrganizationalOperations<'a> {
                  fetch {{ \"name\": $position.display-name }};",
                 TypeqlLiteral::node(organization),
                 TypeqlLiteral::node(position),
-                AuthorizationOperations::position_membership(&CalendarDate::parse(&today_yyyy_mm_dd())?),
+                AuthorizationOperations::position_membership(&CalendarDate::parse(
+                    &today_yyyy_mm_dd()
+                )?),
             ))
             .await?
             .first()
@@ -626,7 +663,14 @@ impl<'a> OrganizationalOperations<'a> {
         child_role: &str,
         projection: &str,
     ) -> Result<Vec<Value>, Box<dyn Error>> {
-        self.children_with_history(relation, (parent_role, parent), child_role, projection, false).await
+        self.children_with_history(
+            relation,
+            (parent_role, parent),
+            child_role,
+            projection,
+            false,
+        )
+        .await
     }
 
     async fn children_with_history(
@@ -721,13 +765,16 @@ impl<'a> OrganizationalOperations<'a> {
 
         // A scheduled detachment releases the exclusive key immediately, but
         // the old association remains effective until its revocation date.
-        let overlapping = self.transaction.documents(&format!(
-            "match $parent isa {parent_role}, has graph-id {parent}; \
+        let overlapping = self
+            .transaction
+            .documents(&format!(
+                "match $parent isa {parent_role}, has graph-id {parent}; \
              $child isa {child_role}, has graph-id {child}; \
              $relation isa {relation}, links ({parent_role}: $parent, {child_role}: $child); {} \
              fetch {{ \"id\": $relation.graph-id }};",
-            AuthorizationOperations::structural_link("relation", &day),
-        )).await?;
+                AuthorizationOperations::structural_link("relation", &day),
+            ))
+            .await?;
         if !overlapping.is_empty() {
             return Err(Self::duplicate("This association is still effective"));
         }
@@ -771,17 +818,33 @@ impl<'a> OrganizationalOperations<'a> {
         );
         // A scheduled revocation has already released its exclusive key.
         // Select the relationship effective on the requested date instead of that key.
-        let current = self.transaction.documents(&format!(
-            "match $record isa {relation}; {scope} {} fetch {{ \"id\": $record.graph-id }};",
-            AuthorizationOperations::structural_link("record", &day),
-        )).await?;
+        let current = self
+            .transaction
+            .documents(&format!(
+                "match $record isa {relation}; {scope} {} fetch {{ \"id\": $record.graph-id }};",
+                AuthorizationOperations::structural_link("record", &day),
+            ))
+            .await?;
         let current = match current.as_slice() {
             [] => return Err(Self::missing("Unknown effective association")),
             [current] => current,
-            _ => return Err(bezotcorp_site_common::invalid_data("Duplicate effective structural association").into()),
+            _ => {
+                return Err(bezotcorp_site_common::invalid_data(
+                    "Duplicate effective structural association",
+                )
+                .into());
+            }
         };
 
-        StructuralRevocation::apply(self.transaction, act, relation, current.edge_id("id")?, &scope, date).await
+        StructuralRevocation::apply(
+            self.transaction,
+            act,
+            relation,
+            current.edge_id("id")?,
+            &scope,
+            date,
+        )
+        .await
     }
 
     pub(crate) async fn require_owned(
@@ -792,7 +855,10 @@ impl<'a> OrganizationalOperations<'a> {
     ) -> Result<(), Box<dyn Error>> {
         let owners = self.organizations_using(kind, id).await?;
         if owners.iter().any(|owner| *owner != organization) && owners.contains(&organization) {
-            return Err(bezotcorp_site_common::invalid_data("Conflicting organizational ownership").into());
+            return Err(bezotcorp_site_common::invalid_data(
+                "Conflicting organizational ownership",
+            )
+            .into());
         }
         if owners.contains(&organization) {
             return Ok(());

@@ -20,7 +20,9 @@ impl AttentionEvent {
 
     pub(crate) fn validate(&self) -> std::io::Result<()> {
         if self.sequence == 0 || self.kind.trim().is_empty() || self.id.trim().is_empty() {
-            return Err(bezotcorp_site_common::invalid_data("Invalid attention event"));
+            return Err(bezotcorp_site_common::invalid_data(
+                "Invalid attention event",
+            ));
         }
         bezotcorp_site_common::CalendarDate::parse(&self.created_at)?;
         Ok(())

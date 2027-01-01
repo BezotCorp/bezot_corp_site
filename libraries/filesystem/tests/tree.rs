@@ -1,4 +1,6 @@
-use bezotcorp_site_filesystem::{Directory, JsonIndentation, RelativePath, UnsupportedEntryPolicy, Json, File};
+use bezotcorp_site_filesystem::{
+    Directory, File, Json, JsonIndentation, RelativePath, UnsupportedEntryPolicy,
+};
 
 fn path(value: &str) -> RelativePath {
     RelativePath::new(value).unwrap()
@@ -11,20 +13,21 @@ fn copies_a_tree_with_its_empty_directories() {
     let source_root = Directory::open(source.path()).unwrap();
     let target_root = Directory::open(target.path()).unwrap();
 
-    source_root.create_directories(&path("empty/nested")).unwrap();
+    source_root
+        .create_directories(&path("empty/nested"))
+        .unwrap();
     source_root.create_directories(&path("full")).unwrap();
     File::replace(&source_root, &path("full/data"), b"data").unwrap();
 
     source_root
-        .copy_tree_to(
-            &target_root,
-            |_| true,
-            UnsupportedEntryPolicy::Reject,
-        )
+        .copy_tree_to(&target_root, |_| true, UnsupportedEntryPolicy::Reject)
         .unwrap();
 
     assert!(target.path().join("empty/nested").is_dir());
-    assert_eq!(File::read(&target_root, &path("full/data")).unwrap(), b"data");
+    assert_eq!(
+        File::read(&target_root, &path("full/data")).unwrap(),
+        b"data"
+    );
 }
 
 #[test]
@@ -35,7 +38,9 @@ fn excluded_directories_are_not_created_or_entered() {
     let target_root = Directory::open(target.path()).unwrap();
 
     source_root.create_directories(&path("kept")).unwrap();
-    source_root.create_directories(&path("kept/skipped")).unwrap();
+    source_root
+        .create_directories(&path("kept/skipped"))
+        .unwrap();
     File::replace(&source_root, &path("kept/skipped/data"), b"x").unwrap();
     File::replace(&source_root, &path("kept/data"), b"y").unwrap();
 
@@ -63,11 +68,7 @@ fn copying_never_overwrites_existing_files() {
 
     assert!(
         source_root
-            .copy_tree_to(
-                &target_root,
-                |_| true,
-                UnsupportedEntryPolicy::Reject,
-            )
+            .copy_tree_to(&target_root, |_| true, UnsupportedEntryPolicy::Reject,)
             .is_err()
     );
 
@@ -87,11 +88,7 @@ fn skipping_policy_ignores_symbolic_links_while_copying() {
 
     assert!(
         source_root
-            .copy_tree_to(
-                &target_root,
-                |_| true,
-                UnsupportedEntryPolicy::Reject,
-            )
+            .copy_tree_to(&target_root, |_| true, UnsupportedEntryPolicy::Reject,)
             .is_err()
     );
 
@@ -113,8 +110,7 @@ fn writes_json_with_the_requested_indentation() {
     let value = serde_json::json!({ "b": [1], "a": 2 });
 
     Json::write(&root, &path("spaces.json"), &value).unwrap();
-    Json::write_indented(&root, &path("tabs.json"), &value, JsonIndentation::Tab)
-        .unwrap();
+    Json::write_indented(&root, &path("tabs.json"), &value, JsonIndentation::Tab).unwrap();
 
     assert_eq!(
         File::read_string(&root, &path("spaces.json")).unwrap(),

@@ -35,11 +35,18 @@ impl Draft {
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        if self.scope.is_empty() || self.id().trim().is_empty()
-            || (self.abandoned && (self.submitted_pull_request.is_some() || self.scheduled_date.is_some()))
-            || self.submitted_pull_request.as_ref().is_some_and(|url| url.trim().is_empty())
+        if self.scope.is_empty()
+            || self.id().trim().is_empty()
+            || (self.abandoned
+                && (self.submitted_pull_request.is_some() || self.scheduled_date.is_some()))
+            || self
+                .submitted_pull_request
+                .as_ref()
+                .is_some_and(|url| url.trim().is_empty())
         {
-            return Err(bezotcorp_site_common::invalid_data("Invalid editorial draft state"));
+            return Err(bezotcorp_site_common::invalid_data(
+                "Invalid editorial draft state",
+            ));
         }
         if let Some(date) = &self.scheduled_date {
             bezotcorp_site_common::CalendarDate::parse(date)?;
@@ -85,7 +92,11 @@ impl Draft {
         !self.abandoned && self.submitted_pull_request.is_none()
     }
 
-    pub(crate) fn revise(&mut self, mut article: PostEditorState, scope: &BTreeSet<String>) -> io::Result<()> {
+    pub(crate) fn revise(
+        &mut self,
+        mut article: PostEditorState,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<()> {
         self.require_editable()?;
 
         article.continue_from(&self.article);

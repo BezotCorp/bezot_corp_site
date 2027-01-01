@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, io, path::Path};
 
-use bezotcorp_site_filesystem::{Directory, EntryKind, open_file_location, File};
+use bezotcorp_site_filesystem::{Directory, EntryKind, File, open_file_location};
 use regex::Regex;
 
 use crate::{

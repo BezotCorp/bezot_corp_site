@@ -42,16 +42,20 @@ impl<'a> Engine<'a> {
 
         // Reflection is an individual operation; professional authority is
         // never required to consolidate observations already acquired.
-        if !budget.is_exhausted() {
-            if let Err(error) = Reflection::run_locked(self.directory, self.model, self.persona) {
-                eprintln!("memory consolidation failed: {error}");
-            }
+        if !budget.is_exhausted()
+            && let Err(error) = Reflection::run_locked(self.directory, self.model, self.persona)
+        {
+            eprintln!("memory consolidation failed: {error}");
         }
 
         result
     }
 
-    fn run_professional(&self, environment: &mut impl Environment, budget: &SessionBudget) -> io::Result<()> {
+    fn run_professional(
+        &self,
+        environment: &mut impl Environment,
+        budget: &SessionBudget,
+    ) -> io::Result<()> {
         let mut recent_results = ResultHistory::default();
 
         for _ in 0..MAXIMUM_STEPS {
@@ -100,7 +104,10 @@ impl<'a> Engine<'a> {
 
             // Rights may have changed while inference was running: they are
             // verified again, never taken from what built the prompt.
-            let Some(result) = self.authority.perform(environment, action, &current_authority, budget)? else {
+            let Some(result) =
+                self.authority
+                    .perform(environment, action, &current_authority, budget)?
+            else {
                 continue;
             };
 

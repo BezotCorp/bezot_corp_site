@@ -1,27 +1,27 @@
 {
-	"slug": "contact",
-	"seo": {
-		"title": "Contact - BezotCorp",
-		"description": "Contactez BezotCorp pour une question, une idée ou un projet logiciel.",
-		"robots": "index, follow",
-		"ogTitle": "Contact - BezotCorp",
-		"ogDescription": "Une question, une idée ou un projet logiciel ? Contactez BezotCorp.",
-		"ogImage": "/og/bezotcorp-default.png"
-	},
-	"blocks": [
-		{
-			"type": "hero",
-			"props": {
-				"title": "Contact",
-				"subtitle": "Une question, une idée ou un projet ?"
-			}
-		},
-		{
-			"type": "mail_link",
-			"props": {
-				"email": "contact@bezotcorp.com",
-				"label": "Envoyer un email"
-			}
-		}
-	]
+  "slug": "contact",
+  "seo": {
+    "title": "Contact - BezotCorp",
+    "description": "Contactez BezotCorp pour une question, une idée ou un projet logiciel.",
+    "robots": "index, follow",
+    "ogTitle": "Contact - BezotCorp",
+    "ogDescription": "Une question, une idée ou un projet logiciel ? Contactez BezotCorp.",
+    "ogImage": "/og/bezotcorp-default.png"
+  },
+  "blocks": [
+    {
+      "type": "hero",
+      "props": {
+        "title": "Contact",
+        "subtitle": "Une question, une idée ou un projet ?"
+      }
+    },
+    {
+      "type": "mail_link",
+      "props": {
+        "email": "contact@bezotcorp.com",
+        "label": "Envoyer un email"
+      }
+    }
+  ]
 }

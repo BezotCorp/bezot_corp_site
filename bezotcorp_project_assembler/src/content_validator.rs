@@ -3,9 +3,7 @@ use std::{collections::BTreeSet, error, io};
 use bezotcorp_site_common::BlockDataset;
 use serde_json::{Map, Value};
 
-use crate::{
-    asserts::{assert_non_empty_string, assert_safe_relative_path, assert_status},
-};
+use crate::asserts::{assert_non_empty_string, assert_safe_relative_path, assert_status};
 use crate::{content_reader::ContentModel, string_operations::string_field};
 
 pub(crate) fn validate_content_model(

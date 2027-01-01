@@ -61,10 +61,7 @@ impl<'a> DocumentRenderer<'a> {
 
     /// Content used to detect publication changes independently
     /// of generated JavaScript and CSS bundle names.
-    pub(crate) fn publication_content(
-        &self,
-        route: &RenderedRoute,
-    ) -> Vec<u8> {
+    pub(crate) fn publication_content(&self, route: &RenderedRoute) -> Vec<u8> {
         let mut content = Vec::new();
 
         for part in [
@@ -73,9 +70,7 @@ impl<'a> DocumentRenderer<'a> {
             route.app_html.as_str(),
             self.head_tags(route).as_str(),
         ] {
-            content.extend_from_slice(
-                &(part.len() as u64).to_be_bytes(),
-            );
+            content.extend_from_slice(&(part.len() as u64).to_be_bytes());
             content.extend_from_slice(part.as_bytes());
         }
 

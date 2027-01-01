@@ -1,9 +1,9 @@
 use std::io;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use url::Url;
 
-use crate::collaborators::forges::{ForgeHttp, RepositoryName, BASE_BRANCH};
+use crate::collaborators::forges::{BASE_BRANCH, ForgeHttp, RepositoryName};
 
 pub(crate) struct PullRequestApi<'a> {
     http: &'a ForgeHttp,
@@ -33,13 +33,18 @@ impl<'a> PullRequestApi<'a> {
                 && request["base"]["ref"].as_str() == Some(BASE_BRANCH)
             {
                 if request["head"]["sha"].as_str() != Some(commit) {
-                    return Err(io::Error::other("Remote pull request commit differs from mission"));
+                    return Err(io::Error::other(
+                        "Remote pull request commit differs from mission",
+                    ));
                 }
-                let url = request["html_url"].as_str()
+                let url = request["html_url"]
+                    .as_str()
                     .filter(|url| !url.is_empty())
                     .ok_or_else(|| io::Error::other("Missing pull request URL"))?;
                 if found.replace(url.to_string()).is_some() {
-                    return Err(io::Error::other("Multiple pull requests match editorial mission"));
+                    return Err(io::Error::other(
+                        "Multiple pull requests match editorial mission",
+                    ));
                 }
             }
         }
@@ -88,27 +93,34 @@ impl<'a> PullRequestApi<'a> {
         let mut seen = std::collections::BTreeSet::new();
         for page in 1..=1000 {
             let mut endpoint = self.endpoint(repository)?;
-            endpoint.query_pairs_mut()
+            endpoint
+                .query_pairs_mut()
                 .append_pair("state", state)
                 .append_pair("page", &page.to_string())
                 .append_pair("per_page", "50")
                 .append_pair("limit", "50");
             let response = self.http.get_json(&endpoint, &self.authorization)?;
-            let batch = response.as_array()
+            let batch = response
+                .as_array()
                 .ok_or_else(|| io::Error::other("Invalid forge pull request response"))?;
             if batch.is_empty() {
                 return Ok(requests);
             }
             for request in batch {
-                let number = request["number"].as_u64()
+                let number = request["number"]
+                    .as_u64()
                     .ok_or_else(|| io::Error::other("Missing pull request number"))?;
                 if !seen.insert(number) {
-                    return Err(io::Error::other("Forge pull request pagination repeated a record"));
+                    return Err(io::Error::other(
+                        "Forge pull request pagination repeated a record",
+                    ));
                 }
                 requests.push(request.clone());
             }
         }
-        Err(io::Error::other("Forge pull request pagination limit exceeded"))
+        Err(io::Error::other(
+            "Forge pull request pagination limit exceeded",
+        ))
     }
 
     fn is_owned_by(request: &Value, account: &str) -> bool {

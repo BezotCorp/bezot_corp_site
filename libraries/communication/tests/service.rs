@@ -114,8 +114,7 @@ fn stopping_a_service_terminates_its_descendants() {
 
     while bezotcorp_site_filesystem::PathOperations::exists(&proc_entry) {
         // A terminated process stays visible until its parent reaps it.
-        let state = read_external_file(proc_entry.join("stat"))
-            .unwrap_or_default();
+        let state = read_external_file(proc_entry.join("stat")).unwrap_or_default();
 
         if state.contains(") Z") || state.is_empty() {
             break;
@@ -135,8 +134,7 @@ fn stopping_a_service_terminates_its_descendants() {
 fn read_external_file(
     path: impl AsRef<std::path::Path>,
 ) -> bezotcorp_site_filesystem::Result<String> {
-    let (directory, relative) =
-        bezotcorp_site_filesystem::open_file_location(path)?;
+    let (directory, relative) = bezotcorp_site_filesystem::open_file_location(path)?;
     bezotcorp_site_filesystem::File::read_string(&directory, &relative)
 }
 
@@ -144,7 +142,6 @@ fn read_external_file(
 fn remove_external_file(
     path: impl AsRef<std::path::Path>,
 ) -> bezotcorp_site_filesystem::Result<()> {
-    let (directory, relative) =
-        bezotcorp_site_filesystem::open_file_location(path)?;
+    let (directory, relative) = bezotcorp_site_filesystem::open_file_location(path)?;
     bezotcorp_site_filesystem::File::remove(&directory, &relative)
 }

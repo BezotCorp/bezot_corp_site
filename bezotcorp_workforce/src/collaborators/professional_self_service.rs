@@ -16,7 +16,10 @@ pub(crate) struct ProfessionalSelfService<'a> {
 
 impl<'a> ProfessionalSelfService<'a> {
     pub(crate) fn new(registry: &'a Registry, organization: NodeId) -> Self {
-        Self { registry, organization }
+        Self {
+            registry,
+            organization,
+        }
     }
 
     pub(crate) fn execute(&self, key: &str, action: &Value) -> io::Result<Value> {
@@ -29,7 +32,10 @@ impl<'a> ProfessionalSelfService<'a> {
         let directory = self.registry.individual_directory(actor)?;
         let access = AccessSnapshot::load(self.registry.graph()?, self.organization, actor)?;
         if !access.is_member() {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Not a member of this organization"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Not a member of this organization",
+            ));
         }
 
         match name {
@@ -37,7 +43,8 @@ impl<'a> ProfessionalSelfService<'a> {
                 let offset = Self::offset(action)?;
                 ToolRequests::reconcile(&directory, self.organization, &access.effective())?;
                 let mut context = access.context();
-                context["requests"] = ToolRequests::load(&directory)?.page(&directory, self.organization, offset)?;
+                context["requests"] =
+                    ToolRequests::load(&directory)?.page(&directory, self.organization, offset)?;
                 Ok(context)
             }
             "request_tool" => ToolRequests::submit(
@@ -69,7 +76,9 @@ impl<'a> ProfessionalSelfService<'a> {
     }
 
     fn field<'b>(action: &'b Value, name: &str) -> io::Result<&'b str> {
-        action.get(name).and_then(Value::as_str)
+        action
+            .get(name)
+            .and_then(Value::as_str)
             .ok_or_else(|| invalid_input(format!("Missing field: {name}")))
     }
 
@@ -77,7 +86,9 @@ impl<'a> ProfessionalSelfService<'a> {
         match action.get("offset") {
             None => Ok(0),
             Some(value) => {
-                let offset = value.as_u64().ok_or_else(|| invalid_input("Invalid offset"))?;
+                let offset = value
+                    .as_u64()
+                    .ok_or_else(|| invalid_input("Invalid offset"))?;
                 usize::try_from(offset).map_err(io::Error::other)
             }
         }

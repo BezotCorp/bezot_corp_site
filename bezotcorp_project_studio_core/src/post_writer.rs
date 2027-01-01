@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 
 use bezotcorp_site_common::{BlockDataset, Locale, PostEditorState, invalid_data, invalid_input};
-use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
+use bezotcorp_site_filesystem::{Directory, Json, RelativePath};
 use serde_json::Value;
 
 use crate::post_document::PostDocument;
@@ -144,7 +144,7 @@ fn write_post_document(
         project.create_directories(&RelativePath::new(parent)?)?;
     }
 
-    Json::write(&project, post_path, &PostDocument::from(editor))?;
+    Json::write(project, post_path, &PostDocument::from(editor))?;
 
     Ok(())
 }
@@ -154,7 +154,7 @@ fn update_blog_index(
     index_path: &RelativePath,
     post_relative_path: &str,
 ) -> io::Result<()> {
-    let mut index: Value = Json::read(&project, index_path)?;
+    let mut index: Value = Json::read(project, index_path)?;
     let post_paths = index
         .get_mut("postPaths")
         .and_then(Value::as_array_mut)
@@ -166,7 +166,7 @@ fn update_blog_index(
 
     if !already_indexed {
         post_paths.insert(0, Value::String(post_relative_path.to_string()));
-        Json::write(&project, index_path, &index)?;
+        Json::write(project, index_path, &index)?;
     }
 
     Ok(())

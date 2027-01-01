@@ -4,10 +4,7 @@ use bezotcorp_site_communication::{Error, HeaderMap, block_on};
 
 use crate::{
     client::client,
-    models::{
-        OllamaModel,
-        ollama_tags_response::OllamaTagsResponse,
-    },
+    models::{OllamaModel, ollama_tags_response::OllamaTagsResponse},
 };
 
 const OLLAMA_TAGS_ENDPOINT: &str = "http://localhost:11434/api/tags";

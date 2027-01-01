@@ -3,7 +3,7 @@ use std::path::Path;
 
 use bezotcorp_site_common::Locale;
 use bezotcorp_site_common::{invalid_data, invalid_input};
-use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
+use bezotcorp_site_filesystem::{Directory, Json, RelativePath};
 use serde_json::Value;
 
 use crate::gone_route_writer::record_gone_route;
@@ -17,7 +17,11 @@ pub(crate) fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> 
     let page_dir = RelativePath::new(format!("content/pages/{page_id}"))?;
 
     project.remove_directory_tree(&page_dir)?;
-    remove_from_pages_index(&project, &RelativePath::new("content/pages/index.json")?, page_id)?;
+    remove_from_pages_index(
+        &project,
+        &RelativePath::new("content/pages/index.json")?,
+        page_id,
+    )?;
 
     if editor.locale(Locale::French).is_published() {
         record_gone_route(
@@ -41,7 +45,7 @@ pub(crate) fn delete_page(project_root: &Path, page_id: &str) -> io::Result<()> 
 /// content/index.json (homePageId, entryPageId); deleting either would
 /// break the site build with no obvious error pointing back here.
 fn reject_structural_page(project: &Directory, page_id: &str) -> io::Result<()> {
-    let index: Value = Json::read(&project, &RelativePath::new("content/index.json")?)?;
+    let index: Value = Json::read(project, &RelativePath::new("content/index.json")?)?;
 
     let home_page_id = index
         .pointer("/sections/pages/homePageId")
@@ -64,7 +68,7 @@ fn remove_from_pages_index(
     index_path: &RelativePath,
     page_id: &str,
 ) -> io::Result<()> {
-    let mut index: Value = Json::read(&project, index_path)?;
+    let mut index: Value = Json::read(project, index_path)?;
     let page_ids = index
         .get_mut("pageIds")
         .and_then(Value::as_array_mut)
@@ -72,7 +76,7 @@ fn remove_from_pages_index(
 
     page_ids.retain(|id| id.as_str() != Some(page_id));
 
-    Json::write(&project, index_path, &index)?;
+    Json::write(project, index_path, &index)?;
 
     Ok(())
 }

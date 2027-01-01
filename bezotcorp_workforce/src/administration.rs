@@ -57,9 +57,11 @@ impl<'a> Administration<'a> {
         &self,
         operation: impl AsyncFn(&Transaction, &AdministrativeAct) -> Result<T, Box<dyn Error>>,
     ) -> io::Result<T> {
-        let _lock = self.begin()?;
+        let lock = self.begin()?;
 
-        self.apply(operation)
+        let result = self.apply(operation);
+        drop(lock);
+        result
     }
 
     /// Takes a decision about a collaborator and tells them.
@@ -71,7 +73,7 @@ impl<'a> Administration<'a> {
         operation: impl AsyncFn(&Transaction, &AdministrativeAct) -> Result<T, Box<dyn Error>>,
     ) -> io::Result<T> {
         let collaborator = self.registry.collaborator_id(key)?;
-        let _lock = self.begin()?;
+        let lock = self.begin()?;
         let notification =
             AdministrativeNotification::new(self.organization(), collaborator, kind, event)
                 .graph_backed();
@@ -95,6 +97,7 @@ impl<'a> Administration<'a> {
 
         // Even a reported failure can have an uncertain commit outcome.
         // Recovery checks the durable receipt rather than guessing.
+        drop(lock);
         result
     }
 
@@ -108,13 +111,13 @@ impl<'a> Administration<'a> {
         operation: impl FnOnce() -> io::Result<T>,
     ) -> io::Result<T> {
         let collaborator = self.registry.collaborator_id(key)?;
-        let _lock = self.begin()?;
+        let lock = self.begin()?;
         let notification =
             AdministrativeNotification::new(self.organization(), collaborator, kind, event);
 
         notification.save(self.registry.root())?;
 
-        match operation() {
+        let result = match operation() {
             Ok(result) => {
                 // The decision stands. What fails here is done again by the
                 // next administrative operation or by the sessions.
@@ -138,7 +141,10 @@ impl<'a> Administration<'a> {
 
                 Err(error)
             }
-        }
+        };
+
+        drop(lock);
+        result
     }
 
     /// Delivers the notifications left by an interrupted operation. An

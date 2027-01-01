@@ -1,7 +1,7 @@
 mod content_loader;
-mod editorial_request;
 mod draft_generator;
 mod editorial_audit;
+mod editorial_request;
 mod editorial_review;
 mod post_bridge;
 mod project_paths;
@@ -11,15 +11,12 @@ mod tests;
 
 use std::{env, io, process::ExitCode};
 
-
+use bezotcorp_ollama::list_models;
 use bezotcorp_site_common::invalid_data;
-use draft_generator::{
-    generate_assisted_draft, generate_draft, generate_editorial,
-};
+use draft_generator::{generate_assisted_draft, generate_draft, generate_editorial};
 use editorial_audit::audit_editorial_content;
 use editorial_request::EditorialRequest;
 use editorial_review::review_editorial_content;
-use bezotcorp_ollama::list_models;
 use project_paths::resolve_project_root;
 
 fn main() -> ExitCode {
@@ -58,8 +55,7 @@ fn run() -> io::Result<()> {
 
         "editorial-json" => {
             let request: EditorialRequest =
-                serde_json::from_reader(io::stdin().lock())
-                    .map_err(invalid_data)?;
+                serde_json::from_reader(io::stdin().lock()).map_err(invalid_data)?;
 
             let editor = generate_editorial(
                 &request.model,
@@ -68,11 +64,7 @@ fn run() -> io::Result<()> {
                 request.topic.as_deref(),
             )?;
 
-            println!(
-                "{}",
-                serde_json::to_string(&editor)
-                    .map_err(invalid_data)?,
-            );
+            println!("{}", serde_json::to_string(&editor).map_err(invalid_data)?,);
 
             Ok(())
         }
@@ -82,12 +74,7 @@ fn run() -> io::Result<()> {
             let persona = optional_option(options, "--persona");
             let topic = optional_option(options, "--topic");
 
-            let editor = generate_editorial(
-                &model,
-                &author,
-                persona.as_deref(),
-                topic.as_deref(),
-            )?;
+            let editor = generate_editorial(&model, &author, persona.as_deref(), topic.as_deref())?;
 
             println!(
                 "{}",

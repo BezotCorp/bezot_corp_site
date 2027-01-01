@@ -2,7 +2,7 @@ use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use bezotcorp_site_common::{invalid_data, PostEditorState};
+use bezotcorp_site_common::{PostEditorState, invalid_data};
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::ContributionTarget;
@@ -78,17 +78,29 @@ impl Mission {
             matches!(hash.len(), 40 | 64) && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
         };
         let valid_branch = self.branch.strip_prefix("content/").is_some_and(|suffix| {
-            !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+            !suffix.is_empty()
+                && suffix
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
         });
         if !valid_branch
             || self.article.id().trim().is_empty()
             || self.article.date() != self.date
-            || self.base_commit.as_deref().is_none_or(|hash| !valid_hash(hash))
-            || self.prepared_tree.as_deref().is_some_and(|hash| !valid_hash(hash))
+            || self
+                .base_commit
+                .as_deref()
+                .is_none_or(|hash| !valid_hash(hash))
+            || self
+                .prepared_tree
+                .as_deref()
+                .is_some_and(|hash| !valid_hash(hash))
             || self.commit.as_deref().is_some_and(|hash| !valid_hash(hash))
             || (self.commit.is_some() && self.prepared_tree.is_none())
             || (self.pull_request.is_some() && self.commit.is_none())
-            || self.pull_request.as_deref().is_some_and(|url| url.trim().is_empty())
+            || self
+                .pull_request
+                .as_deref()
+                .is_some_and(|url| url.trim().is_empty())
         {
             return Err(invalid_data("Invalid editorial mission state"));
         }
@@ -97,7 +109,9 @@ impl Mission {
 
     pub(crate) fn require_target(&self, target: &ContributionTarget) -> io::Result<()> {
         if self.target != MissionTarget::from_target(target) {
-            return Err(io::Error::other("Editorial mission belongs to another destination"));
+            return Err(io::Error::other(
+                "Editorial mission belongs to another destination",
+            ));
         }
         Ok(())
     }

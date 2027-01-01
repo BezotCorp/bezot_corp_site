@@ -1,4 +1,3 @@
-
 use serde_json::Value;
 
 use crate::redirect_writer::record_slug_redirect;

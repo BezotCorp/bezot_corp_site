@@ -11,9 +11,7 @@ pub struct Timestamp {
 
 impl Timestamp {
     pub fn now() -> Self {
-        Self {
-            value: Utc::now(),
-        }
+        Self { value: Utc::now() }
     }
 }
 

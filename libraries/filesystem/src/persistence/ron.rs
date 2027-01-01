@@ -1,14 +1,11 @@
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::{Directory, Error, RelativePath, Result, WriteOutcome, File};
+use crate::{Directory, Error, File, RelativePath, Result, WriteOutcome};
 
 pub struct Ron;
 
 impl Ron {
-    pub fn read<T: DeserializeOwned>(
-        directory: &Directory,
-        path: &RelativePath,
-    ) -> Result<T> {
+    pub fn read<T: DeserializeOwned>(directory: &Directory, path: &RelativePath) -> Result<T> {
         ron::de::from_bytes(&File::read(directory, path)?)
             .map_err(|error| Error::Deserialization(error.to_string()))
     }
@@ -18,11 +15,8 @@ impl Ron {
         path: &RelativePath,
         value: &T,
     ) -> Result<WriteOutcome> {
-        let mut contents = ron::ser::to_string_pretty(
-            value,
-            ron::ser::PrettyConfig::default(),
-        )
-        .map_err(|error| Error::Serialization(error.to_string()))?;
+        let mut contents = ron::ser::to_string_pretty(value, ron::ser::PrettyConfig::default())
+            .map_err(|error| Error::Serialization(error.to_string()))?;
 
         contents.push('\n');
 

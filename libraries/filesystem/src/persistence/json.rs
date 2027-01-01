@@ -1,15 +1,12 @@
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::ser::{PrettyFormatter, Serializer};
 
-use crate::{Directory, Error, JsonIndentation, RelativePath, Result, WriteOutcome, File};
+use crate::{Directory, Error, File, JsonIndentation, RelativePath, Result, WriteOutcome};
 
 pub struct Json;
 
 impl Json {
-    pub fn read<T: DeserializeOwned>(
-        directory: &Directory,
-        path: &RelativePath,
-    ) -> Result<T> {
+    pub fn read<T: DeserializeOwned>(directory: &Directory, path: &RelativePath) -> Result<T> {
         serde_json::from_slice(&File::read(directory, path)?)
             .map_err(|error| Error::Deserialization(error.to_string()))
     }
@@ -39,10 +36,8 @@ impl Json {
             JsonIndentation::Tab => vec![b'\t'],
         };
         let mut bytes = Vec::new();
-        let mut serializer = Serializer::with_formatter(
-            &mut bytes,
-            PrettyFormatter::with_indent(&unit),
-        );
+        let mut serializer =
+            Serializer::with_formatter(&mut bytes, PrettyFormatter::with_indent(&unit));
 
         value
             .serialize(&mut serializer)

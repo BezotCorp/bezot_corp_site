@@ -13,9 +13,9 @@ impl RelativePath {
         let path = path.as_ref();
 
         if path.as_os_str().is_empty()
-            || !path.components().all(|component| {
-                matches!(component, Component::Normal(_))
-            })
+            || !path
+                .components()
+                .all(|component| matches!(component, Component::Normal(_)))
         {
             return Err(Error::InvalidPath(path.to_path_buf()));
         }

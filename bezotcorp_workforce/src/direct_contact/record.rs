@@ -23,7 +23,12 @@ pub(crate) struct Record {
 }
 
 impl Record {
-    pub(crate) fn new(owner: NodeId, recipient: NodeId, subject: &str, message: &str) -> io::Result<Self> {
+    pub(crate) fn new(
+        owner: NodeId,
+        recipient: NodeId,
+        subject: &str,
+        message: &str,
+    ) -> io::Result<Self> {
         let record = Self {
             id: new_uuid(),
             owner,
@@ -50,11 +55,17 @@ impl Record {
         self.owner == actor || (actor == direction && self.recipient == actor)
     }
 
-    pub(crate) fn owner(&self) -> NodeId { self.owner }
+    pub(crate) fn owner(&self) -> NodeId {
+        self.owner
+    }
 
-    pub(crate) fn recipient(&self) -> NodeId { self.recipient }
+    pub(crate) fn recipient(&self) -> NodeId {
+        self.recipient
+    }
 
-    pub(crate) fn status(&self) -> &str { &self.status }
+    pub(crate) fn status(&self) -> &str {
+        &self.status
+    }
 
     pub(crate) fn unread(&self, actor: NodeId) -> bool {
         (actor == self.owner && !self.owner_acknowledged)
@@ -67,7 +78,9 @@ impl Record {
             return Err(Self::denied());
         }
         if status != self.status {
-            return Err(invalid_data("Direct contact status changed; read it before acknowledging"));
+            return Err(invalid_data(
+                "Direct contact status changed; read it before acknowledging",
+            ));
         }
         if actor == self.owner {
             self.owner_acknowledged = true;
@@ -78,9 +91,18 @@ impl Record {
         Ok(())
     }
 
-    pub(crate) fn repeats(&self, owner: NodeId, recipient: NodeId, subject: &str, message: &str) -> bool {
-        self.owner == owner && self.recipient == recipient && self.status == "pending"
-            && self.subject == subject.trim() && self.message == message.trim()
+    pub(crate) fn repeats(
+        &self,
+        owner: NodeId,
+        recipient: NodeId,
+        subject: &str,
+        message: &str,
+    ) -> bool {
+        self.owner == owner
+            && self.recipient == recipient
+            && self.status == "pending"
+            && self.subject == subject.trim()
+            && self.message == message.trim()
     }
 
     pub(crate) fn summary(&self, actor: NodeId) -> Value {
@@ -98,7 +120,9 @@ impl Record {
 
     pub(crate) fn value(&self, actor: NodeId) -> io::Result<Value> {
         let mut value = serde_json::to_value(self).map_err(invalid_data)?;
-        let fields = value.as_object_mut().ok_or_else(|| invalid_data("Invalid direct contact record"))?;
+        let fields = value
+            .as_object_mut()
+            .ok_or_else(|| invalid_data("Invalid direct contact record"))?;
         fields.remove("owner_acknowledged");
         fields.remove("recipient_acknowledged");
         fields.insert("unread".to_owned(), json!(self.unread(actor)));
@@ -113,17 +137,28 @@ impl Record {
         self.resolve(actor, "cancelled", reason)
     }
 
-    pub(crate) fn respond(&mut self, actor: NodeId, direction: NodeId, accepted: bool, response: &str) -> io::Result<()> {
+    pub(crate) fn respond(
+        &mut self,
+        actor: NodeId,
+        direction: NodeId,
+        accepted: bool,
+        response: &str,
+    ) -> io::Result<()> {
         if actor != direction || actor != self.recipient {
             return Err(Self::denied());
         }
 
-        self.resolve(actor, if accepted { "accepted" } else { "declined" }, response)
+        self.resolve(
+            actor,
+            if accepted { "accepted" } else { "declined" },
+            response,
+        )
     }
 
     fn resolve(&mut self, actor: NodeId, status: &str, response: &str) -> io::Result<()> {
         let response = response.trim();
-        if self.status == status && self.resolved_by == Some(actor)
+        if self.status == status
+            && self.resolved_by == Some(actor)
             && self.response.as_deref() == Some(response)
         {
             return Ok(());
@@ -142,22 +177,42 @@ impl Record {
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        if self.id.is_empty() || self.id.len() > 64 || self.subject.trim().is_empty()
-            || self.subject.len() > 256 || self.message.trim().is_empty() || self.message.len() > 8192
+        if self.id.is_empty()
+            || self.id.len() > 64
+            || self.subject.trim().is_empty()
+            || self.subject.len() > 256
+            || self.message.trim().is_empty()
+            || self.message.len() > 8192
         {
             return Err(invalid_data("Invalid direct contact record"));
         }
 
         let requested_at = CalendarDate::parse(&self.requested_at)?;
         match self.status.as_str() {
-            "pending" if self.resolved_at.is_none() && self.resolved_by.is_none() && self.response.is_none()
-                && self.owner_acknowledged => Ok(()),
+            "pending"
+                if self.resolved_at.is_none()
+                    && self.resolved_by.is_none()
+                    && self.response.is_none()
+                    && self.owner_acknowledged =>
+            {
+                Ok(())
+            }
             "accepted" | "declined" | "cancelled" => {
-                let expected = if self.status == "cancelled" { self.owner } else { self.recipient };
-                let date = self.resolved_at.as_deref().ok_or_else(|| invalid_data("Missing resolution date"))?;
+                let expected = if self.status == "cancelled" {
+                    self.owner
+                } else {
+                    self.recipient
+                };
+                let date = self
+                    .resolved_at
+                    .as_deref()
+                    .ok_or_else(|| invalid_data("Missing resolution date"))?;
                 let response = self.response.as_deref().unwrap_or_default();
-                if self.resolved_by != Some(expected) || self.unread(expected) || CalendarDate::parse(date)? < requested_at
-                    || response.trim().is_empty() || response.len() > 4096
+                if self.resolved_by != Some(expected)
+                    || self.unread(expected)
+                    || CalendarDate::parse(date)? < requested_at
+                    || response.trim().is_empty()
+                    || response.len() > 4096
                 {
                     return Err(invalid_data("Invalid direct contact resolution"));
                 }
@@ -168,6 +223,9 @@ impl Record {
     }
 
     fn denied() -> io::Error {
-        io::Error::new(io::ErrorKind::PermissionDenied, "Direct contact operation denied")
+        io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Direct contact operation denied",
+        )
     }
 }

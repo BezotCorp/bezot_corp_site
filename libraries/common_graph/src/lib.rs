@@ -10,7 +10,7 @@ pub use graphs::{
 pub use operations::{
     AdministrativeAct, AssignmentKind, AssignmentOperations, AuthorizationOperations,
     CollaboratorAccess, CollaboratorOperations, ContractOperations, DecisionOperations,
-    HierarchyOperations, Justification, OrganizationOperations, OrganizationalOperations, ReportingContext, SuspensionOperations,
-    ValidityPeriod,
+    HierarchyOperations, Justification, OrganizationOperations, OrganizationalOperations,
+    ReportingContext, SuspensionOperations, ValidityPeriod,
 };
 pub use typedb_connection::{Connection, GraphDocument, Transaction, TypeqlLiteral};

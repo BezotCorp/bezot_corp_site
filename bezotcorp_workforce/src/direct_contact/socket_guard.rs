@@ -23,22 +23,37 @@ pub(crate) struct SocketGuard {
 
 impl SocketGuard {
     pub(crate) fn bind(path: &Path) -> io::Result<(UnixListener, Self)> {
-        let parent = path.parent().ok_or_else(|| io::Error::other("Missing socket directory"))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| io::Error::other("Missing socket directory"))?;
         let owner = parent.symlink_metadata()?.uid();
         Storage::require_directory(parent, owner)?;
-        let mut lock_name = path.file_name().ok_or_else(|| io::Error::other("Missing socket filename"))?.to_os_string();
+        let mut lock_name = path
+            .file_name()
+            .ok_or_else(|| io::Error::other("Missing socket filename"))?
+            .to_os_string();
         lock_name.push(".lock");
         let lock_path = parent.join(lock_name);
         match Storage::require_file(&lock_path, owner, true) {
-            Ok(()) => {},
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {},
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
-        let mut lock = OpenOptions::new().read(true).write(true).create(true)
-            .truncate(false).mode(0o600).open(&lock_path)?;
+        let mut lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .open(&lock_path)?;
         match lock.try_lock() {
-            Ok(()) => {},
-            Err(TryLockError::WouldBlock) => return Err(io::Error::new(io::ErrorKind::AddrInUse, "Private socket already in use")),
+            Ok(()) => {}
+            Err(TryLockError::WouldBlock) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    "Private socket already in use",
+                ));
+            }
             Err(TryLockError::Error(error)) => return Err(error),
         }
         Storage::require_file(&lock_path, owner, true)?;
@@ -51,11 +66,14 @@ impl SocketGuard {
                 let mut marker = String::new();
                 (&mut lock).take(129).read_to_string(&mut marker)?;
                 if marker.trim() != Self::marker(metadata.dev(), metadata.ino()) {
-                    return Err(io::Error::new(io::ErrorKind::AddrInUse, "Unrecognized existing private socket"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::AddrInUse,
+                        "Unrecognized existing private socket",
+                    ));
                 }
                 fs::remove_file(path)?;
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {},
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
 

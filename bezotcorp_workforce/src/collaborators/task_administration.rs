@@ -23,16 +23,23 @@ impl<'a> TaskAdministration<'a> {
     pub(crate) fn execute(&self, key: &str, action: &Value) -> io::Result<Value> {
         let kind = Task::field(action, "type", 32)?;
 
-        if !matches!(kind, "list_tasks" | "read_task" | "delegate_task" | "update_task") {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "Unknown task operation"));
+        if !matches!(
+            kind,
+            "list_tasks" | "read_task" | "delegate_task" | "update_task"
+        ) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Unknown task operation",
+            ));
         }
-        self.registry.authorized_directory(key, self.organization, kind)?;
+        self.registry
+            .authorized_directory(key, self.organization, kind)?;
 
         let root = Registry::partition(self.registry.root(), self.organization)?;
 
         let write = matches!(kind, "delegate_task" | "update_task");
 
-        let _lock = if write {
+        let lock = if write {
             Some(DirectoryLock::session(&root)?)
         } else {
             None
@@ -40,7 +47,8 @@ impl<'a> TaskAdministration<'a> {
 
         let mut board = TaskBoard::load(&root)?;
         if write {
-            self.registry.authorized_directory(key, self.organization, kind)?;
+            self.registry
+                .authorized_directory(key, self.organization, kind)?;
             board.archive_completed(&root)?;
         }
 
@@ -48,7 +56,10 @@ impl<'a> TaskAdministration<'a> {
             "list_tasks" => {
                 let offset = match action.get("offset") {
                     None => 0,
-                    Some(value) => usize::try_from(value.as_u64().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid offset"))?).map_err(io::Error::other)?,
+                    Some(value) => usize::try_from(value.as_u64().ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::InvalidInput, "Invalid offset")
+                    })?)
+                    .map_err(io::Error::other)?,
                 };
 
                 return board.list(&root, key, offset);
@@ -65,7 +76,8 @@ impl<'a> TaskAdministration<'a> {
                 let subject = Task::field(action, "subject", 160)?;
                 let content = Task::field(action, "content", 4096)?;
 
-                self.registry.colleague_directory(recipient, self.organization)?;
+                self.registry
+                    .colleague_directory(recipient, self.organization)?;
                 if let Some(previous) = board.find_repeat(key, recipient, subject, content) {
                     let result = previous.to_value();
                     self.try_flush(&root, &mut board);
@@ -109,6 +121,7 @@ impl<'a> TaskAdministration<'a> {
         }
         self.try_flush(&root, &mut board);
 
+        drop(lock);
         Ok(result)
     }
 
@@ -147,9 +160,11 @@ impl<'a> TaskAdministration<'a> {
 
     pub(crate) fn recover_notifications(&self) -> io::Result<()> {
         let root = Registry::partition(self.registry.root(), self.organization)?;
-        let _lock = DirectoryLock::session(&root)?;
+        let lock = DirectoryLock::session(&root)?;
         let mut board = TaskBoard::load(&root)?;
-        self.flush(&root, &mut board)
+        let result = self.flush(&root, &mut board);
+        drop(lock);
+        result
     }
 
     fn try_flush(&self, root: &std::path::Path, board: &mut TaskBoard) {
@@ -160,7 +175,9 @@ impl<'a> TaskAdministration<'a> {
 
     fn flush(&self, root: &std::path::Path, board: &mut TaskBoard) -> io::Result<()> {
         let (changed, failure) = board.deliver_notifications(|target, event| {
-            let directory = self.registry.professional_directory(target, self.organization)?;
+            let directory = self
+                .registry
+                .professional_directory(target, self.organization)?;
             Attention::notify(&directory, "task", event)
         });
         if changed {

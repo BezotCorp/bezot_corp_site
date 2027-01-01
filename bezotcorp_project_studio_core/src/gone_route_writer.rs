@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 
 use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
+use bezotcorp_site_filesystem::{Directory, Json, RelativePath};
 use serde_json::Value;
 
 /// Records a route as intentionally gone (HTTP 410) so a deleted piece of

@@ -1,4 +1,8 @@
-use std::{fs, io, path::{Path, PathBuf}, time::Duration};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use bezotcorp_site_communication::LocalSignal;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};

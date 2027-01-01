@@ -14,10 +14,7 @@ pub struct ResponsibilityPermission {
 }
 
 impl ResponsibilityPermission {
-    pub fn new(
-        responsibility_id: NodeId,
-        permission_id: NodeId,
-    ) -> Self {
+    pub fn new(responsibility_id: NodeId, permission_id: NodeId) -> Self {
         Self {
             base: EdgeBase::new(),
             responsibility_id,

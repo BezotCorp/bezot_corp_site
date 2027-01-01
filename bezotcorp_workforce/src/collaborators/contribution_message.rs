@@ -3,7 +3,7 @@ use std::io;
 use serde::Deserialize;
 
 use bezotcorp_ollama::generate_json;
-use bezotcorp_site_common::{invalid_data, PostEditorState};
+use bezotcorp_site_common::{PostEditorState, invalid_data};
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct ContributionMessage {

@@ -1,4 +1,7 @@
-use std::{io, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    io,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use bezotcorp_common_graph::{CollaboratorOperations, NodeId};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
@@ -19,7 +22,9 @@ pub(crate) struct Authentication {
 impl Authentication {
     pub(crate) fn new(public_key: &[u8], issuer: &str, audience: &str) -> io::Result<Self> {
         if issuer.trim().is_empty() || audience.trim().is_empty() {
-            return Err(io::Error::other("Missing direct contact issuer or audience"));
+            return Err(io::Error::other(
+                "Missing direct contact issuer or audience",
+            ));
         }
 
         let key = DecodingKey::from_ed_pem(public_key)
@@ -40,11 +45,16 @@ impl Authentication {
         }
 
         let claims = decode::<Claims>(token, &self.key, &self.validation)
-            .map_err(|_| Self::denied())?.claims;
-        let now = SystemTime::now().duration_since(UNIX_EPOCH)
-            .map_err(io::Error::other)?.as_secs();
+            .map_err(|_| Self::denied())?
+            .claims;
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_secs();
 
-        if claims.iat > now || claims.nbf < claims.iat || claims.nbf > now
+        if claims.iat > now
+            || claims.nbf < claims.iat
+            || claims.nbf > now
             || claims.exp <= now
             || claims.exp.saturating_sub(claims.iat) > MAXIMUM_TOKEN_LIFETIME
         {
@@ -53,11 +63,16 @@ impl Authentication {
 
         let actor = NodeId::parse(&claims.sub).map_err(|_| Self::denied())?;
         let known = registry.graph()?.read(async |transaction| {
-            Ok(CollaboratorOperations::new(transaction).read_id(actor).await?.is_some())
+            Ok(CollaboratorOperations::new(transaction)
+                .read_id(actor)
+                .await?
+                .is_some())
         })?;
 
-        let verified_at = SystemTime::now().duration_since(UNIX_EPOCH)
-            .map_err(io::Error::other)?.as_secs();
+        let verified_at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_secs();
         if !known || claims.exp <= verified_at {
             return Err(Self::denied());
         }
@@ -66,6 +81,9 @@ impl Authentication {
     }
 
     fn denied() -> io::Error {
-        io::Error::new(io::ErrorKind::PermissionDenied, "Direct contact authentication failed")
+        io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Direct contact authentication failed",
+        )
     }
 }

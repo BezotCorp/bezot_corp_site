@@ -1,7 +1,7 @@
 use std::io;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
 
@@ -37,8 +37,10 @@ impl MemoryEntry {
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        if self.topic.trim().is_empty() || self.topic.len() > 160
-            || self.content.trim().is_empty() || self.content.len() > 2048
+        if self.topic.trim().is_empty()
+            || self.topic.len() > 160
+            || self.content.trim().is_empty()
+            || self.content.len() > 2048
         {
             return Err(invalid_data("Invalid durable memory"));
         }

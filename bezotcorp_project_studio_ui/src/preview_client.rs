@@ -59,7 +59,11 @@ pub(crate) fn start_post_preview(
         &source,
     )?;
 
-    wait_until_ready(service, editor.locale(Locale::French).slug(), editor.locale(Locale::English).slug())
+    wait_until_ready(
+        service,
+        editor.locale(Locale::French).slug(),
+        editor.locale(Locale::English).slug(),
+    )
 }
 
 pub(crate) fn start_page_preview(
@@ -73,7 +77,11 @@ pub(crate) fn start_page_preview(
         &source,
     )?;
 
-    wait_until_ready(service, editor.locale(Locale::French).slug(), editor.locale(Locale::English).slug())
+    wait_until_ready(
+        service,
+        editor.locale(Locale::French).slug(),
+        editor.locale(Locale::English).slug(),
+    )
 }
 
 /// Stops the whole process tree the preview started (studio_core, the
@@ -107,7 +115,11 @@ fn spawn_preview(
 
     let command = studio_core_process(project_root, args)?;
 
-    Ok(block_on(ManagedService::start(&command, stdin_source, INPUT_DEADLINE))?)
+    Ok(block_on(ManagedService::start(
+        &command,
+        stdin_source,
+        INPUT_DEADLINE,
+    ))?)
 }
 
 /// The preview reruns the full production pipeline (install, eslint, tsc,

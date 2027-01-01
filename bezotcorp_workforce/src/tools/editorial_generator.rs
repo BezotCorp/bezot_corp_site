@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use bezotcorp_site_common::{invalid_data, PostEditorState};
-use bezotcorp_site_communication::{block_on, locate_executable, ProcessCommand};
+use bezotcorp_site_common::{PostEditorState, invalid_data};
+use bezotcorp_site_communication::{ProcessCommand, block_on, locate_executable};
 
 const EXECUTABLE_ENV: &str = "BEZOTCORP_PROJECT_EDITORIAL_AI";
 const EXECUTABLE: &str = "bezotcorp_project_editorial_ai";

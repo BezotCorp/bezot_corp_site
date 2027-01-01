@@ -46,11 +46,11 @@ the binary).
 An executable that needs another one looks it up in this order: the file named
 by an environment variable, the executable next to itself, then `PATH`.
 
-| Needs | Environment variable | Executable |
-| --- | --- | --- |
-| assembler (from studio core) | `BEZOTCORP_PROJECT_ASSEMBLER` | `bezotcorp_project_assembler` |
-| studio core (from studio UI, editorial AI) | `BEZOTCORP_PROJECT_STUDIO_CORE` | `bezotcorp_project_studio_core` |
-| editorial AI (from studio UI) | `BEZOTCORP_PROJECT_EDITORIAL_AI` | `bezotcorp_project_editorial_ai` |
+| Needs                                      | Environment variable             | Executable                       |
+| ------------------------------------------ | -------------------------------- | -------------------------------- |
+| assembler (from studio core)               | `BEZOTCORP_PROJECT_ASSEMBLER`    | `bezotcorp_project_assembler`    |
+| studio core (from studio UI, editorial AI) | `BEZOTCORP_PROJECT_STUDIO_CORE`  | `bezotcorp_project_studio_core`  |
+| editorial AI (from studio UI)              | `BEZOTCORP_PROJECT_EDITORIAL_AI` | `bezotcorp_project_editorial_ai` |
 
 Build them once, in release mode, and run them from the same directory, or put
 them in `PATH`, or export the variables:

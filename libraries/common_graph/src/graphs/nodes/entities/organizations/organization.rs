@@ -37,10 +37,7 @@ impl Organization {
         self.base.created_at()
     }
 
-    pub fn rename(
-        &mut self,
-        name: &str,
-    ) -> io::Result<()> {
+    pub fn rename(&mut self, name: &str) -> io::Result<()> {
         let name = name.trim();
 
         Self::validate_name(name)?;
@@ -62,9 +59,7 @@ impl Organization {
             || name.trim() != name
             || name.chars().any(char::is_control)
         {
-            return Err(invalid_data(
-                "Invalid organization name",
-            ));
+            return Err(invalid_data("Invalid organization name"));
         }
 
         Ok(())

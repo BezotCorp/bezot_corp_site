@@ -1,4 +1,8 @@
-use std::{env, fs, io, io::Read, path::{Path, PathBuf}};
+use std::{
+    env, fs, io,
+    io::Read,
+    path::{Path, PathBuf},
+};
 
 use bezotcorp_common_graph::NodeId;
 use serde_json::{Value, json};
@@ -24,15 +28,23 @@ impl Client {
         let service_uid = Self::uid("BEZOTCORP_WORKFORCE_CONTACT_SERVICE_UID")?;
         let credential_uid = Self::uid("BEZOTCORP_WORKFORCE_CONTACT_CREDENTIAL_UID")?;
         let credential_root = env::var_os("BEZOTCORP_WORKFORCE_CONTACT_CREDENTIAL_ROOT")
-            .map(PathBuf::from).ok_or_else(Self::unavailable)?;
+            .map(PathBuf::from)
+            .ok_or_else(Self::unavailable)?;
         Storage::require_directory(&credential_root, credential_uid)?;
-        if credential_root.starts_with(registry_root) || registry_root.starts_with(&credential_root) {
+        if credential_root.starts_with(registry_root) || registry_root.starts_with(&credential_root)
+        {
             return Err(Self::unavailable());
         }
         let token_path = credential_root.join(format!("{actor}.jwt"));
         Storage::require_file(&token_path, credential_uid, true)?;
         Transport::require_socket(&socket, service_uid)?;
-        Ok(Some(Self { actor, socket, service_uid, token_path, credential_uid }))
+        Ok(Some(Self {
+            actor,
+            socket,
+            service_uid,
+            token_path,
+            credential_uid,
+        }))
     }
 
     pub(crate) fn optional(registry_root: &Path, actor: NodeId) -> Option<Self> {
@@ -46,13 +58,37 @@ impl Client {
     }
 
     fn uid(name: &str) -> io::Result<u32> {
-        env::var(name).map_err(|_| Self::unavailable())?.parse().map_err(|_| Self::unavailable())
+        env::var(name)
+            .map_err(|_| Self::unavailable())?
+            .parse()
+            .map_err(|_| Self::unavailable())
     }
 
     pub(crate) fn is_action(name: &str) -> bool {
-        matches!(name, "list_direct_contacts" | "list_direct_contact_updates" | "list_active_direct_contacts" | "list_archived_direct_contacts" | "acknowledge_direct_contact" | "read_direct_contact" | "submit_direct_contact" | "cancel_direct_contact" | "respond_direct_contact"
-            | "list_private_cases" | "list_private_case_updates" | "list_active_private_cases" | "list_archived_private_cases" | "read_private_case" | "acknowledge_private_case"
-            | "read_internal_regulation" | "respond_to_private_case" | "review_private_proposal" | "appeal_private_case" | "independent_private_review" | "review_private_appeal")
+        matches!(
+            name,
+            "list_direct_contacts"
+                | "list_direct_contact_updates"
+                | "list_active_direct_contacts"
+                | "list_archived_direct_contacts"
+                | "acknowledge_direct_contact"
+                | "read_direct_contact"
+                | "submit_direct_contact"
+                | "cancel_direct_contact"
+                | "respond_direct_contact"
+                | "list_private_cases"
+                | "list_private_case_updates"
+                | "list_active_private_cases"
+                | "list_archived_private_cases"
+                | "read_private_case"
+                | "acknowledge_private_case"
+                | "read_internal_regulation"
+                | "respond_to_private_case"
+                | "review_private_proposal"
+                | "appeal_private_case"
+                | "independent_private_review"
+                | "review_private_appeal"
+        )
     }
 
     /// The caller can only choose one of the expressly offered personal
@@ -61,27 +97,70 @@ impl Client {
     pub(crate) fn execute(&self, name: &str, action: &Value) -> io::Result<Value> {
         let operation = match name {
             "list_direct_contacts" => json!({ "type": "list", "offset": action["offset"] }),
-            "list_direct_contact_updates" => json!({ "type": "list_updates", "offset": action["offset"] }),
-            "list_active_direct_contacts" => json!({ "type": "list_active", "offset": action["offset"] }),
-            "list_archived_direct_contacts" => json!({ "type": "list_archived", "offset": action["offset"] }),
-            "acknowledge_direct_contact" => json!({ "type": "acknowledge", "id": action["id"], "status": action["status"] }),
+            "list_direct_contact_updates" => {
+                json!({ "type": "list_updates", "offset": action["offset"] })
+            }
+            "list_active_direct_contacts" => {
+                json!({ "type": "list_active", "offset": action["offset"] })
+            }
+            "list_archived_direct_contacts" => {
+                json!({ "type": "list_archived", "offset": action["offset"] })
+            }
+            "acknowledge_direct_contact" => {
+                json!({ "type": "acknowledge", "id": action["id"], "status": action["status"] })
+            }
             "read_direct_contact" => Self::document_page("direct_contact", action),
-            "submit_direct_contact" => json!({ "type": "submit", "subject": action["subject"], "message": action["message"] }),
-            "cancel_direct_contact" => json!({ "type": "cancel", "id": action["id"], "reason": action["reason"] }),
-            "respond_direct_contact" => json!({ "type": "respond", "id": action["id"], "accepted": action["accepted"], "response": action["response"] }),
-            "list_private_cases" => Self::governance(json!({ "type": "list_cases", "offset": action["offset"] })),
-            "list_private_case_updates" => Self::governance(json!({ "type": "list_updates", "offset": action["offset"] })),
-            "list_active_private_cases" => Self::governance(json!({ "type": "list_active_cases", "offset": action["offset"] })),
-            "list_archived_private_cases" => Self::governance(json!({ "type": "list_archived_cases", "offset": action["offset"] })),
+            "submit_direct_contact" => {
+                json!({ "type": "submit", "subject": action["subject"], "message": action["message"] })
+            }
+            "cancel_direct_contact" => {
+                json!({ "type": "cancel", "id": action["id"], "reason": action["reason"] })
+            }
+            "respond_direct_contact" => {
+                json!({ "type": "respond", "id": action["id"], "accepted": action["accepted"], "response": action["response"] })
+            }
+            "list_private_cases" => {
+                Self::governance(json!({ "type": "list_cases", "offset": action["offset"] }))
+            }
+            "list_private_case_updates" => {
+                Self::governance(json!({ "type": "list_updates", "offset": action["offset"] }))
+            }
+            "list_active_private_cases" => {
+                Self::governance(json!({ "type": "list_active_cases", "offset": action["offset"] }))
+            }
+            "list_archived_private_cases" => Self::governance(
+                json!({ "type": "list_archived_cases", "offset": action["offset"] }),
+            ),
             "read_private_case" => Self::document_page("case", action),
-            "acknowledge_private_case" => Self::governance(json!({ "type": "acknowledge_case", "id": action["id"], "revision": action["revision"] })),
+            "acknowledge_private_case" => Self::governance(
+                json!({ "type": "acknowledge_case", "id": action["id"], "revision": action["revision"] }),
+            ),
             "read_internal_regulation" => Self::document_page("regulation", action),
-            "respond_to_private_case" => Self::case_action(action, json!({ "type": "response", "text": action["text"] })),
-            "review_private_proposal" => Self::case_action(action, json!({ "type": "subject_review", "contest": action["contest"], "text": action["text"] })),
-            "appeal_private_case" => Self::case_action(action, json!({ "type": "appeal", "text": action["text"] })),
-            "independent_private_review" => Self::case_action(action, json!({ "type": "independent_review", "sanction": action["sanction"], "reason": action["reason"] })),
-            "review_private_appeal" => Self::case_action(action, json!({ "type": "appeal_review", "sanction": action["sanction"], "reason": action["reason"] })),
-            _ => return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Private operation not offered")),
+            "respond_to_private_case" => Self::case_action(
+                action,
+                json!({ "type": "response", "text": action["text"] }),
+            ),
+            "review_private_proposal" => Self::case_action(
+                action,
+                json!({ "type": "subject_review", "contest": action["contest"], "text": action["text"] }),
+            ),
+            "appeal_private_case" => {
+                Self::case_action(action, json!({ "type": "appeal", "text": action["text"] }))
+            }
+            "independent_private_review" => Self::case_action(
+                action,
+                json!({ "type": "independent_review", "sanction": action["sanction"], "reason": action["reason"] }),
+            ),
+            "review_private_appeal" => Self::case_action(
+                action,
+                json!({ "type": "appeal_review", "sanction": action["sanction"], "reason": action["reason"] }),
+            ),
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "Private operation not offered",
+                ));
+            }
         };
 
         self.request(operation)
@@ -93,7 +172,11 @@ impl Client {
             .map_err(|_| Self::unavailable())
     }
 
-    pub(crate) fn complete_notification_delivery(&self, ticket: &str, success: bool) -> io::Result<()> {
+    pub(crate) fn complete_notification_delivery(
+        &self,
+        ticket: &str,
+        success: bool,
+    ) -> io::Result<()> {
         self.request(json!({ "type": "complete_notification_delivery", "ticket": ticket, "success": success }))?;
         Ok(())
     }
@@ -101,27 +184,39 @@ impl Client {
     fn request(&self, operation: Value) -> io::Result<Value> {
         // Read a fresh token for each call so an external issuer can replace
         // credentials during a long session. Never include a token in errors.
-        Storage::require_file(&self.token_path, self.credential_uid, true).map_err(|_| Self::unavailable())?;
+        Storage::require_file(&self.token_path, self.credential_uid, true)
+            .map_err(|_| Self::unavailable())?;
         let mut token = String::new();
-        fs::File::open(&self.token_path).map_err(|_| Self::unavailable())?
-            .take(8193).read_to_string(&mut token).map_err(|_| Self::unavailable())?;
+        fs::File::open(&self.token_path)
+            .map_err(|_| Self::unavailable())?
+            .take(8193)
+            .read_to_string(&mut token)
+            .map_err(|_| Self::unavailable())?;
         let token = token.trim();
         if token.is_empty() || token.len() > 8192 {
             return Err(Self::unavailable());
         }
         let request = serde_json::to_vec(&json!({
             "token": token, "expected_actor": self.actor, "operation": operation,
-        })).map_err(|_| Self::unavailable())?;
-        let response = Transport::exchange(&self.socket, self.service_uid, &request).map_err(|_| Self::unavailable())?;
+        }))
+        .map_err(|_| Self::unavailable())?;
+        let response = Transport::exchange(&self.socket, self.service_uid, &request)
+            .map_err(|_| Self::unavailable())?;
         if response["success"] == true {
-            return response.get("result").cloned().ok_or_else(Self::unavailable);
+            return response
+                .get("result")
+                .cloned()
+                .ok_or_else(Self::unavailable);
         }
         let kind = match response["error"].as_str() {
             Some("not_authorized") => io::ErrorKind::PermissionDenied,
             Some("invalid_request") => io::ErrorKind::InvalidInput,
             _ => io::ErrorKind::Other,
         };
-        Err(io::Error::new(kind, "Private contact request refused or unavailable"))
+        Err(io::Error::new(
+            kind,
+            "Private contact request refused or unavailable",
+        ))
     }
 
     fn document_page(document: &str, action: &Value) -> Value {

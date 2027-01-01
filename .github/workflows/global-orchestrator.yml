@@ -1,0 +1,39 @@
+name: Global Orchestrator
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Production operation
+        type: choice
+        options: [preflight, deploy]
+        default: preflight
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/worker-ci.yml
+
+  guard:
+    name: Pre-merge guard
+    needs: ci
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    uses: ./.github/workflows/worker-guard.yml
+
+  main:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    uses: ./.github/workflows/main-orchestrator.yml
+    with:
+      deploy: ${{ github.event_name == 'push' || inputs.operation == 'deploy' }}
+    secrets:
+      OVH_FTP_SERVER: ${{ secrets.OVH_FTP_SERVER }}
+      OVH_FTP_USERNAME: ${{ secrets.OVH_FTP_USERNAME }}
+      OVH_FTP_PASSWORD: ${{ secrets.OVH_FTP_PASSWORD }}

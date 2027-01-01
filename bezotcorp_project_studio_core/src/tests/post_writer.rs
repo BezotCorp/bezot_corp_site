@@ -1,4 +1,3 @@
-
 use bezotcorp_site_common::{Locale, PostEditorState, PostField};
 use serde_json::Value;
 
@@ -27,9 +26,11 @@ fn saves_post_and_registers_it_in_blog_index() {
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date())
+        .join(editor.date())
         .join(format!("{}.json", editor.id()));
-    assert!(bezotcorp_site_filesystem::PathOperations::exists(&post_path));
+    assert!(bezotcorp_site_filesystem::PathOperations::exists(
+        &post_path
+    ));
 
     let index = read_json(&blog_dir.join("index.json")).unwrap();
     let post_paths = index.get("postPaths").and_then(Value::as_array).unwrap();
@@ -81,7 +82,7 @@ fn saves_every_paragraph_as_its_own_block() {
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date())
+        .join(editor.date())
         .join(format!("{}.json", editor.id()));
     let document = read_json(&post_path).unwrap();
     let fr_blocks = document
@@ -136,7 +137,7 @@ fn falls_back_to_the_default_og_image_when_none_is_set() {
 
     let post_path = project_root
         .join("content/blog/posts")
-        .join(&editor.date())
+        .join(editor.date())
         .join(format!("{}.json", editor.id()));
     let document = read_json(&post_path).unwrap();
     let og_image = |locale: &str| {

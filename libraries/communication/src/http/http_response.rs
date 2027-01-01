@@ -10,10 +10,7 @@ pub struct HttpResponse {
 }
 
 impl HttpResponse {
-    pub(crate) async fn read(
-        mut response: Response,
-        limit: usize,
-    ) -> Result<Self> {
+    pub(crate) async fn read(mut response: Response, limit: usize) -> Result<Self> {
         if response
             .content_length()
             .is_some_and(|length| length > limit as u64)
@@ -56,9 +53,8 @@ impl HttpResponse {
     }
 
     pub fn into_text(self) -> Result<String> {
-        String::from_utf8(self.body).map_err(|error| {
-            std::io::Error::new(std::io::ErrorKind::InvalidData, error).into()
-        })
+        String::from_utf8(self.body)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error).into())
     }
 
     pub fn into_json<T: DeserializeOwned>(self) -> Result<T> {

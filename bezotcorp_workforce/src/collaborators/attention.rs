@@ -1,7 +1,7 @@
 use std::{fs, io, net::SocketAddr, path::Path};
 
-use bezotcorp_site_communication::LocalSignal;
 use bezotcorp_site_common::{invalid_data, today_yyyy_mm_dd};
+use bezotcorp_site_communication::LocalSignal;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::collaborators::{AttentionState, DirectoryLock};
@@ -25,7 +25,7 @@ impl Attention {
         let root = directory.join("attention");
         fs::create_dir_all(&root)?;
 
-        let _lock = DirectoryLock::attention(&root)?;
+        let lock = DirectoryLock::attention(&root)?;
         let mut state = Self::load(&root)?;
 
         if state.has_event(kind, id) {
@@ -46,6 +46,7 @@ impl Attention {
         Self::save(&root, &state)?;
         Self::notify_worker(directory);
 
+        drop(lock);
         Ok(())
     }
 
@@ -78,7 +79,7 @@ impl Attention {
             return Ok(());
         }
 
-        let _lock = DirectoryLock::attention(&root)?;
+        let lock = DirectoryLock::attention(&root)?;
         let mut state = Self::load(&root)?;
         let acknowledged = checkpoint.min(state.next_sequence());
 
@@ -87,7 +88,9 @@ impl Attention {
         }
 
         state.acknowledge_through(acknowledged);
-        Self::save(&root, &state)
+        let result = Self::save(&root, &state);
+        drop(lock);
+        result
     }
 
     fn notify_worker(directory: &Path) {

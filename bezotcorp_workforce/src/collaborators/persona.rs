@@ -1,6 +1,7 @@
 use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
@@ -23,25 +24,42 @@ pub(crate) struct Persona {
 }
 
 impl Persona {
-    pub(crate) fn new(
-        personality: &str,
-        values: Vec<String>,
-        interests: Vec<String>,
-        preferences: Vec<String>,
-        work_style: &str,
-        communication_style: &str,
-        biography_fr: &str,
-        biography_en: &str,
-    ) -> io::Result<Self> {
+    pub(crate) fn from_generated(value: &Value) -> io::Result<Self> {
+        let text = |name: &str| -> io::Result<String> {
+            value
+                .get(name)
+                .and_then(Value::as_str)
+                .map(|text| text.trim().to_owned())
+                .ok_or_else(|| invalid_data(format!("Missing generated identity field: {name}")))
+        };
+
+        let list = |name: &str| -> io::Result<Vec<String>> {
+            let entries = value
+                .get(name)
+                .and_then(Value::as_array)
+                .ok_or_else(|| invalid_data(format!("Missing generated persona field: {name}")))?;
+
+            let values = entries
+                .iter()
+                .map(|entry| {
+                    entry.as_str().map(str::to_owned).ok_or_else(|| {
+                        invalid_data(format!("Invalid generated persona field: {name}"))
+                    })
+                })
+                .collect::<io::Result<Vec<_>>>()?;
+
+            Ok(Self::normalize(values))
+        };
+
         let persona = Self {
-            personality: personality.trim().to_string(),
-            values: Self::normalize(values),
-            interests: Self::normalize(interests),
-            preferences: Self::normalize(preferences),
-            work_style: work_style.trim().to_string(),
-            communication_style: communication_style.trim().to_string(),
-            biography_fr: biography_fr.trim().to_string(),
-            biography_en: biography_en.trim().to_string(),
+            personality: text("personality")?,
+            values: list("values")?,
+            interests: list("interests")?,
+            preferences: list("preferences")?,
+            work_style: text("work_style")?,
+            communication_style: text("communication_style")?,
+            biography_fr: text("biography_fr")?,
+            biography_en: text("biography_en")?,
         };
 
         persona.validate()?;
@@ -58,8 +76,7 @@ impl Persona {
         }
 
         let content = File::read(&directory, &path)?;
-        let persona: Self =
-            serde_json::from_slice(&content).map_err(invalid_data)?;
+        let persona: Self = serde_json::from_slice(&content).map_err(invalid_data)?;
 
         persona.validate()?;
 
@@ -72,11 +89,9 @@ impl Persona {
         let directory = Directory::open(directory)?;
         let path = RelativePath::new("persona.json")?;
 
-        let content =
-            serde_json::to_vec_pretty(self).map_err(invalid_data)?;
+        let content = serde_json::to_vec_pretty(self).map_err(invalid_data)?;
 
-        File::replace(&directory, &path, &content)
-            .map_err(io::Error::from)
+        File::replace(&directory, &path, &content).map_err(io::Error::from)
     }
 
     pub(crate) fn prompt(&self) -> io::Result<String> {
@@ -104,16 +119,11 @@ impl Persona {
             }
         }
 
-        for values in [
-            &self.values,
-            &self.interests,
-            &self.preferences,
-        ] {
+        for values in [&self.values, &self.interests, &self.preferences] {
             if values.len() > MAXIMUM_ITEMS
-                || values.iter().any(|value| {
-                    value.is_empty()
-                        || value.len() > MAXIMUM_ITEM_BYTES
-                })
+                || values
+                    .iter()
+                    .any(|value| value.is_empty() || value.len() > MAXIMUM_ITEM_BYTES)
             {
                 return Err(invalid_data("Invalid persona list"));
             }

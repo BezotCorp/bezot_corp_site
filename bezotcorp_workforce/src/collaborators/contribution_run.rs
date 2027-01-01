@@ -2,11 +2,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use bezotcorp_site_common::{new_uuid, today_yyyy_mm_dd, PostEditorState};
+use bezotcorp_site_common::{PostEditorState, new_uuid, today_yyyy_mm_dd};
 
 use crate::collaborators::{
-    ContributionMessage, ContributionTarget, Identity, Mission,
-    MissionStart, Persona, Repository,
+    ContributionMessage, ContributionTarget, Identity, Mission, MissionStart, Persona, Repository,
 };
 use crate::tools::StudioCore;
 
@@ -47,16 +46,7 @@ impl<'a> ContributionRun<'a> {
             .ok_or_else(|| io::Error::other("Collaborator persona is missing"))?
             .prompt()?;
 
-        let repository = Repository::open(
-            &repository_root,
-            target.upstream(),
-            target.fork(),
-            target.account(),
-            &identity.full_name(),
-            target.git_email(),
-            target.git_signing_key_environment(),
-            target.forge(),
-        )?;
+        let repository = Repository::open(&repository_root, target, &identity.full_name())?;
 
         Ok(Self {
             model,
@@ -70,16 +60,25 @@ impl<'a> ContributionRun<'a> {
         })
     }
 
-    pub(crate) fn run(&self, selected_article: &PostEditorState, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<String> {
+    pub(crate) fn run(
+        &self,
+        selected_article: &PostEditorState,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<String> {
         let today = today_yyyy_mm_dd();
 
         match self.begin(selected_article, &today, checkpoint)? {
             MissionStart::Submitted(url) => Ok(url),
-            MissionStart::Active(mission) => self.complete(mission, checkpoint),
+            MissionStart::Active(mission) => self.complete(*mission, checkpoint),
         }
     }
 
-    fn begin(&self, selected_article: &PostEditorState, today: &str, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<MissionStart> {
+    fn begin(
+        &self,
+        selected_article: &PostEditorState,
+        today: &str,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<MissionStart> {
         match Mission::load(&self.state_directory)? {
             Some(mission) if mission.article().id() == selected_article.id() => {
                 mission.require_target(self.target)?;
@@ -87,7 +86,7 @@ impl<'a> ContributionRun<'a> {
                     return Ok(MissionStart::Submitted(url.to_string()));
                 }
 
-                Ok(MissionStart::Active(mission))
+                Ok(MissionStart::Active(Box::new(mission)))
             }
 
             Some(mission) if mission.pull_request().is_none() => Err(io::Error::other(
@@ -98,9 +97,11 @@ impl<'a> ContributionRun<'a> {
                 "Daily editorial contribution quota already reached",
             )),
 
-            _ => Ok(MissionStart::Active(
-                self.create_mission(selected_article, today, checkpoint)?,
-            )),
+            _ => Ok(MissionStart::Active(Box::new(self.create_mission(
+                selected_article,
+                today,
+                checkpoint,
+            )?))),
         }
     }
 
@@ -164,7 +165,11 @@ impl<'a> ContributionRun<'a> {
         Ok(mission)
     }
 
-    fn complete(&self, mut mission: Mission, checkpoint: &dyn Fn() -> io::Result<()>) -> io::Result<String> {
+    fn complete(
+        &self,
+        mut mission: Mission,
+        checkpoint: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<String> {
         let base = mission
             .base_commit()
             .ok_or_else(|| io::Error::other("Editorial mission has no recorded base commit"))?
@@ -180,7 +185,13 @@ impl<'a> ContributionRun<'a> {
                 return Err(io::Error::other("Editorial mission has no prepared tree"));
             }
 
-            self.repository.require_preparable(mission.branch(), &base, &content_root, mission.article().date(), mission.article().id())?;
+            self.repository.require_preparable(
+                mission.branch(),
+                &base,
+                &content_root,
+                mission.article().date(),
+                mission.article().id(),
+            )?;
 
             checkpoint()?;
             StudioCore::new(&self.project_root).save_post(mission.article())?;
@@ -219,22 +230,18 @@ impl<'a> ContributionRun<'a> {
             None => current,
         };
 
-        self.repository.verify_contribution(
-            mission.branch(),
-            &base,
-            &tree,
-            &commit,
-            mission.commit_title(),
-            mission.commit_body(),
-            &content_root,
-        )?;
+        self.repository
+            .verify_contribution(&mission, &commit, &content_root)?;
 
         if mission.commit().is_none() {
             mission.record_commit(commit.clone());
             mission.save(&self.state_directory)?;
         }
 
-        let url = match self.repository.find_pull_request(mission.branch(), &commit)? {
+        let url = match self
+            .repository
+            .find_pull_request(mission.branch(), &commit)?
+        {
             Some(url) => url,
             None => {
                 checkpoint()?;
@@ -247,9 +254,16 @@ impl<'a> ContributionRun<'a> {
                     mission.commit_title(),
                     mission.pull_request_body(),
                 ) {
-                    Ok(_) => self.repository.find_pull_request(mission.branch(), &commit)?
-                        .ok_or_else(|| io::Error::other("Created pull request not yet verifiable"))?,
-                    Err(error) => match self.repository.find_pull_request(mission.branch(), &commit)? {
+                    Ok(_) => self
+                        .repository
+                        .find_pull_request(mission.branch(), &commit)?
+                        .ok_or_else(|| {
+                            io::Error::other("Created pull request not yet verifiable")
+                        })?,
+                    Err(error) => match self
+                        .repository
+                        .find_pull_request(mission.branch(), &commit)?
+                    {
                         Some(url) => url,
                         None => return Err(error),
                     },

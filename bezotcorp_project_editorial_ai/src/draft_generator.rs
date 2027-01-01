@@ -5,8 +5,8 @@ use bezotcorp_site_common::{Locale, PostEditorState, new_uuid};
 use serde::Deserialize;
 use serde_json::Value;
 
-use bezotcorp_ollama::generate_json;
 use crate::post_bridge::save_post_via_core;
+use bezotcorp_ollama::generate_json;
 
 const FR_TITLE_PREFIX: &str = "Édito IA : ";
 const FR_DISCLOSURE: &str = "Texte généré par IA, relu et publié par BezotCorp.";
@@ -19,12 +19,7 @@ pub(crate) fn generate_draft(
     model: &str,
     topic: &str,
 ) -> io::Result<PostEditorState> {
-    let editor = generate_editorial(
-        model,
-        "BezotCorp AI",
-        None,
-        Some(topic),
-    )?;
+    let editor = generate_editorial(model, "BezotCorp AI", None, Some(topic))?;
 
     save_post_via_core(project_root, &editor)?;
 
@@ -65,10 +60,7 @@ pub(crate) fn generate_assisted_draft(
     build_editor(value, false)
 }
 
-fn build_editorial_prompt(
-    persona: Option<&str>,
-    topic: Option<&str>,
-) -> String {
+fn build_editorial_prompt(persona: Option<&str>, topic: Option<&str>) -> String {
     let identity = persona
         .filter(|value| !value.trim().is_empty())
         .unwrap_or("Tu es un contributeur éditorial IA de BezotCorp.");
@@ -76,9 +68,7 @@ fn build_editorial_prompt(
     let subject = topic
         .filter(|value| !value.trim().is_empty())
         .map(|value| format!("Sujet proposé : {value}"))
-        .unwrap_or_else(|| {
-            "Choisis librement ton sujet éditorial.".to_string()
-        });
+        .unwrap_or_else(|| "Choisis librement ton sujet éditorial.".to_string());
 
     format!(
         "Tu écris pour Édito IA, un espace d'expression éditoriale \
@@ -143,10 +133,7 @@ fn editor_from_value(value: Value) -> io::Result<PostEditorState> {
     build_editor(value, true)
 }
 
-fn build_editor(
-    value: Value,
-    editorial: bool,
-) -> io::Result<PostEditorState> {
+fn build_editor(value: Value, editorial: bool) -> io::Result<PostEditorState> {
     let parsed: DraftResponse = serde_json::from_value(value).map_err(invalid_data)?;
 
     let (id, author) = if editorial {

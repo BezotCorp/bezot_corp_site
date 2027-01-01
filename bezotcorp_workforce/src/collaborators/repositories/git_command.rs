@@ -1,6 +1,6 @@
 use std::{io, path::PathBuf, time::Duration};
 
-use bezotcorp_site_communication::{block_on, locate_executable, ProcessCommand};
+use bezotcorp_site_communication::{ProcessCommand, block_on, locate_executable};
 
 const DEADLINE: Duration = Duration::from_secs(30 * 60);
 const MAXIMUM_OUTPUT_BYTES: usize = 16 * 1024 * 1024;

@@ -3,7 +3,7 @@ use iced::{
     widget::{button, column, container, row, scrollable, text, text_input},
 };
 
-use bezotcorp_site_common::{Locale};
+use bezotcorp_site_common::Locale;
 use bezotcorp_site_common::{PostEditorState, PostField, PostLocaleEditor, PostQualityReport};
 
 use crate::ai_view::ai_page_view;
@@ -132,9 +132,8 @@ fn dashboard_page_view(state: &StudioState) -> Element<'_, Message> {
     let pages = count_entries(state, ContentEntry::is_page);
     let posts = count_entries(state, ContentEntry::is_post);
     let posts_total = posts.max(1);
-    let posts_with_both_locales = count_entries(state, |entry| {
-        entry.is_post() && entry.is_bilingual()
-    });
+    let posts_with_both_locales =
+        count_entries(state, |entry| entry.is_post() && entry.is_bilingual());
     let posts_incomplete = posts.saturating_sub(posts_with_both_locales);
     let status_max = published.max(drafts).max(archived);
     let kind_max = pages.max(posts);
@@ -272,16 +271,8 @@ fn metric_card(label: &str, value: usize, caption: &str) -> Element<'static, Mes
 fn content_sidebar_view(state: &StudioState) -> Element<'_, Message> {
     let page_count = state.page_count();
     let visible_entries = state.visible_entries();
-    let pages = state
-        .entries
-        .iter()
-        .filter(|entry| entry.is_page())
-        .count();
-    let posts = state
-        .entries
-        .iter()
-        .filter(|entry| entry.is_post())
-        .count();
+    let pages = state.entries.iter().filter(|entry| entry.is_page()).count();
+    let posts = state.entries.iter().filter(|entry| entry.is_post()).count();
     let mut list = column![
         row![
             section_title("Bibliothèque"),
@@ -378,7 +369,12 @@ fn entry_card<'a>(
             ]
             .spacing(8),
             text(title).size(18),
-            text(format!("{} · /{}", entry.id(), slug.trim_start_matches('/'))).size(12),
+            text(format!(
+                "{} · /{}",
+                entry.id(),
+                slug.trim_start_matches('/')
+            ))
+            .size(12),
             locales.spacing(4),
             button(if selected { "Sélectionné" } else { "Ouvrir" })
                 .on_press(Message::SelectEntry(entry.id().to_string())),
@@ -437,8 +433,16 @@ fn post_workspace_view(state: &StudioState) -> Element<'_, Message> {
                     quick_actions_view(),
                     publication_workflow_view(editor),
                     base_metadata_view(editor),
-                    locale_editor_view("Version française", editor.locale(Locale::French), Locale::French),
-                    locale_editor_view("Version anglaise", editor.locale(Locale::English), Locale::English),
+                    locale_editor_view(
+                        "Version française",
+                        editor.locale(Locale::French),
+                        Locale::French
+                    ),
+                    locale_editor_view(
+                        "Version anglaise",
+                        editor.locale(Locale::English),
+                        Locale::English
+                    ),
                 ]
                 .spacing(14)
                 .width(Length::FillPortion(2)),
@@ -700,7 +704,9 @@ fn editorial_score_view(report: &PostQualityReport) -> Element<'static, Message>
         .join("\n");
     let reading = format!(
         "{} min · FR {} mots · EN {} mots",
-        report.reading_minutes(), report.french_words(), report.english_words()
+        report.reading_minutes(),
+        report.french_words(),
+        report.english_words()
     );
 
     panel(
@@ -786,8 +792,17 @@ fn publication_preview_view(
     panel(
         column![
             text("Aperçu publication").size(16),
-            status_chip(format!("FR /{}", editor.locale(Locale::French).slug().trim_start_matches('/'))),
-            status_chip(format!("EN /{}", editor.locale(Locale::English).slug().trim_start_matches('/'))),
+            status_chip(format!(
+                "FR /{}",
+                editor.locale(Locale::French).slug().trim_start_matches('/')
+            )),
+            status_chip(format!(
+                "EN /{}",
+                editor
+                    .locale(Locale::English)
+                    .slug()
+                    .trim_start_matches('/')
+            )),
             status_chip(format!("Monétisation : {}", editor.monetization().label())),
             text(format!("Conseil : {advised_state}")).size(13),
         ]

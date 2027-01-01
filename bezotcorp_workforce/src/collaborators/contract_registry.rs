@@ -60,11 +60,16 @@ impl<'a> ContractRegistry<'a> {
     ) -> io::Result<Value> {
         let id = EdgeId::parse(id)?;
 
-        let contract = administration.decide(key, "contract", status.as_str(), async |transaction, act| {
-            ContractOperations::new(transaction)
-                .transition_no_retroactive_date(act, self.collaborator, id, status, date)
-                .await
-        })?;
+        let contract = administration.decide(
+            key,
+            "contract",
+            status.as_str(),
+            async |transaction, act| {
+                ContractOperations::new(transaction)
+                    .transition_no_retroactive_date(act, self.collaborator, id, status, date)
+                    .await
+            },
+        )?;
 
         serde_json::to_value(contract).map_err(invalid_data)
     }
@@ -79,7 +84,10 @@ impl<'a> ContractRegistry<'a> {
         })?;
 
         if organization.is_some_and(|organization| contract.organization_id() != organization) {
-            return Err(io::Error::new(io::ErrorKind::NotFound, "Unknown contract in organization"));
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "Unknown contract in organization",
+            ));
         }
 
         serde_json::to_value(contract).map_err(invalid_data)

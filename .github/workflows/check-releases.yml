@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   check:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -42,4 +43,4 @@ jobs:
         if: steps.deployed.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --ref main
+        run: gh workflow run global-orchestrator.yml --ref main -f operation=deploy

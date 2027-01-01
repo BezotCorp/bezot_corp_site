@@ -43,7 +43,11 @@ impl Transaction {
     }
 
     /// Runs a write query that must apply exactly once.
-    pub(crate) async fn write_once(&self, query: &str, missing: &str) -> Result<(), Box<dyn Error>> {
+    pub(crate) async fn write_once(
+        &self,
+        query: &str,
+        missing: &str,
+    ) -> Result<(), Box<dyn Error>> {
         match self.write(query).await? {
             1 => Ok(()),
             0 => Err(io::Error::new(io::ErrorKind::NotFound, missing).into()),

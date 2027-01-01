@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::io;
 
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::invalid_input::invalid_input;
 
@@ -31,7 +31,9 @@ impl ResultHistory {
             let original_bytes = content.len();
             content.truncate(Self::boundary(&content, MAXIMUM_RETAINED_BYTES));
             let available_bytes = content.len();
-            self.next_id = self.next_id.checked_add(1)
+            self.next_id = self
+                .next_id
+                .checked_add(1)
                 .ok_or_else(|| io::Error::other("Session result identifier exhausted"))?;
 
             while self.retained.len() >= MAXIMUM_RESULTS
@@ -45,7 +47,8 @@ impl ResultHistory {
             }
 
             self.retained_bytes += available_bytes;
-            self.retained.push_back((self.next_id, content, original_bytes));
+            self.retained
+                .push_back((self.next_id, content, original_bytes));
 
             result = json!({
                 "action": result.get("action"),
@@ -91,16 +94,24 @@ impl ResultHistory {
     }
 
     fn page(&self, action: &Value) -> io::Result<Value> {
-        let id = action["result_id"].as_u64()
+        let id = action["result_id"]
+            .as_u64()
             .ok_or_else(|| invalid_input("Missing session result identifier"))?;
-        let offset = action["offset"].as_u64()
+        let offset = action["offset"]
+            .as_u64()
             .and_then(|offset| usize::try_from(offset).ok())
             .ok_or_else(|| invalid_input("Invalid session result offset"))?;
-        let (_, content, original_bytes) = self.retained.iter()
+        let (_, content, original_bytes) = self
+            .retained
+            .iter()
             .find(|(identifier, _, _)| *identifier == id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Session result no longer retained"))?;
+            .ok_or_else(|| {
+                io::Error::new(io::ErrorKind::NotFound, "Session result no longer retained")
+            })?;
         if offset > content.len() || !content.is_char_boundary(offset) {
-            return Err(invalid_input("Offset is not a session result UTF-8 boundary"));
+            return Err(invalid_input(
+                "Offset is not a session result UTF-8 boundary",
+            ));
         }
 
         let end = Self::boundary(content, offset.saturating_add(PAGE_BYTES));

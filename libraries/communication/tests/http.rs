@@ -46,9 +46,8 @@ fn client(limit: usize) -> HttpClient {
 
 #[tokio::test]
 async fn receives_json_response() {
-    let url = server(
-        b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}",
-    );
+    let url =
+        server(b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}");
 
     let response = client(1024)
         .get(&url, HeaderMap::new())
@@ -57,17 +56,13 @@ async fn receives_json_response() {
         .require_success()
         .unwrap();
 
-    assert_eq!(
-        response.into_json::<Value>().unwrap(),
-        json!({"ok": true}),
-    );
+    assert_eq!(response.into_json::<Value>().unwrap(), json!({"ok": true}),);
 }
 
 #[tokio::test]
 async fn rejects_oversized_response() {
-    let url = server(
-        b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789",
-    );
+    let url =
+        server(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789");
 
     assert!(matches!(
         client(4).get(&url, HeaderMap::new()).await,
@@ -89,14 +84,9 @@ async fn rejects_oversized_chunked_response() {
 
 #[tokio::test]
 async fn preserves_http_error_status() {
-    let url = server(
-        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-    );
+    let url = server(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 
-    let response = client(1024)
-        .get(&url, HeaderMap::new())
-        .await
-        .unwrap();
+    let response = client(1024).get(&url, HeaderMap::new()).await.unwrap();
 
     assert_eq!(response.status(), 404);
 
@@ -112,10 +102,7 @@ async fn does_not_follow_redirects_implicitly() {
         b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     );
 
-    let response = client(1024)
-        .get(&url, HeaderMap::new())
-        .await
-        .unwrap();
+    let response = client(1024).get(&url, HeaderMap::new()).await.unwrap();
 
     assert_eq!(response.status(), 302);
 }
@@ -126,9 +113,7 @@ const PROXY_CHILD_MODE: &str = "COMMUNICATION_TEST_PROXY_MODE";
 /// Runs this test binary again with a proxy that nothing listens on,
 /// so that the client under test is the only variable.
 fn request_through_unreachable_proxy(mode: &str) -> bool {
-    let url = server(
-        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
-    );
+    let url = server(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
 
     std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "proxy_child", "--nocapture"])

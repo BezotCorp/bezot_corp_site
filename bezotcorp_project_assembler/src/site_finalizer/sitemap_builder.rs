@@ -1,9 +1,6 @@
 use crate::{
-    rendered_route::RenderedRoute,
-    publication_state::PublicationState,
-    site_context::SiteContext,
-    site_urls::href_lang,
-    text_escaping::escape_xml,
+    publication_state::PublicationState, rendered_route::RenderedRoute, site_context::SiteContext,
+    site_urls::href_lang, text_escaping::escape_xml,
 };
 
 pub(crate) struct SitemapBuilder<'a> {
@@ -34,11 +31,7 @@ impl<'a> SitemapBuilder<'a> {
         )
     }
 
-    fn url_entry(
-        &self,
-        route: &RenderedRoute,
-        publication: Option<&PublicationState>,
-    ) -> String {
+    fn url_entry(&self, route: &RenderedRoute, publication: Option<&PublicationState>) -> String {
         let urls = self.context.urls();
         let mut links: Vec<String> = route
             .seo
@@ -69,5 +62,4 @@ impl<'a> SitemapBuilder<'a> {
             links.join("\n")
         )
     }
-
 }

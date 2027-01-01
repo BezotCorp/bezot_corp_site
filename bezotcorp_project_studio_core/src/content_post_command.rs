@@ -1,7 +1,9 @@
 use std::io::{self, Read};
 use std::path::Path;
 
-use bezotcorp_site_common::{Locale, PostEditorState, PostQualityReport, invalid_data, invalid_input};
+use bezotcorp_site_common::{
+    Locale, PostEditorState, PostQualityReport, invalid_data, invalid_input,
+};
 
 use crate::post_deleter::delete_post;
 use crate::post_reader::load_post_editor;
@@ -64,11 +66,17 @@ fn preview_post_from_stdin(project_root: &Path) -> io::Result<()> {
 
     println!(
         "PREVIEW_ROUTE_FR: {}",
-        preview_route(bezotcorp_site_common::FRENCH_LOCALE, editor.locale(Locale::French).slug())
+        preview_route(
+            bezotcorp_site_common::FRENCH_LOCALE,
+            editor.locale(Locale::French).slug()
+        )
     );
     println!(
         "PREVIEW_ROUTE_EN: {}",
-        preview_route(bezotcorp_site_common::ENGLISH_LOCALE, editor.locale(Locale::English).slug())
+        preview_route(
+            bezotcorp_site_common::ENGLISH_LOCALE,
+            editor.locale(Locale::English).slug()
+        )
     );
 
     run_preview(&preview_root)

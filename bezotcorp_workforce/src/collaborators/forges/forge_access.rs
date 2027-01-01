@@ -8,7 +8,7 @@ use crate::invalid_input::invalid_input;
 pub(crate) enum ForgeAccess {
     GitHubCli(GitHubCli),
     TokenEnvironment { variable: String },
-    GitHubApp(GitHubAppTokenSource),
+    GitHubApp(Box<GitHubAppTokenSource>),
 }
 
 impl ForgeAccess {
@@ -35,9 +35,9 @@ impl ForgeAccess {
                 variable: variable.clone(),
             }),
 
-            ForgeAuthentication::GitHubApp(credentials) => Ok(Self::GitHubApp(
+            ForgeAuthentication::GitHubApp(credentials) => Ok(Self::GitHubApp(Box::new(
                 GitHubAppTokenSource::new(credentials.clone(), http.clone()),
-            )),
+            ))),
         }
     }
 

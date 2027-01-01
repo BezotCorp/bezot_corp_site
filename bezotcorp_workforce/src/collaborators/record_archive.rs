@@ -1,4 +1,7 @@
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
@@ -30,15 +33,20 @@ impl RecordArchive {
     }
 
     pub(crate) fn valid_id(id: &str) -> bool {
-        !id.is_empty() && id.len() <= 64
-            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        !id.is_empty()
+            && id.len() <= 64
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     }
 
     pub(crate) fn ids(&self) -> io::Result<Vec<String>> {
         let mut ids = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
-            let name = entry.file_name().into_string()
+            let name = entry
+                .file_name()
+                .into_string()
                 .map_err(|_| invalid_data("Invalid archive entry"))?;
             if let Some(id) = name.strip_suffix(".json") {
                 if !Self::valid_id(id) || !entry.file_type()?.is_file() {
@@ -58,7 +66,9 @@ impl RecordArchive {
             return Ok(None);
         }
         let bytes = File::read_bounded(&storage, &path, MAXIMUM_RECORD_BYTES)?;
-        serde_json::from_slice(&bytes).map(Some).map_err(invalid_data)
+        serde_json::from_slice(&bytes)
+            .map(Some)
+            .map_err(invalid_data)
     }
 
     pub(crate) fn write<T: Serialize>(&self, id: &str, record: &T) -> io::Result<()> {
@@ -87,7 +97,10 @@ impl RecordArchive {
         #[cfg(unix)]
         {
             bezotcorp_site_filesystem::Directory::sync(&self.root)?;
-            let parent = self.root.parent().ok_or_else(|| invalid_data("Missing archive parent"))?;
+            let parent = self
+                .root
+                .parent()
+                .ok_or_else(|| invalid_data("Missing archive parent"))?;
             bezotcorp_site_filesystem::Directory::sync(parent)?;
         }
         Ok(())
@@ -97,6 +110,6 @@ impl RecordArchive {
         if !Self::valid_id(id) {
             return Err(invalid_data("Invalid archived record identifier"));
         }
-        RelativePath::new(&format!("{id}.json")).map_err(io::Error::from)
+        RelativePath::new(format!("{id}.json")).map_err(io::Error::from)
     }
 }

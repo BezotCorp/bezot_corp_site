@@ -21,9 +21,21 @@ pub(crate) struct CaseIndex {
 
 impl CaseIndex {
     pub(crate) fn new(case: &DisciplinaryCase) -> Self {
-        let participants = [Some(case.subject()), Some(case.opened_by()), case.reviewer()];
-        let unread = participants.into_iter().flatten().filter(|actor| case.unread(*actor)).collect();
-        let expected = participants.into_iter().flatten().filter(|actor| case.action_expected(*actor)).collect();
+        let participants = [
+            Some(case.subject()),
+            Some(case.opened_by()),
+            case.reviewer(),
+        ];
+        let unread = participants
+            .into_iter()
+            .flatten()
+            .filter(|actor| case.unread(*actor))
+            .collect();
+        let expected = participants
+            .into_iter()
+            .flatten()
+            .filter(|actor| case.action_expected(*actor))
+            .collect();
         Self {
             organization: case.organization(),
             subject: case.subject(),
@@ -37,15 +49,30 @@ impl CaseIndex {
         }
     }
 
-    pub(crate) fn organization(&self) -> NodeId { self.organization }
-    pub(crate) fn subject(&self) -> NodeId { self.subject }
-    pub(crate) fn opened_by(&self) -> NodeId { self.opened_by }
-    pub(crate) fn reviewer(&self) -> Option<NodeId> { self.reviewer }
-    pub(crate) fn regulation_id(&self) -> &str { &self.regulation_id }
-    pub(crate) fn revision(&self) -> usize { self.revision }
+    pub(crate) fn organization(&self) -> NodeId {
+        self.organization
+    }
+    pub(crate) fn subject(&self) -> NodeId {
+        self.subject
+    }
+    pub(crate) fn opened_by(&self) -> NodeId {
+        self.opened_by
+    }
+    pub(crate) fn reviewer(&self) -> Option<NodeId> {
+        self.reviewer
+    }
+    pub(crate) fn regulation_id(&self) -> &str {
+        &self.regulation_id
+    }
+    pub(crate) fn revision(&self) -> usize {
+        self.revision
+    }
 
     pub(crate) fn archived(&self) -> bool {
-        matches!(self.summary["state"].as_str(), Some("finalized" | "dismissed" | "appeal_resolved"))
+        matches!(
+            self.summary["state"].as_str(),
+            Some("finalized" | "dismissed" | "appeal_resolved")
+        )
     }
 
     pub(crate) fn unread(&self, actor: NodeId) -> bool {
@@ -56,7 +83,8 @@ impl CaseIndex {
         let mut summary = self.summary.clone();
         summary["unread"] = json!(self.unread(actor));
         summary["action_expected"] = json!(self.expected.contains(&actor));
-        summary["appeal_available"] = json!(actor == self.subject && self.summary["appeal_available"] == true);
+        summary["appeal_available"] =
+            json!(actor == self.subject && self.summary["appeal_available"] == true);
         summary
     }
 }

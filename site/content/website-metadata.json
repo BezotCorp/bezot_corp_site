@@ -1,17 +1,17 @@
 {
-	"name": "BezotCorp",
-	"baseUrl": "https://bezotcorp.com",
-	"defaultLocale": "fr-fr",
-	"locales": ["fr-fr", "en-us"],
-	"defaultOgImage": "/og/bezotcorp-default.png",
-	"localizedTexts": {
-		"fr-fr": {
-			"homeLabel": "Accueil",
-			"feedDescription": "Articles et notes de BezotCorp."
-		},
-		"en-us": {
-			"homeLabel": "Home",
-			"feedDescription": "Articles and notes from BezotCorp."
-		}
-	}
+  "name": "BezotCorp",
+  "baseUrl": "https://bezotcorp.com",
+  "defaultLocale": "fr-fr",
+  "locales": ["fr-fr", "en-us"],
+  "defaultOgImage": "/og/bezotcorp-default.png",
+  "localizedTexts": {
+    "fr-fr": {
+      "homeLabel": "Accueil",
+      "feedDescription": "Articles et notes de BezotCorp."
+    },
+    "en-us": {
+      "homeLabel": "Home",
+      "feedDescription": "Articles and notes from BezotCorp."
+    }
+  }
 }

@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use bezotcorp_site_communication::{locate_executable, ProcessCommand};
+use bezotcorp_site_communication::{ProcessCommand, locate_executable};
 use url::Url;
 
 use crate::collaborators::forges::{
@@ -93,7 +93,8 @@ impl Forge {
         body: &str,
     ) -> io::Result<String> {
         self.verify_account()?;
-        self.pull_requests()?.create(&self.account, upstream, branch, title, body)
+        self.pull_requests()?
+            .create(&self.account, upstream, branch, title, body)
     }
 
     pub(crate) fn git_remote(
@@ -141,10 +142,7 @@ impl Forge {
             .env("GIT_TRACE2", "0")
             .env("GIT_TRACE2_EVENT", "0")
             .env("GIT_TRACE2_PERF", "0")
-            .env(
-                "GIT_CONFIG_COUNT",
-                if loopback_http { "4" } else { "3" },
-            )
+            .env("GIT_CONFIG_COUNT", if loopback_http { "4" } else { "3" })
             .env("GIT_CONFIG_KEY_0", "credential.helper")
             .env("GIT_CONFIG_VALUE_0", "")
             .env("GIT_CONFIG_KEY_1", &scoped_header)

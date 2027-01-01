@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::invalid_data;
 use bezotcorp_site_filesystem::{Directory, File, RelativePath};
@@ -34,13 +34,18 @@ impl Mailbox {
 
     pub(crate) fn deliver(&self, message: Message) -> io::Result<Value> {
         message.validate()?;
-        let _lock = DirectoryLock::session(&self.root)?;
+        let lock = DirectoryLock::session(&self.root)?;
         let mut messages = self.load()?;
 
-        if messages.iter().any(|previous| previous.id() == message.id())
+        if messages
+            .iter()
+            .any(|previous| previous.id() == message.id())
             || self.archived(message.id())?.is_some()
         {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Message identifier already exists"));
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Message identifier already exists",
+            ));
         }
 
         self.archive_read(&mut messages)?;
@@ -64,18 +69,23 @@ impl Mailbox {
             eprintln!("attention notification failed: {error}");
         }
 
+        drop(lock);
         Ok(result)
     }
 
     pub(crate) fn recover_notifications(&self) -> io::Result<()> {
-        let _lock = DirectoryLock::session(&self.root)?;
+        let lock = DirectoryLock::session(&self.root)?;
         let mut messages = self.load()?;
         self.deliver_notifications(&mut messages)?;
-        self.archive_read(&mut messages)
+        let result = self.archive_read(&mut messages);
+        drop(lock);
+        result
     }
 
     fn deliver_notifications(&self, messages: &mut [Message]) -> io::Result<()> {
-        let directory = self.root.parent()
+        let directory = self
+            .root
+            .parent()
             .ok_or_else(|| io::Error::other("Invalid mailbox root"))?;
 
         let mut failure = None;
@@ -129,7 +139,8 @@ impl Mailbox {
         for (id, message) in records.iter().rev().skip(offset).take(10) {
             let summary = match message {
                 Some(message) => message.summary(),
-                None => self.archived(id)?
+                None => self
+                    .archived(id)?
                     .ok_or_else(|| invalid_data("Missing archived message"))?
                     .summary(),
             };
@@ -144,11 +155,12 @@ impl Mailbox {
     }
 
     pub(crate) fn read(&self, id: &str) -> io::Result<Value> {
-        let _lock = DirectoryLock::session(&self.root)?;
+        let lock = DirectoryLock::session(&self.root)?;
         let mut messages = self.load()?;
 
         let Some(message) = messages.iter_mut().find(|message| message.id() == id) else {
-            let message = self.archived(id)?
+            let message = self
+                .archived(id)?
                 .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Unknown message"))?;
             return serde_json::to_value(message).map_err(invalid_data);
         };
@@ -159,6 +171,7 @@ impl Mailbox {
 
         self.save(&messages)?;
 
+        drop(lock);
         Ok(result)
     }
 
@@ -168,7 +181,8 @@ impl Mailbox {
         if let Some(message) = messages.iter().find(|message| message.id() == id) {
             return Ok((message.sender().to_string(), message.subject().to_string()));
         }
-        let message = self.archived(id)?
+        let message = self
+            .archived(id)?
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Unknown message"))?;
         Ok((message.sender().to_string(), message.subject().to_string()))
     }
@@ -187,7 +201,10 @@ impl Mailbox {
     fn archive_read(&self, messages: &mut Vec<Message>) -> io::Result<()> {
         let archive = RecordArchive::open(&self.root)?;
         let mut archived = std::collections::BTreeSet::new();
-        for message in messages.iter().filter(|message| message.is_read() && !message.notification_pending()) {
+        for message in messages
+            .iter()
+            .filter(|message| message.is_read() && !message.notification_pending())
+        {
             archive.write(message.id(), message)?;
             archived.insert(message.id().to_string());
         }

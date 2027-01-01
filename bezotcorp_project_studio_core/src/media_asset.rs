@@ -2,7 +2,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use bezotcorp_site_common::invalid_input;
-use bezotcorp_site_filesystem::{Directory, Error, RelativePath, UnsupportedEntryPolicy, open_file_location, File};
+use bezotcorp_site_filesystem::{
+    Directory, Error, File, RelativePath, UnsupportedEntryPolicy, open_file_location,
+};
 use serde::Serialize;
 
 const ALLOWED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg"];
@@ -95,7 +97,12 @@ pub(crate) fn upload_media_asset(
             format!("{sanitized_stem}-{suffix}.{extension}")
         };
 
-        match File::copy_new(&source_directory, &source_name, &media, &RelativePath::new(&name)?) {
+        match File::copy_new(
+            &source_directory,
+            &source_name,
+            &media,
+            &RelativePath::new(&name)?,
+        ) {
             Ok(size_bytes) => {
                 return Ok(MediaAsset {
                     public_path: format!("/media/{name}"),

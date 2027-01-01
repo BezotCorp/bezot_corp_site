@@ -22,8 +22,7 @@ fn echo_command() -> ProcessCommand {
 
 #[tokio::test]
 async fn exchanges_multiple_messages() {
-    let mut session =
-        JsonSession::start(&echo_command(), DEADLINE, 1024).unwrap();
+    let mut session = JsonSession::start(&echo_command(), DEADLINE, 1024).unwrap();
 
     for index in 0..10 {
         let message = json!({"index": index});
@@ -38,8 +37,7 @@ async fn exchanges_multiple_messages() {
 
 #[tokio::test]
 async fn rejects_oversized_outgoing_message() {
-    let mut session =
-        JsonSession::start(&echo_command(), DEADLINE, 8).unwrap();
+    let mut session = JsonSession::start(&echo_command(), DEADLINE, 8).unwrap();
 
     let result: bezotcorp_site_communication::Result<Value> =
         session.request(&json!("oversized message")).await;
@@ -66,12 +64,7 @@ async fn invalidates_session_after_timeout() {
         "Start-Sleep -Seconds 30",
     ]);
 
-    let mut session = JsonSession::start(
-        &command,
-        Duration::from_millis(100),
-        1024,
-    )
-    .unwrap();
+    let mut session = JsonSession::start(&command, Duration::from_millis(100), 1024).unwrap();
 
     let result: bezotcorp_site_communication::Result<Value> =
         session.request(&json!({"request": 1})).await;
@@ -87,10 +80,7 @@ async fn invalidates_session_after_timeout() {
 #[tokio::test]
 async fn rejects_oversized_incoming_message() {
     #[cfg(unix)]
-    let command = ProcessCommand::new("sh").args([
-        "-c",
-        "printf '1234567890\\n'",
-    ]);
+    let command = ProcessCommand::new("sh").args(["-c", "printf '1234567890\\n'"]);
 
     #[cfg(windows)]
     let command = ProcessCommand::new("powershell.exe").args([
@@ -100,8 +90,7 @@ async fn rejects_oversized_incoming_message() {
         "[Console]::WriteLine('1234567890')",
     ]);
 
-    let mut session =
-        JsonSession::start(&command, DEADLINE, 8).unwrap();
+    let mut session = JsonSession::start(&command, DEADLINE, 8).unwrap();
 
     let result: bezotcorp_site_communication::Result<Value> = session.receive().await;
 

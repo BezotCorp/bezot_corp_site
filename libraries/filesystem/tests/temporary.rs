@@ -11,8 +11,7 @@ fn creates_a_usable_directory_removed_on_drop() {
     let path: PathBuf;
 
     {
-        let temporary =
-            TemporaryDirectory::create("bezotcorp_fs_test_drop_").unwrap();
+        let temporary = TemporaryDirectory::create("bezotcorp_fs_test_drop_").unwrap();
 
         path = temporary.path().to_path_buf();
 
@@ -21,11 +20,10 @@ fn creates_a_usable_directory_removed_on_drop() {
         assert!(
             File::replace(
                 temporary.directory(),
-                    &bezotcorp_site_filesystem::RelativePath::new("data")
-                        .unwrap(),
-                    b"content",
-                )
-                .is_ok()
+                &bezotcorp_site_filesystem::RelativePath::new("data").unwrap(),
+                b"content",
+            )
+            .is_ok()
         );
     }
 
@@ -58,8 +56,7 @@ fn removes_the_directory_of_a_terminated_owner() {
     if let Some(output) = env::var_os(CHILD_OUTPUT) {
         let temporary = TemporaryDirectory::create(CHILD_PREFIX).unwrap();
 
-        fs::write(output, temporary.path().to_string_lossy().as_bytes())
-            .unwrap();
+        fs::write(output, temporary.path().to_string_lossy().as_bytes()).unwrap();
 
         std::process::exit(0);
     }
@@ -78,8 +75,7 @@ fn removes_the_directory_of_a_terminated_owner() {
 
     assert!(status.success());
 
-    let abandoned =
-        PathBuf::from(fs::read_to_string(report.path()).unwrap());
+    let abandoned = PathBuf::from(fs::read_to_string(report.path()).unwrap());
 
     assert!(abandoned.is_dir());
 
@@ -87,10 +83,12 @@ fn removes_the_directory_of_a_terminated_owner() {
     assert!(!abandoned.exists());
 }
 
-
 #[test]
 fn concurrent_creation_and_cleanup_preserve_active_directories() {
-    use std::{thread, time::{Duration, Instant}};
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
 
     const PREFIX_ENV: &str = "FILESYSTEM_TEST_CONCURRENT_PREFIX";
     const READY_ENV: &str = "FILESYSTEM_TEST_CONCURRENT_READY";
@@ -105,8 +103,7 @@ fn concurrent_creation_and_cleanup_preserve_active_directories() {
 
         let temporary = TemporaryDirectory::create(prefix).unwrap();
 
-        let target =
-            bezotcorp_site_filesystem::RelativePath::new("data").unwrap();
+        let target = bezotcorp_site_filesystem::RelativePath::new("data").unwrap();
 
         File::replace(temporary.directory(), &target, b"content").unwrap();
 
@@ -126,11 +123,7 @@ fn concurrent_creation_and_cleanup_preserve_active_directories() {
 
             let additional = TemporaryDirectory::create(prefix).unwrap();
 
-            File::replace(
-                additional.directory(),
-                &target,
-                b"additional",
-            ).unwrap();
+            File::replace(additional.directory(), &target, b"additional").unwrap();
 
             assert_eq!(
                 File::read(additional.directory(), &target).unwrap(),
@@ -154,10 +147,7 @@ fn concurrent_creation_and_cleanup_preserve_active_directories() {
     let stop = control.path().join("stop");
     let progress = control.path().join("progress");
 
-    let prefix = format!(
-        "bezotcorp_fs_test_concurrent_{}_",
-        std::process::id(),
-    );
+    let prefix = format!("bezotcorp_fs_test_concurrent_{}_", std::process::id(),);
 
     let mut child = Command::new(env::current_exe().unwrap())
         .args([
@@ -185,10 +175,7 @@ fn concurrent_creation_and_cleanup_preserve_active_directories() {
         loop {
             assert!(Instant::now() < deadline);
 
-            assert_eq!(
-                TemporaryDirectory::remove_abandoned(&prefix).unwrap(),
-                0,
-            );
+            assert_eq!(TemporaryDirectory::remove_abandoned(&prefix).unwrap(), 0,);
 
             let iterations = fs::read_to_string(&progress)
                 .ok()
@@ -203,20 +190,17 @@ fn concurrent_creation_and_cleanup_preserve_active_directories() {
         }
     });
 
-    if result.is_err() {
+    if let Err(error) = result {
         let _ = child.kill();
         let _ = child.wait();
-        std::panic::resume_unwind(result.unwrap_err());
+        std::panic::resume_unwind(error);
     }
 
     fs::write(stop, b"stop").unwrap();
 
     assert!(child.wait().unwrap().success());
 
-    assert_eq!(
-        TemporaryDirectory::remove_abandoned(&prefix).unwrap(),
-        0,
-    );
+    assert_eq!(TemporaryDirectory::remove_abandoned(&prefix).unwrap(), 0,);
 }
 
 #[test]
@@ -242,8 +226,7 @@ fn removes_only_abandoned_directories_after_owner_is_killed() {
     const PREFIX_ENV: &str = "FILESYSTEM_TEST_KILLED_PREFIX";
     const REPORT_ENV: &str = "FILESYSTEM_TEST_KILLED_REPORT";
 
-    let target =
-        bezotcorp_site_filesystem::RelativePath::new("data").unwrap();
+    let target = bezotcorp_site_filesystem::RelativePath::new("data").unwrap();
 
     if let Some(prefix) = env::var_os(PREFIX_ENV) {
         let prefix = prefix.to_str().unwrap();
@@ -251,16 +234,9 @@ fn removes_only_abandoned_directories_after_owner_is_killed() {
 
         let temporary = TemporaryDirectory::create(prefix).unwrap();
 
-        File::replace(
-            temporary.directory(),
-            &target,
-            b"child content",
-        ).unwrap();
+        File::replace(temporary.directory(), &target, b"child content").unwrap();
 
-        fs::write(
-            report,
-            temporary.path().to_str().unwrap(),
-        ).unwrap();
+        fs::write(report, temporary.path().to_str().unwrap()).unwrap();
 
         loop {
             thread::sleep(Duration::from_secs(1));
@@ -277,11 +253,7 @@ fn removes_only_abandoned_directories_after_owner_is_killed() {
 
     let active = TemporaryDirectory::create(&prefix).unwrap();
 
-    File::replace(
-        active.directory(),
-        &target,
-        b"active content",
-    ).unwrap();
+    File::replace(active.directory(), &target, b"active content").unwrap();
 
     let mut child = Command::new(env::current_exe().unwrap())
         .args([
@@ -304,8 +276,7 @@ fn removes_only_abandoned_directories_after_owner_is_killed() {
             if let Ok(value) = fs::read_to_string(&report) {
                 let path = PathBuf::from(value);
 
-                if fs::read(path.join("data")).ok().as_deref()
-                    == Some(b"child content".as_slice())
+                if fs::read(path.join("data")).ok().as_deref() == Some(b"child content".as_slice())
                 {
                     break path;
                 }
@@ -314,10 +285,7 @@ fn removes_only_abandoned_directories_after_owner_is_killed() {
             thread::sleep(Duration::from_millis(10));
         };
 
-        assert_eq!(
-            TemporaryDirectory::remove_abandoned(&prefix).unwrap(),
-            0,
-        );
+        assert_eq!(TemporaryDirectory::remove_abandoned(&prefix).unwrap(), 0,);
 
         assert!(abandoned.is_dir());
 
@@ -340,10 +308,7 @@ fn removes_only_abandoned_directories_after_owner_is_killed() {
     assert!(!status.success());
     assert!(abandoned.is_dir());
 
-    assert_eq!(
-        TemporaryDirectory::remove_abandoned(&prefix).unwrap(),
-        1,
-    );
+    assert_eq!(TemporaryDirectory::remove_abandoned(&prefix).unwrap(), 1,);
 
     assert!(!abandoned.exists());
 
@@ -352,8 +317,5 @@ fn removes_only_abandoned_directories_after_owner_is_killed() {
         b"active content",
     );
 
-    assert_eq!(
-        TemporaryDirectory::remove_abandoned(&prefix).unwrap(),
-        0,
-    );
+    assert_eq!(TemporaryDirectory::remove_abandoned(&prefix).unwrap(), 0,);
 }

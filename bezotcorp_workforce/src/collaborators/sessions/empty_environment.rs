@@ -11,7 +11,13 @@ impl Environment for EmptyEnvironment {
         Ok(json!({}))
     }
 
-    fn execute(&mut self, _: Value, _: &AccessSnapshot, _: &BTreeSet<String>, _: &dyn Fn() -> io::Result<()>) -> io::Result<Value> {
+    fn execute(
+        &mut self,
+        _: Value,
+        _: &AccessSnapshot,
+        _: &BTreeSet<String>,
+        _: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
         Err(io::Error::other("Unavailable tool"))
     }
 }

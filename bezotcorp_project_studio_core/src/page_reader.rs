@@ -4,7 +4,7 @@ use std::path::Path;
 use bezotcorp_site_common::{
     PageBlock, PageEditorState, PageLocaleEditor, invalid_data, invalid_input,
 };
-use bezotcorp_site_filesystem::{Directory, RelativePath, Json};
+use bezotcorp_site_filesystem::{Directory, Json, RelativePath};
 use serde_json::Value;
 
 pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result<PageEditorState> {
@@ -21,7 +21,8 @@ pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result
     }
 
     let page_dir = RelativePath::new(format!("content/pages/{page_id}"))?;
-    let page_index: Value = Json::read(&project, &page_dir.join(&RelativePath::new("index.json")?))?;
+    let page_index: Value =
+        Json::read(&project, &page_dir.join(&RelativePath::new("index.json")?))?;
     let locales = page_index
         .get("locales")
         .and_then(Value::as_object)
@@ -57,7 +58,10 @@ pub(crate) fn load_page_editor(project_root: &Path, page_id: &str) -> io::Result
 }
 
 fn read_locale(project: &Directory, page_dir: &RelativePath, locale: &str) -> io::Result<Value> {
-    Ok(Json::read(&project, &page_dir.join(&RelativePath::new(format!("{locale}.json"))?))?)
+    Ok(Json::read(
+        project,
+        &page_dir.join(&RelativePath::new(format!("{locale}.json"))?),
+    )?)
 }
 
 fn locale_editor_from_files(index_value: &Value, content: &Value) -> io::Result<PageLocaleEditor> {

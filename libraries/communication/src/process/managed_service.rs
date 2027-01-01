@@ -3,11 +3,7 @@ use std::{
     time::Duration,
 };
 
-use process_wrap::tokio::{
-    ChildWrapper,
-    CommandWrap,
-    KillOnDrop,
-};
+use process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop};
 
 #[cfg(unix)]
 use process_wrap::tokio::ProcessGroup;
@@ -15,10 +11,7 @@ use process_wrap::tokio::ProcessGroup;
 #[cfg(windows)]
 use process_wrap::tokio::JobObject;
 
-use tokio::{
-    io::AsyncWriteExt,
-    time::timeout,
-};
+use tokio::{io::AsyncWriteExt, time::timeout};
 
 use crate::{Error, ProcessCommand, Result};
 
@@ -30,8 +23,6 @@ use crate::{Error, ProcessCommand, Result};
 pub struct ManagedService {
     child: Box<dyn ChildWrapper>,
 }
-
-
 
 impl ManagedService {
     /// Checks whether the service leader has exited.
@@ -52,11 +43,7 @@ impl ManagedService {
     /// The deadline applies to initial input delivery, not to
     /// the lifetime of the service.
     #[cfg(any(unix, windows))]
-    pub async fn start(
-        process: &ProcessCommand,
-        input: &[u8],
-        deadline: Duration,
-    ) -> Result<Self> {
+    pub async fn start(process: &ProcessCommand, input: &[u8], deadline: Duration) -> Result<Self> {
         if deadline.is_zero() {
             return Err(Error::InvalidConfiguration(
                 "service startup timeout must be positive",

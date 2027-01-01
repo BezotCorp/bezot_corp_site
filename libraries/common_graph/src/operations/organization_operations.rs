@@ -14,17 +14,12 @@ impl<'a> OrganizationOperations<'a> {
         Self { transaction }
     }
 
-    pub async fn create(
-        &self,
-        name: &str,
-    ) -> Result<Value, Box<dyn Error>> {
+    pub async fn create(&self, name: &str) -> Result<Value, Box<dyn Error>> {
         let organization = Organization::new(name)?;
 
         let id = TypeqlLiteral::node(organization.id());
 
-        let name = TypeqlLiteral::string(
-            organization.name(),
-        )?;
+        let name = TypeqlLiteral::string(organization.name())?;
 
         let created_at = TypeqlLiteral::datetime(organization.created_at());
 
@@ -51,9 +46,7 @@ impl<'a> OrganizationOperations<'a> {
 
         let identifier = TypeqlLiteral::node(id);
 
-        let name = TypeqlLiteral::string(
-            organization.name(),
-        )?;
+        let name = TypeqlLiteral::string(organization.name())?;
 
         let query = format!(
             "match $organization isa organization, \
@@ -74,10 +67,7 @@ impl<'a> OrganizationOperations<'a> {
         self.read(id).await
     }
 
-    pub async fn read(
-        &self,
-        id: NodeId,
-    ) -> Result<Value, Box<dyn Error>> {
+    pub async fn read(&self, id: NodeId) -> Result<Value, Box<dyn Error>> {
         let identifier = TypeqlLiteral::node(id);
 
         let query = format!(
@@ -93,29 +83,28 @@ impl<'a> OrganizationOperations<'a> {
         let mut documents = self.transaction.documents(&query).await?;
 
         match documents.len() {
-            0 => Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "Unknown organization",
-            ).into()),
+            0 => Err(io::Error::new(io::ErrorKind::NotFound, "Unknown organization").into()),
             1 => Ok(documents.remove(0).into_value()),
             _ => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "Duplicate organization identifier",
-            ).into()),
+            )
+            .into()),
         }
     }
 
-    pub async fn list(
-        &self,
-    ) -> Result<Vec<Value>, Box<dyn Error>> {
-        let documents = self.transaction.documents(
-            "match $organization isa organization; \
+    pub async fn list(&self) -> Result<Vec<Value>, Box<dyn Error>> {
+        let documents = self
+            .transaction
+            .documents(
+                "match $organization isa organization; \
              fetch { \
                  \"id\": $organization.graph-id, \
                  \"name\": $organization.display-name, \
                  \"created_at\": $organization.created-at \
-             };"
-        ).await?;
+             };",
+            )
+            .await?;
 
         Ok(documents
             .into_iter()

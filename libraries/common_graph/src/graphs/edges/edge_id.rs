@@ -12,6 +12,7 @@ pub struct EdgeId {
 }
 
 impl EdgeId {
+    // Creating an identity generates a new UUID, not a default value.
     pub fn new() -> Self {
         Self {
             value: UuidV7::new(),
@@ -28,5 +29,11 @@ impl EdgeId {
 impl fmt::Display for EdgeId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.value, formatter)
+    }
+}
+
+impl Default for EdgeId {
+    fn default() -> Self {
+        Self::new()
     }
 }

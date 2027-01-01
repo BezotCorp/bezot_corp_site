@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, io, path::Path};
 
-use bezotcorp_site_filesystem::{JsonIndentation, WriteOutcome, open_file_location, Json};
+use bezotcorp_site_filesystem::{Json, JsonIndentation, WriteOutcome, open_file_location};
 use serde::{Deserialize, Serialize};
 
 use crate::changelog_release::ChangelogRelease;

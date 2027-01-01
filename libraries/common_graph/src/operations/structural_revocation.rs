@@ -21,14 +21,21 @@ impl StructuralRevocation {
         let identifier = TypeqlLiteral::edge(id);
         let effective = TypeqlLiteral::date(date);
         let reason = TypeqlLiteral::string(act.reason())?;
-        let missing = || io::Error::new(io::ErrorKind::NotFound, "Unknown or already closed structural relationship");
+        let missing = || {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "Unknown or already closed structural relationship",
+            )
+        };
         let matching = format!(
             "$record isa {relation}, has graph-id {identifier}, has exclusive-key $key; {scope} \
              $record has created-at $created; $created <= {effective}T23:59:59.999999999+00:00;"
         );
-        let records = transaction.documents(&format!(
-            "match {matching} fetch {{ \"revoked_at\": $record.revoked-at }};"
-        )).await?;
+        let records = transaction
+            .documents(&format!(
+                "match {matching} fetch {{ \"revoked_at\": $record.revoked-at }};"
+            ))
+            .await?;
         let [record] = records.as_slice() else {
             return Err(missing().into());
         };
@@ -54,9 +61,21 @@ impl StructuralRevocation {
             }
         };
 
-        transaction.write_once(&format!("match {matching} {update}"), "Structural relationship changed or is already closed").await?;
+        transaction
+            .write_once(
+                &format!("match {matching} {update}"),
+                "Structural relationship changed or is already closed",
+            )
+            .await?;
         DecisionOperations::new(transaction)
-            .record_dated(act, "detach", relation, &identifier, date, previous.as_ref())
+            .record_dated(
+                act,
+                "detach",
+                relation,
+                &identifier,
+                date,
+                previous.as_ref(),
+            )
             .await
     }
 }

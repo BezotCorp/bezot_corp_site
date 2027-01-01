@@ -24,10 +24,16 @@ impl NotificationDelivery {
             if actor.to_string() != id {
                 return Err(invalid_data("Invalid notification delivery identifier"));
             }
-            let stamps = records.read(&id)?.ok_or_else(|| invalid_data("Notification delivery checkpoint missing"))?;
+            let stamps = records
+                .read(&id)?
+                .ok_or_else(|| invalid_data("Notification delivery checkpoint missing"))?;
             delivered.insert(actor, stamps);
         }
-        Ok(Self { records, delivered, offered: BTreeMap::new() })
+        Ok(Self {
+            records,
+            delivered,
+            offered: BTreeMap::new(),
+        })
     }
 
     /// The caller holds the shared personal session lock before asking.
@@ -36,7 +42,11 @@ impl NotificationDelivery {
         let previous = self.delivered.get(&actor).copied().unwrap_or([None; 2]);
         self.offered.remove(&actor);
 
-        if current.iter().zip(previous).any(|(stamp, old)| stamp.is_some() && *stamp != old) {
+        if current
+            .iter()
+            .zip(previous)
+            .any(|(stamp, old)| stamp.is_some() && *stamp != old)
+        {
             let ticket = new_uuid();
             self.offered.insert(actor, (ticket.clone(), current));
             return Ok(Some(ticket));
@@ -50,11 +60,23 @@ impl NotificationDelivery {
         Ok(None)
     }
 
-    pub(crate) fn complete(&mut self, actor: NodeId, ticket: &str, success: bool) -> io::Result<()> {
-        let (expected, stamps) = self.offered.get(&actor)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::PermissionDenied, "Unknown private delivery ticket"))?;
+    pub(crate) fn complete(
+        &mut self,
+        actor: NodeId,
+        ticket: &str,
+        success: bool,
+    ) -> io::Result<()> {
+        let (expected, stamps) = self.offered.get(&actor).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Unknown private delivery ticket",
+            )
+        })?;
         if ticket != expected {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Invalid private delivery ticket"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Invalid private delivery ticket",
+            ));
         }
 
         let stamps = *stamps;

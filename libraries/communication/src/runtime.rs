@@ -9,9 +9,7 @@ static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 /// Executes asynchronous communication from a synchronous caller.
 ///
 /// A single runtime is reused throughout the application.
-pub fn block_on<T>(
-    operation: impl Future<Output = Result<T>>,
-) -> Result<T> {
+pub fn block_on<T>(operation: impl Future<Output = Result<T>>) -> Result<T> {
     if tokio::runtime::Handle::try_current().is_ok() {
         return Err(Error::InvalidConfiguration(
             "blocking communication requires a synchronous caller",
@@ -28,11 +26,9 @@ pub fn block_on<T>(
 
             let _ = RUNTIME.set(candidate);
 
-            RUNTIME.get().ok_or(
-                Error::InvalidConfiguration(
-                    "communication runtime initialization failed",
-                ),
-            )?
+            RUNTIME.get().ok_or(Error::InvalidConfiguration(
+                "communication runtime initialization failed",
+            ))?
         }
     };
 

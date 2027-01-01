@@ -1,7 +1,7 @@
 use std::io;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use bezotcorp_site_common::{CalendarDate, invalid_data, new_uuid, today_yyyy_mm_dd};
 
@@ -37,7 +37,13 @@ impl Task {
     }
 
     pub(crate) fn validate(&self) -> io::Result<()> {
-        for (key, maximum) in [("id", 64), ("sender", 128), ("recipient", 128), ("subject", 160), ("content", 4096)] {
+        for (key, maximum) in [
+            ("id", 64),
+            ("sender", 128),
+            ("recipient", 128),
+            ("subject", 160),
+            ("content", 4096),
+        ] {
             if Self::field(&self.row, key, maximum)? != self.row[key].as_str().unwrap_or_default() {
                 return Err(invalid_data("Noncanonical task field"));
             }
@@ -128,8 +134,14 @@ impl Task {
 
     pub(crate) fn transition(&mut self, key: &str, status: &str, report: &str) -> io::Result<()> {
         if self.row["status"] == status && self.row["report"] == report {
-            let actor = if status == "cancelled" { "sender" } else { "recipient" };
-            if matches!(status, "accepted" | "declined" | "completed" | "cancelled") && self.row[actor] == key {
+            let actor = if status == "cancelled" {
+                "sender"
+            } else {
+                "recipient"
+            };
+            if matches!(status, "accepted" | "declined" | "completed" | "cancelled")
+                && self.row[actor] == key
+            {
                 return Ok(());
             }
         }

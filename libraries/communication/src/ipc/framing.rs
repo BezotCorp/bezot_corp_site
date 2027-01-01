@@ -3,10 +3,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt};
 
 use crate::{Error, Result};
 
-pub(crate) fn encode<T: Serialize + ?Sized>(
-    message: &T,
-    limit: usize,
-) -> Result<Vec<u8>> {
+pub(crate) fn encode<T: Serialize + ?Sized>(message: &T, limit: usize) -> Result<Vec<u8>> {
     let mut bytes = serde_json::to_vec(message)?;
 
     if bytes.len() > limit {

@@ -21,13 +21,20 @@ pub(crate) struct RepositoryOwnership {
 impl RepositoryOwnership {
     /// Reserves a clone for the first organization using it. The caller
     /// holds the lock of its Git directory.
-    pub(crate) fn claim(git_directory: &Path, organization_id: NodeId, collaborator_id: NodeId) -> io::Result<()> {
+    pub(crate) fn claim(
+        git_directory: &Path,
+        organization_id: NodeId,
+        collaborator_id: NodeId,
+    ) -> io::Result<()> {
         let storage = Directory::open(git_directory)?;
         let path = RelativePath::new(FILE)?;
 
         if storage.entry_kind(&path)?.is_none() {
-            let content =
-                serde_json::to_vec_pretty(&Self { organization_id, collaborator_id }).map_err(invalid_data)?;
+            let content = serde_json::to_vec_pretty(&Self {
+                organization_id,
+                collaborator_id,
+            })
+            .map_err(invalid_data)?;
 
             return File::replace(&storage, &path, &content).map_err(io::Error::from);
         }

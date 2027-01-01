@@ -5,11 +5,8 @@ use std::{
 
 use cap_std::{ambient_authority, fs::Dir};
 
-use crate::{
-    EntryKind, Error, File, RelativePath, Result,
-    UnsupportedEntryPolicy,
-};
 use crate::directories::Tree;
+use crate::{EntryKind, Error, File, RelativePath, Result, UnsupportedEntryPolicy};
 
 #[derive(Debug)]
 pub struct Directory {

@@ -37,7 +37,6 @@ impl OllamaModel {
     }
 }
 
-
 impl From<OllamaTagsModel> for OllamaModel {
     fn from(entry: OllamaTagsModel) -> Self {
         let (parameter_size, family) = entry.details();

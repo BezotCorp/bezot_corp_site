@@ -120,11 +120,13 @@ impl<'a> Hiring<'a> {
 
         fs::create_dir_all(&directory)?;
 
-        let _state_lock = DirectoryLock::session(&directory)?;
+        let state_lock = DirectoryLock::session(&directory)?;
 
         AssignmentTransition::recover(
             self.registry.graph()?,
-            &self.registry.professional_directory(self.key, organization)?,
+            &self
+                .registry
+                .professional_directory(self.key, organization)?,
             organization,
             collaborator,
         )?;
@@ -133,7 +135,7 @@ impl<'a> Hiring<'a> {
         let (identity, persona) =
             Recruitment::recover_or_generate(&directory, self.model, &professional)?;
 
-        Ok(json!({
+        let result = Ok(json!({
             "collaborator": self.key,
             "identity": identity,
             "persona": persona,
@@ -142,6 +144,9 @@ impl<'a> Hiring<'a> {
                 "organization_id": organization,
                 "professional": professional,
             },
-        }))
+        }));
+
+        drop(state_lock);
+        result
     }
 }

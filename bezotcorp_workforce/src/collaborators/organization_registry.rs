@@ -22,7 +22,9 @@ impl<'a> OrganizationRegistry<'a> {
     /// Creates an organization and, when given, its first administrator.
     pub(crate) fn create(&self, name: &str, administrator: Option<NodeId>) -> io::Result<Value> {
         self.graph.write(async |transaction| {
-            let organization = OrganizationOperations::new(transaction).create(name).await?;
+            let organization = OrganizationOperations::new(transaction)
+                .create(name)
+                .await?;
 
             if let Some(administrator) = administrator {
                 let id = NodeId::parse(organization["id"].as_str().unwrap_or_default())?;

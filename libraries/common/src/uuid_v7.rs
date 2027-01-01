@@ -18,8 +18,7 @@ impl UuidV7 {
     }
 
     pub fn parse(value: &str) -> io::Result<Self> {
-        let value = Uuid::parse_str(value)
-            .map_err(crate::invalid_data)?;
+        let value = Uuid::parse_str(value).map_err(crate::invalid_data)?;
 
         Self::try_from(value)
     }
@@ -35,12 +34,9 @@ impl TryFrom<Uuid> for UuidV7 {
     type Error = io::Error;
 
     fn try_from(value: Uuid) -> io::Result<Self> {
-        if value.get_version() != Some(Version::SortRand)
-            || value.get_variant() != Variant::RFC4122
+        if value.get_version() != Some(Version::SortRand) || value.get_variant() != Variant::RFC4122
         {
-            return Err(crate::invalid_data(
-                "Invalid UUIDv7",
-            ));
+            return Err(crate::invalid_data("Invalid UUIDv7"));
         }
 
         Ok(Self { value })

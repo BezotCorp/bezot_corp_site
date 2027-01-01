@@ -13,7 +13,11 @@ const PAGE_BYTES: usize = 2048;
 pub(crate) struct DocumentPage;
 
 impl DocumentPage {
-    pub(crate) fn read(document: &Value, offset: usize, expected: Option<&str>) -> io::Result<Value> {
+    pub(crate) fn read(
+        document: &Value,
+        offset: usize,
+        expected: Option<&str>,
+    ) -> io::Result<Value> {
         let content = serde_json::to_string_pretty(document).map_err(invalid_data)?;
         let mut digest = DefaultHasher::new();
         content.hash(&mut digest);
@@ -22,7 +26,9 @@ impl DocumentPage {
         if expected.is_some_and(|expected| expected != stamp.as_str())
             || (offset != 0 && expected.is_none())
         {
-            return Err(invalid_data("Private document changed; restart from offset zero"));
+            return Err(invalid_data(
+                "Private document changed; restart from offset zero",
+            ));
         }
         if offset > content.len() || !content.is_char_boundary(offset) {
             return Err(invalid_data("Invalid private document offset"));

@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, io, path::PathBuf};
 
 use bezotcorp_site_common::invalid_data;
-use bezotcorp_site_filesystem::{Directory, RelativePath, File};
+use bezotcorp_site_filesystem::{Directory, File, RelativePath};
 
 use crate::confined_directory::reject_symbolic_links;
 
@@ -55,7 +55,7 @@ impl FinalizedFiles {
                 dist.create_directories(&RelativePath::new(parent)?)?;
             }
 
-            File::replace_if_changed(&dist, relative_path, contents.as_bytes())?;
+            File::replace_if_changed(dist, relative_path, contents.as_bytes())?;
         }
 
         Ok(())

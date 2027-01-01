@@ -1,8 +1,4 @@
-use std::{
-    ffi::OsString,
-    io,
-    time::Duration,
-};
+use std::{ffi::OsString, io, time::Duration};
 
 use bezotcorp_site_communication::{ProcessCommand, ProcessOutput, block_on, locate_executable};
 
@@ -47,15 +43,25 @@ pub(crate) fn studio_core_process(
     studio_core_command(&full_args)
 }
 
-fn capture(args: &[OsString], stdin_source: &[u8], deadline: Duration) -> io::Result<ProcessOutput> {
+fn capture(
+    args: &[OsString],
+    stdin_source: &[u8],
+    deadline: Duration,
+) -> io::Result<ProcessOutput> {
     let command = studio_core_command(args)?;
 
-    Ok(block_on(command.capture(stdin_source, deadline, MAXIMUM_OUTPUT_BYTES))?)
+    Ok(block_on(command.capture(
+        stdin_source,
+        deadline,
+        MAXIMUM_OUTPUT_BYTES,
+    ))?)
 }
 
 fn studio_core_command(args: &[OsString]) -> io::Result<ProcessCommand> {
-    Ok(ProcessCommand::new(locate_executable(STUDIO_CORE_ENV, STUDIO_CORE_BINARY)?)
-        .args(args.iter().cloned()))
+    Ok(
+        ProcessCommand::new(locate_executable(STUDIO_CORE_ENV, STUDIO_CORE_BINARY)?)
+            .args(args.iter().cloned()),
+    )
 }
 
 pub(crate) fn studio_core_failure(output: &ProcessOutput) -> io::Error {

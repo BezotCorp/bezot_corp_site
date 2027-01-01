@@ -15,9 +15,14 @@ impl MemoryObservation {
     pub(crate) fn validate(&self, maximum_bytes: usize) -> std::io::Result<()> {
         bezotcorp_site_common::CalendarDate::parse(&self.date)?;
         if self.action.trim().is_empty()
-            || serde_json::to_vec(&self.result).map_err(bezotcorp_site_common::invalid_data)?.len() > maximum_bytes
+            || serde_json::to_vec(&self.result)
+                .map_err(bezotcorp_site_common::invalid_data)?
+                .len()
+                > maximum_bytes
         {
-            return Err(bezotcorp_site_common::invalid_data("Invalid memory observation"));
+            return Err(bezotcorp_site_common::invalid_data(
+                "Invalid memory observation",
+            ));
         }
         Ok(())
     }

@@ -52,7 +52,10 @@ impl VersionsRefresher {
 
     /// Every tool is queried concurrently, and so are its version and its
     /// changelog.
-    async fn fetch_tools(client: &RegistryClient, current: &VersionsFile) -> Vec<(String, ToolVersions)> {
+    async fn fetch_tools(
+        client: &RegistryClient,
+        current: &VersionsFile,
+    ) -> Vec<(String, ToolVersions)> {
         let tools = PublishedTool::all();
 
         let fetched = join_all(
@@ -74,8 +77,7 @@ impl VersionsRefresher {
         tool: &PublishedTool,
         previous: Option<&ToolVersions>,
     ) -> ToolVersions {
-        let (version, changelog) =
-            join(client.latest_version(tool), client.changelog(tool)).await;
+        let (version, changelog) = join(client.latest_version(tool), client.changelog(tool)).await;
 
         ToolVersions {
             repository: tool.repository.to_string(),
